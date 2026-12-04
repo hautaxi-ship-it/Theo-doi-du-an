@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
 import { Factory, Priority } from '@/types';
-import { X, ArrowLeftRight, AlertCircle, ShieldAlert, Link as LinkIcon } from 'lucide-react';
+import { X, ArrowLeftRight, AlertCircle, Link as LinkIcon } from 'lucide-react';
 
 interface CreateInternalOrderModalProps {
   isOpen: boolean;
@@ -40,18 +40,34 @@ export const CreateInternalOrderModal: React.FC<CreateInternalOrderModalProps> =
   const [impactOnCustomerOrder, setImpactOnCustomerOrder] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Đồng bộ đơn hàng cha (PO / MO) khi mở modal hoặc khi Firestore tải xong dữ liệu
+  useEffect(() => {
+    if (isOpen) {
+      const resolvedOrderId = defaultOrderId || selectedOrderId || (orders[0] ? orders[0].id : '');
+      if (resolvedOrderId) {
+        setCustomerOrderId(resolvedOrderId);
+      }
+      if (defaultMOId) {
+        setManufacturingOrderId(defaultMOId);
+      }
+      setError('');
+    }
+  }, [isOpen, defaultOrderId, defaultMOId, selectedOrderId, orders]);
 
   if (!isOpen) return null;
 
   const currentOrder = orders.find((o) => o.id === customerOrderId);
   const relevantMOs = manufacturingOrders.filter((mo) => mo.orderId === customerOrderId);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
 
-    // STRICT VALIDATION
-    if (!customerOrderId) {
-      setError('Bắt buộc phải chọn Đơn hàng khách hàng gốc để liên kết chuỗi sản xuất.');
+    // STRICT VALIDATION: Bắt buộc liên kết PO hoặc MO
+    if (!customerOrderId && !manufacturingOrderId) {
+      setError('Bắt buộc phải chọn Đơn hàng khách hàng gốc (PO) hoặc Lệnh sản xuất (MO) để liên kết chuỗi sản xuất.');
       return;
     }
 
@@ -67,33 +83,43 @@ export const CreateInternalOrderModal: React.FC<CreateInternalOrderModalProps> =
 
     const selectedMO = manufacturingOrders.find((m) => m.id === manufacturingOrderId);
 
-    const result = addInternalOrder({
-      ioCode,
-      sourceFactory,
-      targetFactory,
-      customerOrderId,
-      customerOrderCode: currentOrder ? currentOrder.orderCode : '',
-      manufacturingOrderId: manufacturingOrderId || undefined,
-      moCode: selectedMO ? selectedMO.moCode : undefined,
-      itemDescription,
-      quantity: Number(quantity),
-      unit,
-      requestDate,
-      requiredDate,
-      committedDate,
-      status: 'CHO_TIEP_NHAN',
-      progressPercent: 0,
-      urgencyLevel,
-      impactOnCustomerOrder: impactOnCustomerOrder || 'Ảnh hưởng tiến độ chuỗi lắp ráp đơn hàng khách',
-      contactPerson: contactPerson || 'Kỹ sư điều độ',
-    });
+    setIsSubmitting(true);
+    try {
+      const result = await addInternalOrder({
+        ioCode,
+        sourceFactory,
+        targetFactory,
+        customerOrderId,
+        customerOrderCode: currentOrder ? currentOrder.orderCode : selectedMO?.orderCode || '',
+        manufacturingOrderId: manufacturingOrderId || undefined,
+        moCode: selectedMO ? selectedMO.moCode : undefined,
+        itemDescription,
+        quantity: Number(quantity),
+        unit,
+        requestDate,
+        requiredDate,
+        committedDate,
+        status: 'CHO_TIEP_NHAN',
+        progressPercent: 0,
+        urgencyLevel,
+        impactOnCustomerOrder: impactOnCustomerOrder || 'Ảnh hưởng tiến độ chuỗi lắp ráp đơn hàng khách',
+        contactPerson: contactPerson || 'Kỹ sư điều độ',
+      });
 
-    if (!result.success) {
-      setError(result.error || 'Có lỗi xảy ra khi tạo đơn nội bộ.');
-      return;
+      if (!result.success) {
+        setError(result.error || 'Có lỗi xảy ra khi tạo đơn nội bộ.');
+        return;
+      }
+
+      setItemDescription('');
+      setImpactOnCustomerOrder('');
+      onClose();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi lưu đơn hàng nội bộ.';
+      setError(msg);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    onClose();
   };
 
   return (
@@ -150,6 +176,9 @@ export const CreateInternalOrderModal: React.FC<CreateInternalOrderModalProps> =
                 required
                 className="w-full py-2 px-3 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
               >
+                {orders.length === 0 && (
+                  <option value="">-- Chưa có Đơn hàng khách nào (Hãy tạo PO trước) --</option>
+                )}
                 {orders.map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.orderCode} - {o.customerName} ({o.projectName})
@@ -303,9 +332,10 @@ export const CreateInternalOrderModal: React.FC<CreateInternalOrderModalProps> =
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm shadow-indigo-500/30 transition"
+              disabled={isSubmitting}
+              className="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 rounded-lg shadow-sm shadow-indigo-500/30 transition"
             >
-              Phát hành Đơn hàng nội bộ
+              {isSubmitting ? 'Đang phát hành...' : 'Phát hành Đơn hàng nội bộ'}
             </button>
           </div>
         </form>

@@ -107,6 +107,8 @@ export interface ManufacturingOrder {
   leadEngineer: string;
   workstation?: string; // Xưởng hàn, dập, sơn, lắp ráp...
   notes?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export type IOStatus = 'CHO_TIEP_NHAN' | 'DANG_SAN_XUAT' | 'DA_GIAO_SANG_NM' | 'NGHIEM_THU_DAT' | 'CHAM_TRE';
@@ -116,7 +118,7 @@ export interface InternalOrder {
   ioCode: string; // VD: IO-2026-NMK-THCK-01
   sourceFactory: Factory; // Nhà máy phát sinh nhu cầu / đặt hàng
   targetFactory: Factory; // Nhà máy thực hiện gia công
-  customerOrderId: string; // BẮT BUỘC: Đơn hàng khách gốc
+  customerOrderId: string; // BẮT BUỘC: Đơn hàng khách gốc (hoặc suy ra từ Lệnh SX)
   customerOrderCode: string;
   manufacturingOrderId?: string; // Tùy chọn: Lệnh sản xuất trực tiếp
   moCode?: string;
@@ -132,6 +134,8 @@ export interface InternalOrder {
   urgencyLevel: Priority;
   impactOnCustomerOrder: string; // Ảnh hưởng nếu trễ
   contactPerson: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface MaterialItem {
@@ -150,6 +154,8 @@ export interface MaterialItem {
   leadTimeDays?: number;
   supplier?: string;
   expectedDate?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface PurchaseRequest {
@@ -165,6 +171,8 @@ export interface PurchaseRequest {
   supplier: string;
   status: 'CHO_DUYET' | 'DA_DUYET_PO' | 'DANG_GIAO' | 'DA_NHAP_KHO' | 'TRE_HAN';
   totalCostEstimate?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Issue {
@@ -183,6 +191,8 @@ export interface Issue {
   resolvedDate?: string;
   status: 'MOI_GHI_NHAN' | 'DANG_XU_LY' | 'DA_KHAC_PHUC' | 'DONG';
   delayDaysImpact: number; // Số ngày ảnh hưởng
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface CustomerCommunication {
@@ -196,6 +206,8 @@ export interface CustomerCommunication {
   summary: string;
   actionItems?: string;
   attachments?: string[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface DeliveryBatch {
@@ -208,6 +220,8 @@ export interface DeliveryBatch {
   destination: string;
   status: 'KE_HOACH' | 'DANG_DONG_GOI' | 'DA_XUAT_KHO' | 'DA_GIAO_THANH_CONG';
   trackingNumber?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface AuditLogEntry {

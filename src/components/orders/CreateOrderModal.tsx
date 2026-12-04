@@ -33,6 +33,7 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ isOpen, onCl
   );
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
@@ -46,8 +47,9 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ isOpen, onCl
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     if (!orderCode.trim()) {
       setError('Vui lòng nhập Mã đơn hàng / Số PO.');
       return;
@@ -61,32 +63,40 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ isOpen, onCl
       return;
     }
 
-    const created = addOrder({
-      orderCode,
-      customerName,
-      customerCode: customerCode || undefined,
-      projectName,
-      orderType,
-      market: orderType === 'XUAT_KHAU' ? market : undefined,
-      region: orderType === 'TRONG_NUOC' ? region : undefined,
-      primaryFactory,
-      participatingFactories,
-      manager: manager || 'Cán bộ Kế hoạch Khối',
-      totalQuantity: Number(totalQuantity),
-      unit,
-      totalValue: Number(totalValue),
-      currency: 'VND',
-      priority,
-      poDate,
-      deliveryDeadline,
-      status: 'TIEP_NHAN_PO',
-      progressPercent: 0,
-      notes,
-    });
+    setIsSubmitting(true);
+    try {
+      const created = await addOrder({
+        orderCode,
+        customerName,
+        customerCode: customerCode || undefined,
+        projectName,
+        orderType,
+        market: orderType === 'XUAT_KHAU' ? market : undefined,
+        region: orderType === 'TRONG_NUOC' ? region : undefined,
+        primaryFactory,
+        participatingFactories,
+        manager: manager || 'Cán bộ Kế hoạch Khối',
+        totalQuantity: Number(totalQuantity),
+        unit,
+        totalValue: Number(totalValue),
+        currency: 'VND',
+        priority,
+        poDate,
+        deliveryDeadline,
+        status: 'TIEP_NHAN_PO',
+        progressPercent: 0,
+        notes,
+      });
 
-    onClose();
-    setSelectedOrderId(created.id);
-    setActiveView('order-detail');
+      onClose();
+      setSelectedOrderId(created.id);
+      setActiveView('order-detail');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi lưu đơn hàng.';
+      setError(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -371,9 +381,10 @@ export const CreateOrderModal: React.FC<CreateOrderModalProps> = ({ isOpen, onCl
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm shadow-blue-500/30 transition"
+              disabled={isSubmitting}
+              className="px-5 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg shadow-sm shadow-blue-500/30 transition"
             >
-              Lưu & Mở chi tiết Đơn hàng
+              {isSubmitting ? 'Đang lưu...' : 'Lưu & Mở chi tiết Đơn hàng'}
             </button>
           </div>
         </form>

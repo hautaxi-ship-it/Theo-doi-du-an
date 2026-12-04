@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
-import { Factory, MOStatus } from '@/types';
+import { Factory } from '@/types';
 import { X, Factory as FactoryIcon, AlertCircle } from 'lucide-react';
 
 interface CreateManufacturingOrderModalProps {
@@ -33,6 +33,16 @@ export const CreateManufacturingOrderModal: React.FC<CreateManufacturingOrderMod
   const [workstation, setWorkstation] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Đồng bộ orderId khi mở modal hoặc khi danh sách đơn hàng tải từ Firestore
+  useEffect(() => {
+    if (isOpen) {
+      const resolved = defaultOrderId || selectedOrderId || (orders[0] ? orders[0].id : '');
+      if (resolved) setOrderId(resolved);
+      setError('');
+    }
+  }, [isOpen, defaultOrderId, selectedOrderId, orders]);
 
   if (!isOpen) return null;
 
@@ -43,8 +53,9 @@ export const CreateManufacturingOrderModal: React.FC<CreateManufacturingOrderMod
     setMoCode(`MO-${newFactory}-${Date.now().toString().slice(-4)}`);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     if (!orderId) {
       setError('Vui lòng chọn Đơn hàng khách hàng liên kết.');
       return;
@@ -54,24 +65,34 @@ export const CreateManufacturingOrderModal: React.FC<CreateManufacturingOrderMod
       return;
     }
 
-    addManufacturingOrder({
-      orderId,
-      orderCode: currentSelectedOrder?.orderCode || '',
-      moCode,
-      factory,
-      productPartName,
-      quantity: Number(quantity),
-      unit,
-      startDate,
-      targetEndDate,
-      progressPercent: 0,
-      status: 'CHUA_BAT_DAU',
-      leadEngineer: leadEngineer || 'Kỹ sư phân xưởng',
-      workstation,
-      notes,
-    });
+    setIsSubmitting(true);
+    try {
+      await addManufacturingOrder({
+        orderId,
+        orderCode: currentSelectedOrder?.orderCode || '',
+        moCode,
+        factory,
+        productPartName,
+        quantity: Number(quantity),
+        unit,
+        startDate,
+        targetEndDate,
+        progressPercent: 0,
+        status: 'CHUA_BAT_DAU',
+        leadEngineer: leadEngineer || 'Kỹ sư phân xưởng',
+        workstation,
+        notes,
+      });
 
-    onClose();
+      setProductPartName('');
+      setNotes('');
+      onClose();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi phát hành Lệnh sản xuất.';
+      setError(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -111,6 +132,9 @@ export const CreateManufacturingOrderModal: React.FC<CreateManufacturingOrderMod
               onChange={(e) => setOrderId(e.target.value)}
               className="w-full py-2 px-3 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
             >
+              {orders.length === 0 && (
+                <option value="">-- Chưa có Đơn hàng khách nào (Hãy tạo PO trước) --</option>
+              )}
               {orders.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.orderCode} - {o.customerName} ({o.projectName})
@@ -248,9 +272,10 @@ export const CreateManufacturingOrderModal: React.FC<CreateManufacturingOrderMod
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm shadow-amber-500/30 transition"
+              disabled={isSubmitting}
+              className="px-5 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-60 rounded-lg shadow-sm shadow-amber-500/30 transition"
             >
-              Phát hành Lệnh sản xuất
+              {isSubmitting ? 'Đang phát hành...' : 'Phát hành Lệnh sản xuất'}
             </button>
           </div>
         </form>

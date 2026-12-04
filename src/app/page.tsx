@@ -18,9 +18,21 @@ import { CreateManufacturingOrderModal } from '@/components/orders/CreateManufac
 import { CreateInternalOrderModal } from '@/components/orders/CreateInternalOrderModal';
 import { CreateIssueModal } from '@/components/orders/CreateIssueModal';
 import { FirebaseConfigModal } from '@/components/config/FirebaseConfigModal';
+import { Loader2, AlertCircle, UploadCloud, X } from 'lucide-react';
 
 export default function Home() {
-  const { activeView, selectedOrderId, orders, setActiveView, setSelectedOrderId } = useApp();
+  const {
+    activeView,
+    selectedOrderId,
+    orders,
+    isFirebaseActive,
+    isLoading,
+    isSeeding,
+    isFirestoreEmpty,
+    error,
+    clearError,
+    seedFirestoreWithMockData,
+  } = useApp();
 
   // Modals state
   const [isCreateOrderOpen, setIsCreateOrderOpen] = useState(false);
@@ -62,6 +74,45 @@ export default function Home() {
 
         {/* Dynamic View Content */}
         <main className="flex-1 overflow-y-auto bg-slate-100/70 pb-12">
+          {/* Firestore Loading / Error / Empty Seed Banner (chỉ hiện khi cần, không phá vỡ layout) */}
+          {error && (
+            <div className="mx-6 mt-4 p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between text-xs text-rose-800 shadow-2xs">
+              <div className="flex items-center gap-2 font-medium">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{error}</span>
+              </div>
+              <button onClick={clearError} className="text-rose-500 hover:text-rose-800 p-1">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {isFirebaseActive && isLoading && (
+            <div className="mx-6 mt-4 p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-center gap-2.5 text-xs text-blue-800 font-medium">
+              <Loader2 className="w-4 h-4 text-blue-600 animate-spin shrink-0" />
+              <span>Đang đồng bộ dữ liệu trực tiếp từ Cloud Firestore...</span>
+            </div>
+          )}
+
+          {isFirestoreEmpty && !error && (
+            <div className="mx-6 mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+              <div>
+                <div className="font-bold">Cloud Firestore đã kết nối nhưng các collection đang trống</div>
+                <div className="text-[11px] text-amber-700 mt-0.5">
+                  Bạn có thể tạo mới đơn hàng ngay hoặc nạp bộ dữ liệu mẫu (orders, manufacturingOrders, internalOrders, materials, issues) lên Firestore để kiểm thử.
+                </div>
+              </div>
+              <button
+                disabled={isSeeding}
+                onClick={() => void seedFirestoreWithMockData()}
+                className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 shrink-0 transition"
+              >
+                <UploadCloud className="w-4 h-4" />
+                <span>{isSeeding ? 'Đang nạp...' : 'Nạp dữ liệu mẫu vào Firestore'}</span>
+              </button>
+            </div>
+          )}
+
           {activeView === 'dashboard' && (
             <OverviewDashboard
               onOpenCreateOrder={() => setIsCreateOrderOpen(true)}

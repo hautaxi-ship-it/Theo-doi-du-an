@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   CustomerOrder,
   ManufacturingOrder,
@@ -13,7 +13,6 @@ import {
   DeliveryBatch,
   AuditLogEntry,
   UserRole,
-  Factory,
 } from '@/types';
 import {
   INITIAL_ORDERS,
@@ -27,7 +26,16 @@ import {
   INITIAL_DELIVERY_BATCHES,
   INITIAL_AUDIT_LOGS,
 } from '@/lib/mock-data';
-import { isFirebaseConfigured, getFirebaseServices } from '@/lib/firebase';
+import { COLLECTIONS, getFirebaseServices } from '@/lib/firebase';
+import {
+  subscribeCollection,
+  saveDocument,
+  updateFirestoreDocument,
+  deleteFirestoreDocument,
+  generateFirestoreId,
+  seedMockDataToFirestore,
+} from '@/lib/firestore-service';
+import { Firestore } from 'firebase/firestore';
 
 interface AppContextType {
   orders: CustomerOrder[];
@@ -50,38 +58,46 @@ interface AppContextType {
   setSelectedDetailTab: (tab: string) => void;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
+
+  // Trạng thái Firebase & Loading/Error
   isFirebaseActive: boolean;
+  isLoading: boolean;
+  isSeeding: boolean;
+  isFirestoreEmpty: boolean;
+  error: string | null;
+  clearError: () => void;
+  seedFirestoreWithMockData: () => Promise<void>;
 
-  // Actions
-  addOrder: (order: Partial<CustomerOrder>) => CustomerOrder;
-  updateOrder: (id: string, updates: Partial<CustomerOrder>) => void;
-  deleteOrder: (id: string) => void;
+  // Actions (hỗ trợ cả Firestore thật và Mock Data fallback)
+  addOrder: (order: Partial<CustomerOrder>) => Promise<CustomerOrder>;
+  updateOrder: (id: string, updates: Partial<CustomerOrder>) => Promise<void>;
+  deleteOrder: (id: string) => Promise<void>;
 
-  addManufacturingOrder: (mo: Partial<ManufacturingOrder>) => ManufacturingOrder;
-  updateManufacturingOrder: (id: string, updates: Partial<ManufacturingOrder>) => void;
-  deleteManufacturingOrder: (id: string) => void;
+  addManufacturingOrder: (mo: Partial<ManufacturingOrder>) => Promise<ManufacturingOrder>;
+  updateManufacturingOrder: (id: string, updates: Partial<ManufacturingOrder>) => Promise<void>;
+  deleteManufacturingOrder: (id: string) => Promise<void>;
 
-  addInternalOrder: (io: Partial<InternalOrder>) => { success: boolean; error?: string; data?: InternalOrder };
-  updateInternalOrder: (id: string, updates: Partial<InternalOrder>) => void;
-  deleteInternalOrder: (id: string) => void;
+  addInternalOrder: (io: Partial<InternalOrder>) => Promise<{ success: boolean; error?: string; data?: InternalOrder }>;
+  updateInternalOrder: (id: string, updates: Partial<InternalOrder>) => Promise<void>;
+  deleteInternalOrder: (id: string) => Promise<void>;
 
-  addTechnicalDoc: (doc: Partial<TechnicalDocument>) => void;
-  updateTechnicalDoc: (id: string, updates: Partial<TechnicalDocument>) => void;
+  addTechnicalDoc: (doc: Partial<TechnicalDocument>) => Promise<void>;
+  updateTechnicalDoc: (id: string, updates: Partial<TechnicalDocument>) => Promise<void>;
 
-  addMaterialItem: (item: Partial<MaterialItem>) => void;
-  updateMaterialItem: (id: string, updates: Partial<MaterialItem>) => void;
+  addMaterialItem: (item: Partial<MaterialItem>) => Promise<void>;
+  updateMaterialItem: (id: string, updates: Partial<MaterialItem>) => Promise<void>;
 
-  addPurchaseRequest: (pr: Partial<PurchaseRequest>) => void;
-  updatePurchaseRequest: (id: string, updates: Partial<PurchaseRequest>) => void;
+  addPurchaseRequest: (pr: Partial<PurchaseRequest>) => Promise<void>;
+  updatePurchaseRequest: (id: string, updates: Partial<PurchaseRequest>) => Promise<void>;
 
-  addIssue: (issue: Partial<Issue>) => void;
-  updateIssue: (id: string, updates: Partial<Issue>) => void;
+  addIssue: (issue: Partial<Issue>) => Promise<void>;
+  updateIssue: (id: string, updates: Partial<Issue>) => Promise<void>;
 
-  addCommunication: (comm: Partial<CustomerCommunication>) => void;
-  addDeliveryBatch: (batch: Partial<DeliveryBatch>) => void;
-  updateDeliveryBatch: (id: string, updates: Partial<DeliveryBatch>) => void;
+  addCommunication: (comm: Partial<CustomerCommunication>) => Promise<void>;
+  addDeliveryBatch: (batch: Partial<DeliveryBatch>) => Promise<void>;
+  updateDeliveryBatch: (id: string, updates: Partial<DeliveryBatch>) => Promise<void>;
 
-  resetToDefaultData: () => void;
+  resetToDefaultData: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -90,13 +106,20 @@ const STORAGE_PREFIX = 'thaco_mfg_v1_';
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isFirebaseActive, setIsFirebaseActive] = useState<boolean>(false);
+  const [firestoreDb, setFirestoreDb] = useState<Firestore | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSeeding, setIsSeeding] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
   const [currentRole, setCurrentRole] = useState<UserRole>('KE_HOACH_KHOI');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<'dashboard' | 'orders' | 'order-detail' | 'manufacturing' | 'internal-orders' | 'materials' | 'issues'>('dashboard');
+  const [activeView, setActiveView] = useState<
+    'dashboard' | 'orders' | 'order-detail' | 'manufacturing' | 'internal-orders' | 'materials' | 'issues'
+  >('dashboard');
   const [selectedDetailTab, setSelectedDetailTab] = useState<string>('overview');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Domain states
+  // Domain states (mặc định là Mock Data khi chưa kết nối Firestore)
   const [orders, setOrders] = useState<CustomerOrder[]>(INITIAL_ORDERS);
   const [manufacturingOrders, setManufacturingOrders] = useState<ManufacturingOrder[]>(INITIAL_MANUFACTURING_ORDERS);
   const [internalOrders, setInternalOrders] = useState<InternalOrder[]>(INITIAL_INTERNAL_ORDERS);
@@ -108,61 +131,238 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [deliveryBatches, setDeliveryBatches] = useState<DeliveryBatch[]>(INITIAL_DELIVERY_BATCHES);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
 
-  // Load from localStorage or initialize with mock data
-  useEffect(() => {
-    setIsFirebaseActive(isFirebaseConfigured());
+  const clearError = useCallback(() => setError(null), []);
 
-    if (typeof window !== 'undefined') {
-      try {
-        const storedOrders = localStorage.getItem(STORAGE_PREFIX + 'orders');
-        if (storedOrders) setOrders(JSON.parse(storedOrders));
+  // Kiểm tra xem 5 collection chính trên Firestore có đang rỗng hoàn toàn không
+  const isFirestoreEmpty =
+    isFirebaseActive &&
+    !isLoading &&
+    orders.length === 0 &&
+    manufacturingOrders.length === 0 &&
+    internalOrders.length === 0 &&
+    materials.length === 0 &&
+    issues.length === 0;
 
-        const storedMO = localStorage.getItem(STORAGE_PREFIX + 'mo');
-        if (storedMO) setManufacturingOrders(JSON.parse(storedMO));
-
-        const storedIO = localStorage.getItem(STORAGE_PREFIX + 'io');
-        if (storedIO) setInternalOrders(JSON.parse(storedIO));
-
-        const storedDocs = localStorage.getItem(STORAGE_PREFIX + 'docs');
-        if (storedDocs) setTechnicalDocs(JSON.parse(storedDocs));
-
-        const storedMats = localStorage.getItem(STORAGE_PREFIX + 'mats');
-        if (storedMats) setMaterials(JSON.parse(storedMats));
-
-        const storedPR = localStorage.getItem(STORAGE_PREFIX + 'pr');
-        if (storedPR) setPurchaseRequests(JSON.parse(storedPR));
-
-        const storedIssues = localStorage.getItem(STORAGE_PREFIX + 'issues');
-        if (storedIssues) setIssues(JSON.parse(storedIssues));
-
-        const storedComm = localStorage.getItem(STORAGE_PREFIX + 'comm');
-        if (storedComm) setCommunications(JSON.parse(storedComm));
-
-        const storedDel = localStorage.getItem(STORAGE_PREFIX + 'del');
-        if (storedDel) setDeliveryBatches(JSON.parse(storedDel));
-
-        const storedLogs = localStorage.getItem(STORAGE_PREFIX + 'logs');
-        if (storedLogs) setAuditLogs(JSON.parse(storedLogs));
-      } catch (e) {
-        console.error('Failed to parse localStorage data:', e);
-      }
-    }
-  }, []);
-
-  // Save changes to localStorage
-  const persist = (key: string, data: any) => {
+  // Lưu tạm xuống localStorage khi ở chế độ Mock Data offline
+  const persistLocal = (key: string, data: unknown) => {
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(data));
       } catch (e) {
-        console.error('Persist error', e);
+        console.error('Lỗi lưu localStorage:', e);
       }
     }
   };
 
-  const addAuditLog = (orderId: string, action: string, fieldChanged?: string, oldValue?: string, newValue?: string) => {
+  const loadLocalMockData = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const storedOrders = localStorage.getItem(STORAGE_PREFIX + 'orders');
+      if (storedOrders) setOrders(JSON.parse(storedOrders));
+
+      const storedMO = localStorage.getItem(STORAGE_PREFIX + 'mo');
+      if (storedMO) setManufacturingOrders(JSON.parse(storedMO));
+
+      const storedIO = localStorage.getItem(STORAGE_PREFIX + 'io');
+      if (storedIO) setInternalOrders(JSON.parse(storedIO));
+
+      const storedDocs = localStorage.getItem(STORAGE_PREFIX + 'docs');
+      if (storedDocs) setTechnicalDocs(JSON.parse(storedDocs));
+
+      const storedMats = localStorage.getItem(STORAGE_PREFIX + 'mats');
+      if (storedMats) setMaterials(JSON.parse(storedMats));
+
+      const storedPR = localStorage.getItem(STORAGE_PREFIX + 'pr');
+      if (storedPR) setPurchaseRequests(JSON.parse(storedPR));
+
+      const storedIssues = localStorage.getItem(STORAGE_PREFIX + 'issues');
+      if (storedIssues) setIssues(JSON.parse(storedIssues));
+
+      const storedComm = localStorage.getItem(STORAGE_PREFIX + 'comm');
+      if (storedComm) setCommunications(JSON.parse(storedComm));
+
+      const storedDel = localStorage.getItem(STORAGE_PREFIX + 'del');
+      if (storedDel) setDeliveryBatches(JSON.parse(storedDel));
+
+      const storedLogs = localStorage.getItem(STORAGE_PREFIX + 'logs');
+      if (storedLogs) setAuditLogs(JSON.parse(storedLogs));
+    } catch (e) {
+      console.error('Lỗi đọc dữ liệu localStorage:', e);
+    }
+  }, []);
+
+  /**
+   * Khởi tạo kết nối Firebase Firestore hoặc fallback về Mock Data khi chưa cấu hình.
+   * Sử dụng real-time listeners (onSnapshot) cho tất cả các collection.
+   */
+  useEffect(() => {
+    const { db, isConfigured } = getFirebaseServices();
+
+    if (!isConfigured || !db) {
+      // Chế độ Fallback: Sử dụng Mock Data + localStorage
+      setIsFirebaseActive(false);
+      setFirestoreDb(null);
+      loadLocalMockData();
+      setIsLoading(false);
+      return;
+    }
+
+    // Chế độ Live Firestore
+    setIsFirebaseActive(true);
+    setFirestoreDb(db);
+    setIsLoading(true);
+    setError(null);
+
+    // Xóa state mock ban đầu để ưu tiên hiển thị dữ liệu thực từ Firestore
+    // Theo dõi 5 collection chính để tắt trạng thái loading khi tất cả đã phản hồi
+    const loadedFlags = {
+      orders: false,
+      mo: false,
+      io: false,
+      materials: false,
+      issues: false,
+    };
+
+    const markLoaded = (key: keyof typeof loadedFlags) => {
+      loadedFlags[key] = true;
+      if (
+        loadedFlags.orders &&
+        loadedFlags.mo &&
+        loadedFlags.io &&
+        loadedFlags.materials &&
+        loadedFlags.issues
+      ) {
+        setIsLoading(false);
+      }
+    };
+
+    const handleFirestoreError = (err: Error) => {
+      setError(`Lỗi đồng bộ Firestore: ${err.message}. Vui lòng kiểm tra cấu hình hoặc Firestore Security Rules.`);
+      setIsLoading(false);
+    };
+
+    const unsubs = [
+      subscribeCollection<CustomerOrder>(
+        db,
+        COLLECTIONS.ORDERS,
+        (items) => {
+          setOrders(items);
+          markLoaded('orders');
+        },
+        handleFirestoreError
+      ),
+      subscribeCollection<ManufacturingOrder>(
+        db,
+        COLLECTIONS.MANUFACTURING_ORDERS,
+        (items) => {
+          setManufacturingOrders(items);
+          markLoaded('mo');
+        },
+        handleFirestoreError
+      ),
+      subscribeCollection<InternalOrder>(
+        db,
+        COLLECTIONS.INTERNAL_ORDERS,
+        (items) => {
+          setInternalOrders(items);
+          markLoaded('io');
+        },
+        handleFirestoreError
+      ),
+      subscribeCollection<MaterialItem>(
+        db,
+        COLLECTIONS.MATERIALS,
+        (items) => {
+          setMaterials(items);
+          markLoaded('materials');
+        },
+        handleFirestoreError
+      ),
+      subscribeCollection<Issue>(
+        db,
+        COLLECTIONS.ISSUES,
+        (items) => {
+          setIssues(items);
+          markLoaded('issues');
+        },
+        handleFirestoreError
+      ),
+      subscribeCollection<TechnicalDocument>(
+        db,
+        COLLECTIONS.TECHNICAL_DOCS,
+        (items) => setTechnicalDocs(items),
+        handleFirestoreError
+      ),
+      subscribeCollection<PurchaseRequest>(
+        db,
+        COLLECTIONS.PURCHASE_REQUESTS,
+        (items) => setPurchaseRequests(items),
+        handleFirestoreError
+      ),
+      subscribeCollection<CustomerCommunication>(
+        db,
+        COLLECTIONS.COMMUNICATIONS,
+        (items) => setCommunications(items),
+        handleFirestoreError
+      ),
+      subscribeCollection<DeliveryBatch>(
+        db,
+        COLLECTIONS.DELIVERY_BATCHES,
+        (items) => setDeliveryBatches(items),
+        handleFirestoreError
+      ),
+      subscribeCollection<AuditLogEntry>(
+        db,
+        COLLECTIONS.AUDIT_LOGS,
+        (items) => setAuditLogs(items),
+        handleFirestoreError
+      ),
+    ];
+
+    return () => {
+      unsubs.forEach((unsub) => unsub());
+    };
+  }, [loadLocalMockData]);
+
+  /**
+   * Nạp toàn bộ bộ dữ liệu mẫu (Mock Data) lên các collection Firestore
+   */
+  const seedFirestoreWithMockData = useCallback(async () => {
+    if (!firestoreDb) return;
+    setIsSeeding(true);
+    setError(null);
+    try {
+      await seedMockDataToFirestore(firestoreDb, [
+        { name: COLLECTIONS.ORDERS, items: INITIAL_ORDERS as unknown as Array<{ id: string; [key: string]: unknown }> },
+        { name: COLLECTIONS.MANUFACTURING_ORDERS, items: INITIAL_MANUFACTURING_ORDERS as unknown as Array<{ id: string; [key: string]: unknown }> },
+        { name: COLLECTIONS.INTERNAL_ORDERS, items: INITIAL_INTERNAL_ORDERS as unknown as Array<{ id: string; [key: string]: unknown }> },
+        { name: COLLECTIONS.MATERIALS, items: INITIAL_MATERIALS as unknown as Array<{ id: string; [key: string]: unknown }> },
+        { name: COLLECTIONS.ISSUES, items: INITIAL_ISSUES as unknown as Array<{ id: string; [key: string]: unknown }> },
+        { name: COLLECTIONS.TECHNICAL_DOCS, items: INITIAL_TECHNICAL_DOCS as unknown as Array<{ id: string; [key: string]: unknown }> },
+        { name: COLLECTIONS.PURCHASE_REQUESTS, items: INITIAL_PURCHASE_REQUESTS as unknown as Array<{ id: string; [key: string]: unknown }> },
+        { name: COLLECTIONS.COMMUNICATIONS, items: INITIAL_COMMUNICATIONS as unknown as Array<{ id: string; [key: string]: unknown }> },
+        { name: COLLECTIONS.DELIVERY_BATCHES, items: INITIAL_DELIVERY_BATCHES as unknown as Array<{ id: string; [key: string]: unknown }> },
+        { name: COLLECTIONS.AUDIT_LOGS, items: INITIAL_AUDIT_LOGS as unknown as Array<{ id: string; [key: string]: unknown }> },
+      ]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Không thể nạp dữ liệu mẫu lên Firestore';
+      setError(`Lỗi nạp dữ liệu mẫu vào Firestore: ${msg}`);
+    } finally {
+      setIsSeeding(false);
+    }
+  }, [firestoreDb]);
+
+  const addAuditLog = async (
+    orderId: string,
+    action: string,
+    fieldChanged?: string,
+    oldValue?: string,
+    newValue?: string
+  ) => {
+    const now = new Date().toISOString();
+    const newId = firestoreDb ? generateFirestoreId(firestoreDb, COLLECTIONS.AUDIT_LOGS) : 'log-' + Date.now();
     const newLog: AuditLogEntry = {
-      id: 'log-' + Date.now(),
+      id: newId,
       orderId,
       timestamp: new Date().toLocaleString('vi-VN'),
       userName: currentRole === 'KE_HOACH_KHOI' ? 'Quản trị Kế hoạch Khối' : `Kỹ sư phụ trách (${currentRole})`,
@@ -172,24 +372,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       oldValue,
       newValue,
     };
-    setAuditLogs((prev) => {
-      const updated = [newLog, ...prev];
-      persist('logs', updated);
-      return updated;
-    });
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.AUDIT_LOGS, {
+          ...newLog,
+          createdAt: now,
+          updatedAt: now,
+        } as AuditLogEntry & { createdAt: string; updatedAt: string });
+      } catch (err) {
+        console.warn('Không thể ghi audit log lên Firestore:', err);
+      }
+    } else {
+      setAuditLogs((prev) => {
+        const updated = [newLog, ...prev];
+        persistLocal('logs', updated);
+        return updated;
+      });
+    }
   };
 
-  const addOrder = (orderData: Partial<CustomerOrder>): CustomerOrder => {
+  // ==================== ORDERS (PO) ====================
+  const addOrder = async (orderData: Partial<CustomerOrder>): Promise<CustomerOrder> => {
+    const now = new Date().toISOString();
+    const newId = firestoreDb && isFirebaseActive
+      ? generateFirestoreId(firestoreDb, COLLECTIONS.ORDERS)
+      : 'ord-' + Date.now();
+
     const newOrder: CustomerOrder = {
-      id: 'ord-' + Date.now(),
+      id: newId,
       orderCode: orderData.orderCode || `PO-${Date.now().toString().slice(-4)}`,
       customerName: orderData.customerName || 'Khách hàng mới',
+      customerCode: orderData.customerCode,
       projectName: orderData.projectName || 'Dự án mới',
       orderType: orderData.orderType || 'XUAT_KHAU',
       market: orderData.market,
       region: orderData.region,
-      poDate: orderData.poDate || new Date().toISOString().split('T')[0],
-      deliveryDeadline: orderData.deliveryDeadline || new Date().toISOString().split('T')[0],
+      poDate: orderData.poDate || now.split('T')[0],
+      deliveryDeadline: orderData.deliveryDeadline || now.split('T')[0],
       status: orderData.status || 'TIEP_NHAN_PO',
       progressPercent: orderData.progressPercent || 0,
       primaryFactory: orderData.primaryFactory || 'THCK',
@@ -201,52 +421,93 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       currency: 'VND',
       priority: orderData.priority || 'BINH_THUONG',
       notes: orderData.notes || '',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
     };
 
-    setOrders((prev) => {
-      const updated = [newOrder, ...prev];
-      persist('orders', updated);
-      return updated;
-    });
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.ORDERS, newOrder);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu đơn hàng';
+        setError(`Không thể lưu đơn hàng lên Firestore: ${msg}`);
+        throw err;
+      }
+    } else {
+      setOrders((prev) => {
+        const updated = [newOrder, ...prev];
+        persistLocal('orders', updated);
+        return updated;
+      });
+    }
 
-    addAuditLog(newOrder.id, `Tạo mới đơn hàng khách: ${newOrder.orderCode}`);
+    await addAuditLog(newOrder.id, `Tạo mới đơn hàng khách: ${newOrder.orderCode}`);
     return newOrder;
   };
 
-  const updateOrder = (id: string, updates: Partial<CustomerOrder>) => {
-    setOrders((prev) => {
-      const updated = prev.map((ord) => {
-        if (ord.id === id) {
-          const oldVal = ord.status;
-          const merged = { ...ord, ...updates, updatedAt: new Date().toISOString() };
-          if (updates.status && updates.status !== oldVal) {
-            addAuditLog(id, 'Thay đổi trạng thái đơn hàng', 'status', oldVal, updates.status);
-          }
-          if (updates.progressPercent !== undefined && updates.progressPercent !== ord.progressPercent) {
-            addAuditLog(id, 'Cập nhật tiến độ đơn hàng', 'progressPercent', `${ord.progressPercent}%`, `${updates.progressPercent}%`);
-          }
-          return merged;
-        }
-        return ord;
+  const updateOrder = async (id: string, updates: Partial<CustomerOrder>) => {
+    const existing = orders.find((o) => o.id === id);
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(firestoreDb, COLLECTIONS.ORDERS, id, updates as Record<string, unknown>);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi cập nhật đơn hàng';
+        setError(`Không thể cập nhật đơn hàng trên Firestore: ${msg}`);
+        return;
+      }
+    } else {
+      setOrders((prev) => {
+        const updated = prev.map((ord) =>
+          ord.id === id ? { ...ord, ...updates, updatedAt: new Date().toISOString() } : ord
+        );
+        persistLocal('orders', updated);
+        return updated;
       });
-      persist('orders', updated);
-      return updated;
-    });
+    }
+
+    if (existing) {
+      if (updates.status && updates.status !== existing.status) {
+        await addAuditLog(id, 'Thay đổi trạng thái đơn hàng', 'status', existing.status, updates.status);
+      }
+      if (updates.progressPercent !== undefined && updates.progressPercent !== existing.progressPercent) {
+        await addAuditLog(
+          id,
+          'Cập nhật tiến độ đơn hàng',
+          'progressPercent',
+          `${existing.progressPercent}%`,
+          `${updates.progressPercent}%`
+        );
+      }
+    }
   };
 
-  const deleteOrder = (id: string) => {
-    setOrders((prev) => {
-      const updated = prev.filter((o) => o.id !== id);
-      persist('orders', updated);
-      return updated;
-    });
+  const deleteOrder = async (id: string) => {
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await deleteFirestoreDocument(firestoreDb, COLLECTIONS.ORDERS, id);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi xóa đơn hàng';
+        setError(`Không thể xóa đơn hàng trên Firestore: ${msg}`);
+      }
+    } else {
+      setOrders((prev) => {
+        const updated = prev.filter((o) => o.id !== id);
+        persistLocal('orders', updated);
+        return updated;
+      });
+    }
   };
 
-  const addManufacturingOrder = (moData: Partial<ManufacturingOrder>): ManufacturingOrder => {
+  // ==================== MANUFACTURING ORDERS (MO) ====================
+  const addManufacturingOrder = async (moData: Partial<ManufacturingOrder>): Promise<ManufacturingOrder> => {
+    const now = new Date().toISOString();
+    const newId = firestoreDb && isFirebaseActive
+      ? generateFirestoreId(firestoreDb, COLLECTIONS.MANUFACTURING_ORDERS)
+      : 'mo-' + Date.now();
+
     const newMO: ManufacturingOrder = {
-      id: 'mo-' + Date.now(),
+      id: newId,
       orderId: moData.orderId || selectedOrderId || '',
       orderCode: moData.orderCode || '',
       moCode: moData.moCode || `MO-${moData.factory || 'THCK'}-${Date.now().toString().slice(-4)}`,
@@ -254,59 +515,116 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       productPartName: moData.productPartName || 'Gia công chi tiết',
       quantity: Number(moData.quantity) || 1,
       unit: moData.unit || 'Chi tiết',
-      startDate: moData.startDate || new Date().toISOString().split('T')[0],
-      targetEndDate: moData.targetEndDate || new Date().toISOString().split('T')[0],
+      startDate: moData.startDate || now.split('T')[0],
+      targetEndDate: moData.targetEndDate || now.split('T')[0],
       progressPercent: Number(moData.progressPercent) || 0,
       status: moData.status || 'CHUA_BAT_DAU',
       leadEngineer: moData.leadEngineer || 'Kỹ sư phân xưởng',
       workstation: moData.workstation || '',
       notes: moData.notes || '',
+      createdAt: now,
+      updatedAt: now,
     };
 
-    setManufacturingOrders((prev) => {
-      const updated = [newMO, ...prev];
-      persist('mo', updated);
-      return updated;
-    });
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.MANUFACTURING_ORDERS, newMO);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu lệnh sản xuất';
+        setError(`Không thể lưu Lệnh sản xuất lên Firestore: ${msg}`);
+        throw err;
+      }
+    } else {
+      setManufacturingOrders((prev) => {
+        const updated = [newMO, ...prev];
+        persistLocal('mo', updated);
+        return updated;
+      });
+    }
 
     if (newMO.orderId) {
-      addAuditLog(newMO.orderId, `Phát hành Lệnh sản xuất ${newMO.moCode} cho nhà máy ${newMO.factory}`);
+      await addAuditLog(newMO.orderId, `Phát hành Lệnh sản xuất ${newMO.moCode} cho nhà máy ${newMO.factory}`);
     }
 
     return newMO;
   };
 
-  const updateManufacturingOrder = (id: string, updates: Partial<ManufacturingOrder>) => {
-    setManufacturingOrders((prev) => {
-      const updated = prev.map((m) => {
-        if (m.id === id) {
-          const merged = { ...m, ...updates };
-          if (updates.status && updates.status !== m.status) {
-            addAuditLog(m.orderId, `Cập nhật trạng thái LSX ${m.moCode}`, 'status', m.status, updates.status);
-          }
-          return merged;
-        }
-        return m;
+  const updateManufacturingOrder = async (id: string, updates: Partial<ManufacturingOrder>) => {
+    const existing = manufacturingOrders.find((m) => m.id === id);
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(
+          firestoreDb,
+          COLLECTIONS.MANUFACTURING_ORDERS,
+          id,
+          updates as Record<string, unknown>
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi cập nhật LSX';
+        setError(`Không thể cập nhật Lệnh sản xuất trên Firestore: ${msg}`);
+        return;
+      }
+    } else {
+      setManufacturingOrders((prev) => {
+        const updated = prev.map((m) =>
+          m.id === id ? { ...m, ...updates, updatedAt: new Date().toISOString() } : m
+        );
+        persistLocal('mo', updated);
+        return updated;
       });
-      persist('mo', updated);
-      return updated;
-    });
+    }
+
+    if (existing && updates.status && updates.status !== existing.status) {
+      await addAuditLog(
+        existing.orderId,
+        `Cập nhật trạng thái LSX ${existing.moCode}`,
+        'status',
+        existing.status,
+        updates.status
+      );
+    }
   };
 
-  const deleteManufacturingOrder = (id: string) => {
-    setManufacturingOrders((prev) => {
-      const updated = prev.filter((m) => m.id !== id);
-      persist('mo', updated);
-      return updated;
-    });
+  const deleteManufacturingOrder = async (id: string) => {
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await deleteFirestoreDocument(firestoreDb, COLLECTIONS.MANUFACTURING_ORDERS, id);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi xóa LSX';
+        setError(`Không thể xóa Lệnh sản xuất trên Firestore: ${msg}`);
+      }
+    } else {
+      setManufacturingOrders((prev) => {
+        const updated = prev.filter((m) => m.id !== id);
+        persistLocal('mo', updated);
+        return updated;
+      });
+    }
   };
 
-  // Internal Order: STRICT RULE: Must be linked to Customer Order
-  const addInternalOrder = (ioData: Partial<InternalOrder>) => {
-    if (!ioData.customerOrderId) {
+  // ==================== INTERNAL ORDERS (IO) ====================
+  // QUY ĐỊNH NGHIÊM NGẶT: Bắt buộc phải liên kết với Đơn hàng khách (PO) hoặc Lệnh sản xuất (MO)
+  const addInternalOrder = async (
+    ioData: Partial<InternalOrder>
+  ): Promise<{ success: boolean; error?: string; data?: InternalOrder }> => {
+    let resolvedOrderId = ioData.customerOrderId || '';
+    let resolvedOrderCode = ioData.customerOrderCode || '';
+
+    // Nếu người dùng chọn MO mà chưa truyền customerOrderId, tự động suy ra PO cha từ MO
+    if (!resolvedOrderId && ioData.manufacturingOrderId) {
+      const parentMO = manufacturingOrders.find((m) => m.id === ioData.manufacturingOrderId);
+      if (parentMO) {
+        resolvedOrderId = parentMO.orderId;
+        resolvedOrderCode = parentMO.orderCode;
+      }
+    }
+
+    if (!resolvedOrderId && !ioData.manufacturingOrderId) {
       return {
         success: false,
-        error: 'Quy định nghiêm ngặt: Mọi Đơn hàng nội bộ bắt buộc phải liên kết với một Đơn hàng khách hàng gốc hoặc Lệnh sản xuất!',
+        error:
+          'Quy định nghiêm ngặt: Mọi Đơn hàng nội bộ bắt buộc phải liên kết với một Đơn hàng khách hàng gốc (PO) hoặc Lệnh sản xuất (MO)!',
       };
     }
 
@@ -317,70 +635,121 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     }
 
+    const now = new Date().toISOString();
+    const newId = firestoreDb && isFirebaseActive
+      ? generateFirestoreId(firestoreDb, COLLECTIONS.INTERNAL_ORDERS)
+      : 'io-' + Date.now();
+
     const newIO: InternalOrder = {
-      id: 'io-' + Date.now(),
+      id: newId,
       ioCode: ioData.ioCode || `IO-${Date.now().toString().slice(-4)}`,
       sourceFactory: ioData.sourceFactory || 'TBCD',
       targetFactory: ioData.targetFactory || 'THCK',
-      customerOrderId: ioData.customerOrderId,
-      customerOrderCode: ioData.customerOrderCode || '',
+      customerOrderId: resolvedOrderId,
+      customerOrderCode: resolvedOrderCode,
       manufacturingOrderId: ioData.manufacturingOrderId,
       moCode: ioData.moCode,
       itemDescription: ioData.itemDescription || 'Chi tiết gia công nội bộ',
       quantity: Number(ioData.quantity) || 1,
       unit: ioData.unit || 'Bộ',
-      requestDate: ioData.requestDate || new Date().toISOString().split('T')[0],
-      requiredDate: ioData.requiredDate || new Date().toISOString().split('T')[0],
-      committedDate: ioData.committedDate || ioData.requiredDate || new Date().toISOString().split('T')[0],
+      requestDate: ioData.requestDate || now.split('T')[0],
+      requiredDate: ioData.requiredDate || now.split('T')[0],
+      committedDate: ioData.committedDate || ioData.requiredDate || now.split('T')[0],
       status: ioData.status || 'CHO_TIEP_NHAN',
       progressPercent: Number(ioData.progressPercent) || 0,
       urgencyLevel: ioData.urgencyLevel || 'BINH_THUONG',
       impactOnCustomerOrder: ioData.impactOnCustomerOrder || 'Gia công phối hợp trong chuỗi sản xuất',
       contactPerson: ioData.contactPerson || 'Cán bộ điều độ',
+      createdAt: now,
+      updatedAt: now,
     };
 
-    setInternalOrders((prev) => {
-      const updated = [newIO, ...prev];
-      persist('io', updated);
-      return updated;
-    });
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.INTERNAL_ORDERS, newIO);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu đơn nội bộ';
+        setError(`Không thể lưu Đơn hàng nội bộ lên Firestore: ${msg}`);
+        return { success: false, error: `Lỗi Firestore: ${msg}` };
+      }
+    } else {
+      setInternalOrders((prev) => {
+        const updated = [newIO, ...prev];
+        persistLocal('io', updated);
+        return updated;
+      });
+    }
 
-    addAuditLog(
-      newIO.customerOrderId,
-      `Khởi tạo Đơn hàng nội bộ ${newIO.ioCode}: ${newIO.sourceFactory} yêu cầu ${newIO.targetFactory} gia công`
-    );
+    if (newIO.customerOrderId) {
+      await addAuditLog(
+        newIO.customerOrderId,
+        `Khởi tạo Đơn hàng nội bộ ${newIO.ioCode}: ${newIO.sourceFactory} yêu cầu ${newIO.targetFactory} gia công`
+      );
+    }
 
     return { success: true, data: newIO };
   };
 
-  const updateInternalOrder = (id: string, updates: Partial<InternalOrder>) => {
-    setInternalOrders((prev) => {
-      const updated = prev.map((io) => {
-        if (io.id === id) {
-          const merged = { ...io, ...updates };
-          if (updates.status && updates.status !== io.status) {
-            addAuditLog(io.customerOrderId, `Đơn nội bộ ${io.ioCode} chuyển trạng thái sang ${updates.status}`);
-          }
-          return merged;
-        }
-        return io;
+  const updateInternalOrder = async (id: string, updates: Partial<InternalOrder>) => {
+    const existing = internalOrders.find((i) => i.id === id);
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(
+          firestoreDb,
+          COLLECTIONS.INTERNAL_ORDERS,
+          id,
+          updates as Record<string, unknown>
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi cập nhật đơn nội bộ';
+        setError(`Không thể cập nhật Đơn hàng nội bộ trên Firestore: ${msg}`);
+        return;
+      }
+    } else {
+      setInternalOrders((prev) => {
+        const updated = prev.map((io) =>
+          io.id === id ? { ...io, ...updates, updatedAt: new Date().toISOString() } : io
+        );
+        persistLocal('io', updated);
+        return updated;
       });
-      persist('io', updated);
-      return updated;
-    });
+    }
+
+    if (existing && updates.status && updates.status !== existing.status) {
+      await addAuditLog(
+        existing.customerOrderId,
+        `Đơn nội bộ ${existing.ioCode} chuyển trạng thái sang ${updates.status}`
+      );
+    }
   };
 
-  const deleteInternalOrder = (id: string) => {
-    setInternalOrders((prev) => {
-      const updated = prev.filter((i) => i.id !== id);
-      persist('io', updated);
-      return updated;
-    });
+  const deleteInternalOrder = async (id: string) => {
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await deleteFirestoreDocument(firestoreDb, COLLECTIONS.INTERNAL_ORDERS, id);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi xóa đơn nội bộ';
+        setError(`Không thể xóa Đơn hàng nội bộ trên Firestore: ${msg}`);
+      }
+    } else {
+      setInternalOrders((prev) => {
+        const updated = prev.filter((i) => i.id !== id);
+        persistLocal('io', updated);
+        return updated;
+      });
+    }
   };
 
-  const addTechnicalDoc = (docData: Partial<TechnicalDocument>) => {
+  // ==================== TECHNICAL DOCS ====================
+  const addTechnicalDoc = async (docData: Partial<TechnicalDocument>) => {
+    const now = new Date().toISOString();
+    const newId = firestoreDb && isFirebaseActive
+      ? generateFirestoreId(firestoreDb, COLLECTIONS.TECHNICAL_DOCS)
+      : 'doc-' + Date.now();
+
     const newDoc: TechnicalDocument = {
-      id: 'doc-' + Date.now(),
+      id: newId,
       orderId: docData.orderId || selectedOrderId || '',
       docCode: docData.docCode || `DWG-${Date.now().toString().slice(-4)}`,
       title: docData.title || 'Hồ sơ kỹ thuật',
@@ -388,39 +757,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       version: docData.version || 'v1.0',
       status: docData.status || 'CHO_DUYET',
       approver: docData.approver,
-      approvedDate: docData.status === 'DA_PHE_DUYET' ? new Date().toISOString().split('T')[0] : undefined,
+      approvedDate: docData.status === 'DA_PHE_DUYET' ? now.split('T')[0] : undefined,
       fileName: docData.fileName || 'tai_lieu_ky_thuat.pdf',
       changeLog: docData.changeLog || 'Tạo mới hồ sơ kỹ thuật',
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     };
 
-    setTechnicalDocs((prev) => {
-      const updated = [newDoc, ...prev];
-      persist('docs', updated);
-      return updated;
-    });
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.TECHNICAL_DOCS, {
+          ...newDoc,
+          createdAt: now,
+        } as TechnicalDocument & { createdAt: string });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu tài liệu';
+        setError(`Không thể lưu hồ sơ kỹ thuật lên Firestore: ${msg}`);
+        return;
+      }
+    } else {
+      setTechnicalDocs((prev) => {
+        const updated = [newDoc, ...prev];
+        persistLocal('docs', updated);
+        return updated;
+      });
+    }
 
     if (newDoc.orderId) {
-      addAuditLog(newDoc.orderId, `Thêm tài liệu kỹ thuật ${newDoc.docCode} (phiên bản ${newDoc.version})`);
+      await addAuditLog(newDoc.orderId, `Thêm tài liệu kỹ thuật ${newDoc.docCode} (phiên bản ${newDoc.version})`);
     }
   };
 
-  const updateTechnicalDoc = (id: string, updates: Partial<TechnicalDocument>) => {
-    setTechnicalDocs((prev) => {
-      const updated = prev.map((d) => (d.id === id ? { ...d, ...updates, updatedAt: new Date().toISOString() } : d));
-      persist('docs', updated);
-      return updated;
-    });
+  const updateTechnicalDoc = async (id: string, updates: Partial<TechnicalDocument>) => {
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(
+          firestoreDb,
+          COLLECTIONS.TECHNICAL_DOCS,
+          id,
+          updates as Record<string, unknown>
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi cập nhật tài liệu';
+        setError(`Không thể cập nhật hồ sơ kỹ thuật trên Firestore: ${msg}`);
+      }
+    } else {
+      setTechnicalDocs((prev) => {
+        const updated = prev.map((d) =>
+          d.id === id ? { ...d, ...updates, updatedAt: new Date().toISOString() } : d
+        );
+        persistLocal('docs', updated);
+        return updated;
+      });
+    }
   };
 
-  const addMaterialItem = (itemData: Partial<MaterialItem>) => {
+  // ==================== MATERIALS ====================
+  const addMaterialItem = async (itemData: Partial<MaterialItem>) => {
+    const now = new Date().toISOString();
     const req = Number(itemData.requiredQty) || 0;
     const avail = Number(itemData.availableStock) || 0;
     const arr = Number(itemData.arrivedQty) || 0;
     const short = Math.max(0, req - (avail + arr));
+    const newId = firestoreDb && isFirebaseActive
+      ? generateFirestoreId(firestoreDb, COLLECTIONS.MATERIALS)
+      : 'mat-' + Date.now();
 
     const newItem: MaterialItem = {
-      id: 'mat-' + Date.now(),
+      id: newId,
       orderId: itemData.orderId || selectedOrderId || '',
       materialCode: itemData.materialCode || `VT-${Date.now().toString().slice(-4)}`,
       materialName: itemData.materialName || 'Vật tư mới',
@@ -434,78 +837,143 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       status: short > 0 ? (itemData.requestedQty ? 'CHO_HANG_VE' : 'CANH_BAO_THIEU') : 'DU_VAT_TU',
       supplier: itemData.supplier,
       expectedDate: itemData.expectedDate,
+      createdAt: now,
+      updatedAt: now,
     };
 
-    setMaterials((prev) => {
-      const updated = [newItem, ...prev];
-      persist('mats', updated);
-      return updated;
-    });
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.MATERIALS, newItem);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu vật tư';
+        setError(`Không thể lưu vật tư lên Firestore: ${msg}`);
+        return;
+      }
+    } else {
+      setMaterials((prev) => {
+        const updated = [newItem, ...prev];
+        persistLocal('mats', updated);
+        return updated;
+      });
+    }
 
     if (newItem.orderId) {
-      addAuditLog(newItem.orderId, `Đăng ký danh mục vật tư: ${newItem.materialName} (${newItem.materialCode})`);
+      await addAuditLog(newItem.orderId, `Đăng ký danh mục vật tư: ${newItem.materialName} (${newItem.materialCode})`);
     }
   };
 
-  const updateMaterialItem = (id: string, updates: Partial<MaterialItem>) => {
-    setMaterials((prev) => {
-      const updated = prev.map((m) => {
-        if (m.id === id) {
-          const merged = { ...m, ...updates };
-          merged.shortageQty = Math.max(0, merged.requiredQty - (merged.availableStock + merged.arrivedQty));
-          if (merged.shortageQty === 0) {
-            merged.status = 'DU_VAT_TU';
-          } else if (merged.requestedQty >= merged.shortageQty) {
-            merged.status = 'CHO_HANG_VE';
-          } else {
-            merged.status = 'CANH_BAO_THIEU';
-          }
-          return merged;
-        }
-        return m;
+  const updateMaterialItem = async (id: string, updates: Partial<MaterialItem>) => {
+    const existing = materials.find((m) => m.id === id);
+    if (!existing) return;
+
+    const merged = { ...existing, ...updates };
+    merged.shortageQty = Math.max(0, merged.requiredQty - (merged.availableStock + merged.arrivedQty));
+    if (merged.shortageQty === 0) {
+      merged.status = 'DU_VAT_TU';
+    } else if (merged.requestedQty >= merged.shortageQty) {
+      merged.status = 'CHO_HANG_VE';
+    } else {
+      merged.status = 'CANH_BAO_THIEU';
+    }
+    merged.updatedAt = new Date().toISOString();
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(firestoreDb, COLLECTIONS.MATERIALS, id, {
+          ...updates,
+          shortageQty: merged.shortageQty,
+          status: merged.status,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi cập nhật vật tư';
+        setError(`Không thể cập nhật vật tư trên Firestore: ${msg}`);
+      }
+    } else {
+      setMaterials((prev) => {
+        const updated = prev.map((m) => (m.id === id ? merged : m));
+        persistLocal('mats', updated);
+        return updated;
       });
-      persist('mats', updated);
-      return updated;
-    });
+    }
   };
 
-  const addPurchaseRequest = (prData: Partial<PurchaseRequest>) => {
+  // ==================== PURCHASE REQUESTS (PR) ====================
+  const addPurchaseRequest = async (prData: Partial<PurchaseRequest>) => {
+    const now = new Date().toISOString();
+    const newId = firestoreDb && isFirebaseActive
+      ? generateFirestoreId(firestoreDb, COLLECTIONS.PURCHASE_REQUESTS)
+      : 'pr-' + Date.now();
+
     const newPR: PurchaseRequest = {
-      id: 'pr-' + Date.now(),
+      id: newId,
       orderId: prData.orderId || selectedOrderId || '',
       prCode: prData.prCode || `PR-${Date.now().toString().slice(-4)}`,
-      requestDate: prData.requestDate || new Date().toISOString().split('T')[0],
+      requestDate: prData.requestDate || now.split('T')[0],
       itemsSummary: prData.itemsSummary || 'Đề nghị mua vật tư',
       factory: prData.factory || 'THCK',
       requester: prData.requester || 'Cán bộ vật tư',
-      expectedArrivalDate: prData.expectedArrivalDate || new Date().toISOString().split('T')[0],
+      expectedArrivalDate: prData.expectedArrivalDate || now.split('T')[0],
       supplier: prData.supplier || 'Nhà cung ứng',
       status: prData.status || 'CHO_DUYET',
       totalCostEstimate: Number(prData.totalCostEstimate) || 0,
+      createdAt: now,
+      updatedAt: now,
     };
 
-    setPurchaseRequests((prev) => {
-      const updated = [newPR, ...prev];
-      persist('pr', updated);
-      return updated;
-    });
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.PURCHASE_REQUESTS, newPR);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu đề nghị mua';
+        setError(`Không thể lưu đề nghị mua (PR) lên Firestore: ${msg}`);
+        return;
+      }
+    } else {
+      setPurchaseRequests((prev) => {
+        const updated = [newPR, ...prev];
+        persistLocal('pr', updated);
+        return updated;
+      });
+    }
 
     if (newPR.orderId) {
-      addAuditLog(newPR.orderId, `Lập đề nghị mua vật tư ${newPR.prCode} cho nhà máy ${newPR.factory}`);
+      await addAuditLog(newPR.orderId, `Lập đề nghị mua vật tư ${newPR.prCode} cho nhà máy ${newPR.factory}`);
     }
   };
 
-  const updatePurchaseRequest = (id: string, updates: Partial<PurchaseRequest>) => {
-    setPurchaseRequests((prev) => {
-      const updated = prev.map((pr) => (pr.id === id ? { ...pr, ...updates } : pr));
-      persist('pr', updated);
-      return updated;
-    });
+  const updatePurchaseRequest = async (id: string, updates: Partial<PurchaseRequest>) => {
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(
+          firestoreDb,
+          COLLECTIONS.PURCHASE_REQUESTS,
+          id,
+          updates as Record<string, unknown>
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi cập nhật PR';
+        setError(`Không thể cập nhật đề nghị mua trên Firestore: ${msg}`);
+      }
+    } else {
+      setPurchaseRequests((prev) => {
+        const updated = prev.map((pr) =>
+          pr.id === id ? { ...pr, ...updates, updatedAt: new Date().toISOString() } : pr
+        );
+        persistLocal('pr', updated);
+        return updated;
+      });
+    }
   };
 
-  const addIssue = (issueData: Partial<Issue>) => {
+  // ==================== ISSUES ====================
+  const addIssue = async (issueData: Partial<Issue>) => {
+    const now = new Date().toISOString();
+    const newId = firestoreDb && isFirebaseActive
+      ? generateFirestoreId(firestoreDb, COLLECTIONS.ISSUES)
+      : 'iss-' + Date.now();
+
     const newIssue: Issue = {
-      id: 'iss-' + Date.now(),
+      id: newId,
       orderId: issueData.orderId || selectedOrderId || '',
       orderCode: issueData.orderCode || '',
       issueCode: issueData.issueCode || `ISS-${Date.now().toString().slice(-4)}`,
@@ -516,36 +984,65 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       relatedFactory: issueData.relatedFactory,
       assignee: issueData.assignee || 'Cán bộ phụ trách',
       solutionPlan: issueData.solutionPlan || '',
-      reportedDate: issueData.reportedDate || new Date().toISOString().split('T')[0],
+      reportedDate: issueData.reportedDate || now.split('T')[0],
       status: issueData.status || 'MOI_GHI_NHAN',
       delayDaysImpact: Number(issueData.delayDaysImpact) || 0,
+      createdAt: now,
+      updatedAt: now,
     };
 
-    setIssues((prev) => {
-      const updated = [newIssue, ...prev];
-      persist('issues', updated);
-      return updated;
-    });
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.ISSUES, newIssue);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu bất cập';
+        setError(`Không thể lưu bất cập lên Firestore: ${msg}`);
+        throw err;
+      }
+    } else {
+      setIssues((prev) => {
+        const updated = [newIssue, ...prev];
+        persistLocal('issues', updated);
+        return updated;
+      });
+    }
 
     if (newIssue.orderId) {
-      addAuditLog(
+      await addAuditLog(
         newIssue.orderId,
         `Ghi nhận bất cập [${newIssue.severity}]: ${newIssue.title} (ảnh hưởng ${newIssue.delayDaysImpact} ngày)`
       );
     }
   };
 
-  const updateIssue = (id: string, updates: Partial<Issue>) => {
-    setIssues((prev) => {
-      const updated = prev.map((iss) => (iss.id === id ? { ...iss, ...updates } : iss));
-      persist('issues', updated);
-      return updated;
-    });
+  const updateIssue = async (id: string, updates: Partial<Issue>) => {
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(firestoreDb, COLLECTIONS.ISSUES, id, updates as Record<string, unknown>);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi cập nhật bất cập';
+        setError(`Không thể cập nhật bất cập trên Firestore: ${msg}`);
+      }
+    } else {
+      setIssues((prev) => {
+        const updated = prev.map((iss) =>
+          iss.id === id ? { ...iss, ...updates, updatedAt: new Date().toISOString() } : iss
+        );
+        persistLocal('issues', updated);
+        return updated;
+      });
+    }
   };
 
-  const addCommunication = (commData: Partial<CustomerCommunication>) => {
+  // ==================== COMMUNICATIONS & DELIVERIES ====================
+  const addCommunication = async (commData: Partial<CustomerCommunication>) => {
+    const now = new Date().toISOString();
+    const newId = firestoreDb && isFirebaseActive
+      ? generateFirestoreId(firestoreDb, COLLECTIONS.COMMUNICATIONS)
+      : 'comm-' + Date.now();
+
     const newComm: CustomerCommunication = {
-      id: 'comm-' + Date.now(),
+      id: newId,
       orderId: commData.orderId || selectedOrderId || '',
       datetime: commData.datetime || new Date().toLocaleString('vi-VN'),
       channel: commData.channel || 'EMAIL',
@@ -554,47 +1051,97 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       subject: commData.subject || 'Trao đổi tiến độ',
       summary: commData.summary || '',
       actionItems: commData.actionItems,
+      createdAt: now,
+      updatedAt: now,
     };
 
-    setCommunications((prev) => {
-      const updated = [newComm, ...prev];
-      persist('comm', updated);
-      return updated;
-    });
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.COMMUNICATIONS, newComm);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu trao đổi';
+        setError(`Không thể lưu lịch sử trao đổi lên Firestore: ${msg}`);
+        return;
+      }
+    } else {
+      setCommunications((prev) => {
+        const updated = [newComm, ...prev];
+        persistLocal('comm', updated);
+        return updated;
+      });
+    }
 
     if (newComm.orderId) {
-      addAuditLog(newComm.orderId, `Ghi nhận phiên trao đổi với khách: ${newComm.subject}`);
+      await addAuditLog(newComm.orderId, `Ghi nhận phiên trao đổi với khách: ${newComm.subject}`);
     }
   };
 
-  const addDeliveryBatch = (batchData: Partial<DeliveryBatch>) => {
+  const addDeliveryBatch = async (batchData: Partial<DeliveryBatch>) => {
+    const now = new Date().toISOString();
+    const newId = firestoreDb && isFirebaseActive
+      ? generateFirestoreId(firestoreDb, COLLECTIONS.DELIVERY_BATCHES)
+      : 'del-' + Date.now();
+
     const newBatch: DeliveryBatch = {
-      id: 'del-' + Date.now(),
+      id: newId,
       orderId: batchData.orderId || selectedOrderId || '',
       batchNumber: Number(batchData.batchNumber) || 1,
-      plannedDate: batchData.plannedDate || new Date().toISOString().split('T')[0],
+      plannedDate: batchData.plannedDate || now.split('T')[0],
       quantity: Number(batchData.quantity) || 1,
       destination: batchData.destination || 'Kho khách hàng',
       status: batchData.status || 'KE_HOACH',
       trackingNumber: batchData.trackingNumber,
+      createdAt: now,
+      updatedAt: now,
     };
 
-    setDeliveryBatches((prev) => {
-      const updated = [...prev, newBatch];
-      persist('del', updated);
-      return updated;
-    });
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.DELIVERY_BATCHES, newBatch);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu đợt giao';
+        setError(`Không thể lưu kế hoạch giao hàng lên Firestore: ${msg}`);
+      }
+    } else {
+      setDeliveryBatches((prev) => {
+        const updated = [...prev, newBatch];
+        persistLocal('del', updated);
+        return updated;
+      });
+    }
   };
 
-  const updateDeliveryBatch = (id: string, updates: Partial<DeliveryBatch>) => {
-    setDeliveryBatches((prev) => {
-      const updated = prev.map((b) => (b.id === id ? { ...b, ...updates } : b));
-      persist('del', updated);
-      return updated;
-    });
+  const updateDeliveryBatch = async (id: string, updates: Partial<DeliveryBatch>) => {
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(
+          firestoreDb,
+          COLLECTIONS.DELIVERY_BATCHES,
+          id,
+          updates as Record<string, unknown>
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi cập nhật đợt giao';
+        setError(`Không thể cập nhật kế hoạch giao hàng trên Firestore: ${msg}`);
+      }
+    } else {
+      setDeliveryBatches((prev) => {
+        const updated = prev.map((b) =>
+          b.id === id ? { ...b, ...updates, updatedAt: new Date().toISOString() } : b
+        );
+        persistLocal('del', updated);
+        return updated;
+      });
+    }
   };
 
-  const resetToDefaultData = () => {
+  // Khôi phục dữ liệu mẫu (hỗ trợ cả Firestore và Mock Data offline)
+  const resetToDefaultData = async () => {
+    if (firestoreDb && isFirebaseActive) {
+      await seedFirestoreWithMockData();
+      return;
+    }
+
     if (typeof window !== 'undefined') {
       const keys = ['orders', 'mo', 'io', 'docs', 'mats', 'pr', 'issues', 'comm', 'del', 'logs'];
       keys.forEach((k) => localStorage.removeItem(STORAGE_PREFIX + k));
@@ -635,6 +1182,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         searchQuery,
         setSearchQuery,
         isFirebaseActive,
+        isLoading,
+        isSeeding,
+        isFirestoreEmpty,
+        error,
+        clearError,
+        seedFirestoreWithMockData,
         addOrder,
         updateOrder,
         deleteOrder,

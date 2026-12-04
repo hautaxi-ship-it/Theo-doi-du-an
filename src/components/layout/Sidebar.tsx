@@ -33,6 +33,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
     issues,
     materials,
     isFirebaseActive,
+    isSeeding,
     resetToDefaultData,
   } = useApp();
 
@@ -237,7 +238,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
               )}
             ></span>
             <span className="text-slate-300">
-              {isFirebaseActive ? 'Firebase Live' : 'Mock Data Store'}
+              {isFirebaseActive ? 'Firestore Live' : 'Mock Data Store'}
             </span>
           </div>
 
@@ -251,15 +252,25 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
         </div>
 
         <button
+          disabled={isSeeding}
           onClick={() => {
-            if (confirm('Bạn có chắc muốn khôi phục dữ liệu mẫu ban đầu cho toàn bộ hệ thống?')) {
-              resetToDefaultData();
+            const msg = isFirebaseActive
+              ? 'Bạn có chắc muốn nạp toàn bộ dữ liệu mẫu lên Cloud Firestore?'
+              : 'Bạn có chắc muốn khôi phục dữ liệu mẫu ban đầu cho toàn bộ hệ thống?';
+            if (confirm(msg)) {
+              void resetToDefaultData();
             }
           }}
-          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs transition border border-slate-700/60"
+          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded bg-slate-800/80 hover:bg-slate-800 disabled:opacity-60 text-slate-300 text-xs transition border border-slate-700/60"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
-          <span>Nạp lại Mock Data</span>
+          <RotateCcw className={cn('w-3.5 h-3.5 text-slate-400', isSeeding && 'animate-spin')} />
+          <span>
+            {isSeeding
+              ? 'Đang nạp dữ liệu...'
+              : isFirebaseActive
+              ? 'Nạp mẫu lên Firestore'
+              : 'Nạp lại Mock Data'}
+          </span>
         </button>
       </div>
     </aside>

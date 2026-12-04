@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '@/context/AppContext';
 import { Factory } from '@/types';
 import { X, AlertTriangle, AlertCircle } from 'lucide-react';
@@ -25,13 +25,23 @@ export const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onCl
   const [solutionPlan, setSolutionPlan] = useState('');
   const [delayDaysImpact, setDelayDaysImpact] = useState<number>(3);
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      const resolved = defaultOrderId || selectedOrderId || (orders[0] ? orders[0].id : '');
+      if (resolved) setOrderId(resolved);
+      setError('');
+    }
+  }, [isOpen, defaultOrderId, selectedOrderId, orders]);
 
   if (!isOpen) return null;
 
   const currentOrder = orders.find((o) => o.id === orderId);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     if (!orderId) {
       setError('Vui lòng chọn đơn hàng khách liên quan.');
       return;
@@ -41,23 +51,34 @@ export const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onCl
       return;
     }
 
-    addIssue({
-      orderId,
-      orderCode: currentOrder?.orderCode || '',
-      issueCode: `ISS-${Date.now().toString().slice(-4)}`,
-      title,
-      description,
-      severity,
-      category,
-      relatedFactory,
-      assignee: assignee || 'Kỹ sư phụ trách',
-      solutionPlan,
-      reportedDate: new Date().toISOString().split('T')[0],
-      status: 'MOI_GHI_NHAN',
-      delayDaysImpact: Number(delayDaysImpact),
-    });
+    setIsSubmitting(true);
+    try {
+      await addIssue({
+        orderId,
+        orderCode: currentOrder?.orderCode || '',
+        issueCode: `ISS-${Date.now().toString().slice(-4)}`,
+        title,
+        description,
+        severity,
+        category,
+        relatedFactory,
+        assignee: assignee || 'Kỹ sư phụ trách',
+        solutionPlan,
+        reportedDate: new Date().toISOString().split('T')[0],
+        status: 'MOI_GHI_NHAN',
+        delayDaysImpact: Number(delayDaysImpact),
+      });
 
-    onClose();
+      setTitle('');
+      setDescription('');
+      setSolutionPlan('');
+      onClose();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi ghi nhận bất cập.';
+      setError(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -97,6 +118,9 @@ export const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onCl
               onChange={(e) => setOrderId(e.target.value)}
               className="w-full py-2 px-3 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none"
             >
+              {orders.length === 0 && (
+                <option value="">-- Chưa có Đơn hàng khách nào (Hãy tạo PO trước) --</option>
+              )}
               {orders.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.orderCode} - {o.customerName} ({o.projectName})
@@ -208,9 +232,10 @@ export const CreateIssueModal: React.FC<CreateIssueModalProps> = ({ isOpen, onCl
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg shadow-sm shadow-rose-500/30 transition"
+              disabled={isSubmitting}
+              className="px-5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-60 rounded-lg shadow-sm shadow-rose-500/30 transition"
             >
-              Ghi nhận Bất cập
+              {isSubmitting ? 'Đang lưu...' : 'Ghi nhận Bất cập'}
             </button>
           </div>
         </form>
