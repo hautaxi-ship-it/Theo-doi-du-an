@@ -1,0 +1,139 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ==================== HÀM HỖ TRỢ PHÂN QUYỀN ====================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function userExists() {
+      return exists(userDocPath());
+    }
+
+    function getUserData() {
+      return get(userDocPath()).data;
+    }
+
+    // Chỉ tài khoản đang hoạt động (isActive == true) mới được thao tác dữ liệu
+    function isActiveUser() {
+      return userExists() && getUserData().isActive == true;
+    }
+
+    function hasRole(allowedRoles) {
+      return isActiveUser() && (getUserData().role in allowedRoles);
+    }
+
+    function isAdmin() {
+      return hasRole(['ADMIN']);
+    }
+
+    // Các vai trò có quyền tạo/cập nhật dữ liệu sản xuất (trừ VIEWER chỉ đọc)
+    function canWriteProductionData() {
+      return hasRole([
+        'ADMIN',
+        'KE_HOACH',
+        'NHA_MAY_THCK',
+        'NHA_MAY_TBCD',
+        'NHA_MAY_NMK'
+      ]);
+    }
+
+    // ==================== COLLECTION: USERS ====================
+    match /users/{userId} {
+      // Admin đọc được toàn bộ; user thường đọc được hồ sơ của chính mình (theo uid hoặc email tạo sẵn)
+      allow read: if isSignedIn() && (
+        request.auth.uid == userId ||
+        isAdmin() ||
+        (resource != null && request.auth.token.email != null && resource.data.email == request.auth.token.email)
+      );
+
+      // Admin có thể tạo hồ sơ user mới; hoặc user mới đăng nhập tự khởi tạo hồ sơ của chính mình
+      allow create: if isSignedIn() && (
+        isAdmin() ||
+        (request.auth.uid == userId &&
+         request.resource.data.uid == request.auth.uid &&
+         request.resource.data.isActive == true)
+      );
+
+      // Chỉ ADMIN mới có quyền sửa role, factory và trạng thái isActive
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        (request.auth.uid == userId &&
+         request.resource.data.role == resource.data.role &&
+         request.resource.data.isActive == resource.data.isActive)
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // ==================== CÁC COLLECTION NGHIỆP VỤ ====================
+
+    match /orders/{orderId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create, update: if isSignedIn() && canWriteProductionData();
+      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+    }
+
+    match /manufacturingOrders/{moId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create, update: if isSignedIn() && canWriteProductionData();
+      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+    }
+
+    match /internalOrders/{ioId} {
+      allow read: if isSignedIn() && isActiveUser();
+      // Đảm bảo quy tắc đơn nội bộ phải liên kết PO hoặc MO ở tầng database
+      allow create, update: if isSignedIn() && canWriteProductionData() &&
+        (request.resource.data.customerOrderId != '' || request.resource.data.manufacturingOrderId != '');
+      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+    }
+
+    match /materials/{matId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create, update: if isSignedIn() && canWriteProductionData();
+      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+    }
+
+    match /issues/{issueId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create, update: if isSignedIn() && canWriteProductionData();
+      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+    }
+
+    match /technicalDocs/{docId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create, update: if isSignedIn() && canWriteProductionData();
+      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+    }
+
+    match /purchaseRequests/{prId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create, update: if isSignedIn() && canWriteProductionData();
+      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+    }
+
+    match /communications/{commId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create, update: if isSignedIn() && canWriteProductionData();
+      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+    }
+
+    match /deliveryBatches/{batchId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create, update: if isSignedIn() && canWriteProductionData();
+      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create: if isSignedIn() && canWriteProductionData();
+      allow update, delete: if isAdmin();
+    }
+  }
+}

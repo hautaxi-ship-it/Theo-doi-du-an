@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
 import { useApp } from '@/context/AppContext';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
@@ -21,6 +23,8 @@ import { FirebaseConfigModal } from '@/components/config/FirebaseConfigModal';
 import { Loader2, AlertCircle, UploadCloud, X } from 'lucide-react';
 
 export default function Home() {
+  const router = useRouter();
+  const { currentUser, loading: authLoading } = useAuth();
   const {
     activeView,
     selectedOrderId,
@@ -41,6 +45,25 @@ export default function Home() {
   const [isCreateIssueOpen, setIsCreateIssueOpen] = useState(false);
   const [isFirebaseConfigOpen, setIsFirebaseConfigOpen] = useState(false);
   const [activeModalOrderId, setActiveModalOrderId] = useState<string | undefined>(undefined);
+
+  // Bảo vệ route chính: chuyển hướng về /login nếu chưa đăng nhập
+  useEffect(() => {
+    if (!authLoading && !currentUser) {
+      router.replace('/login');
+    }
+  }, [authLoading, currentUser, router]);
+
+  // Chờ xác thực hoặc đang chuyển hướng về /login
+  if (authLoading || !currentUser) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex flex-col items-center justify-center p-4">
+        <Loader2 className="w-8 h-8 text-blue-600 animate-spin mb-3" />
+        <p className="text-xs font-semibold text-slate-600">
+          {authLoading ? 'Đang kiểm tra phiên đăng nhập...' : 'Đang chuyển hướng đến trang đăng nhập...'}
+        </p>
+      </div>
+    );
+  }
 
   const handleOpenCreateMO = (orderId?: string) => {
     setActiveModalOrderId(orderId || selectedOrderId || undefined);

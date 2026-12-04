@@ -282,3 +282,65 @@ export const USER_ROLES: Record<UserRole, { title: string; description: string; 
     badge: 'bg-slate-800 text-white'
   },
 };
+
+/**
+ * Vai trò phân quyền người dùng lưu trong Firestore collection `users`
+ */
+export type SystemUserRole =
+  | 'ADMIN'
+  | 'KE_HOACH'
+  | 'NHA_MAY_THCK'
+  | 'NHA_MAY_TBCD'
+  | 'NHA_MAY_NMK'
+  | 'VIEWER';
+
+export const SYSTEM_USER_ROLES: Record<
+  SystemUserRole,
+  { label: string; description: string; badgeClass: string; defaultFactory?: Factory }
+> = {
+  ADMIN: {
+    label: 'Quản trị viên (ADMIN)',
+    description: 'Toàn quyền hệ thống, quản lý tài khoản và phân quyền người dùng',
+    badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
+  },
+  KE_HOACH: {
+    label: 'Ban Kế hoạch Khối',
+    description: 'Điều phối đơn hàng (PO), phát hành LSX (MO) và đơn nội bộ (IO)',
+    badgeClass: 'bg-blue-100 text-blue-800 border-blue-300',
+  },
+  NHA_MAY_THCK: {
+    label: 'Nhà máy THCK',
+    description: 'Quản lý sản xuất & đơn nội bộ tại Tổ hợp Cơ khí',
+    badgeClass: 'bg-amber-100 text-amber-800 border-amber-300',
+    defaultFactory: 'THCK',
+  },
+  NHA_MAY_TBCD: {
+    label: 'Nhà máy TBCD',
+    description: 'Quản lý sản xuất & đơn nội bộ tại Nhà máy TB Chuyên dụng',
+    badgeClass: 'bg-cyan-100 text-cyan-800 border-cyan-300',
+    defaultFactory: 'TBCD',
+  },
+  NHA_MAY_NMK: {
+    label: 'Nhà máy NMK',
+    description: 'Quản lý sản xuất & đơn nội bộ tại Nhà máy Khuôn',
+    badgeClass: 'bg-purple-100 text-purple-800 border-purple-300',
+    defaultFactory: 'NMK',
+  },
+  VIEWER: {
+    label: 'Người xem (Viewer)',
+    description: 'Chỉ xem báo cáo, tiến độ đơn hàng và dashboard tổng quan',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-300',
+  },
+};
+
+export interface UserProfile {
+  id: string;
+  uid: string;
+  email: string;
+  displayName: string;
+  role: SystemUserRole;
+  factory?: Factory;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}

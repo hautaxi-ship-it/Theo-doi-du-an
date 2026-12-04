@@ -27,6 +27,7 @@ import {
   INITIAL_AUDIT_LOGS,
 } from '@/lib/mock-data';
 import { COLLECTIONS, getFirebaseServices } from '@/lib/firebase';
+import { useAuth } from '@/context/AuthContext';
 import {
   subscribeCollection,
   saveDocument,
@@ -105,6 +106,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 const STORAGE_PREFIX = 'thaco_mfg_v1_';
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { currentUser, loading: authLoading } = useAuth();
   const [isFirebaseActive, setIsFirebaseActive] = useState<boolean>(false);
   const [firestoreDb, setFirestoreDb] = useState<Firestore | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -193,7 +195,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   /**
    * Khởi tạo kết nối Firebase Firestore hoặc fallback về Mock Data khi chưa cấu hình.
-   * Sử dụng real-time listeners (onSnapshot) cho tất cả các collection.
+   * Chỉ lắng nghe dữ liệu từ Firestore sau khi người dùng đã đăng nhập (currentUser != null)
+   * để đảm bảo tuân thủ Firestore Security Rules (request.auth != null).
    */
   useEffect(() => {
     const { db, isConfigured } = getFirebaseServices();
@@ -207,9 +210,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    // Chế độ Live Firestore
+    // Chế độ Live Firestore: đợi Auth kiểm tra phiên xong và có currentUser mới subscribe
     setIsFirebaseActive(true);
     setFirestoreDb(db);
+
+    if (authLoading) {
+      setIsLoading(true);
+      return;
+    }
+
+    if (!currentUser) {
+      // Chưa đăng nhập: không mở listener Firestore để tránh lỗi Missing/insufficient permissions
+      setIsLoading(false);
+      setError(null);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
 
@@ -322,7 +338,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       unsubs.forEach((unsub) => unsub());
     };
-  }, [loadLocalMockData]);
+  }, [loadLocalMockData, authLoading, currentUser]);
 
   /**
    * Nạp toàn bộ bộ dữ liệu mẫu (Mock Data) lên các collection Firestore
@@ -365,7 +381,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: newId,
       orderId,
       timestamp: new Date().toLocaleString('vi-VN'),
-      userName: currentRole === 'KE_HOACH_KHOI' ? 'Quản trị Kế hoạch Khối' : `Kỹ sư phụ trách (${currentRole})`,
+      userName:
+        currentUser?.displayName ||
+        currentUser?.email ||
+        (currentRole === 'KE_HOACH_KHOI' ? 'Quản trị Kế hoạch Khối' : `Kỹ sư phụ trách (${currentRole})`),
       userRole: currentRole,
       action,
       fieldChanged,

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
-import { UserRole, USER_ROLES } from '@/types';
+import { useAuth } from '@/context/AuthContext';
+import { UserRole, USER_ROLES, SYSTEM_USER_ROLES } from '@/types';
 import {
   Search,
   Plus,
@@ -12,8 +14,8 @@ import {
   Layers,
   ArrowLeftRight,
   Factory,
-  Database,
-  ExternalLink,
+  LogOut,
+  Users,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -30,21 +32,21 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCreateIO,
   onOpenFirebaseConfig,
 }) => {
+  const router = useRouter();
+  const { currentUser, userProfile, isAdmin, logout } = useAuth();
   const {
     currentRole,
     setCurrentRole,
     searchQuery,
     setSearchQuery,
-    isFirebaseActive,
     issues,
     materials,
-    setActiveView,
-    setSelectedOrderId,
   } = useApp();
 
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [showQuickMenu, setShowQuickMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
 
   // Urgent alerts
   const criticalIssues = issues.filter((i) => i.severity === 'NGHIEM_TRONG_DUNG_CHUYEN' && i.status !== 'DONG');
@@ -197,6 +199,7 @@ export const Header: React.FC<HeaderProps> = ({
               setShowQuickMenu(!showQuickMenu);
               setShowRoleDropdown(false);
               setShowNotifications(false);
+              setShowUserMenu(false);
             }}
             className="flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm shadow-blue-500/30 transition"
           >
@@ -257,6 +260,91 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
         </div>
+
+        {/* User Profile & Logout */}
+        {currentUser && (
+          <div className="relative pl-1 border-l border-slate-200">
+            <button
+              onClick={() => {
+                setShowUserMenu(!showUserMenu);
+                setShowRoleDropdown(false);
+                setShowQuickMenu(false);
+                setShowNotifications(false);
+              }}
+              className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-100 transition text-left"
+            >
+              {currentUser.photoURL ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={currentUser.photoURL}
+                  alt={currentUser.displayName || 'Avatar'}
+                  className="w-7 h-7 rounded-full object-cover border border-slate-200"
+                />
+              ) : (
+                <div className="w-7 h-7 rounded-full bg-slate-800 text-white text-xs font-bold flex items-center justify-center">
+                  {(userProfile?.displayName || currentUser.displayName || currentUser.email || 'U')
+                    .charAt(0)
+                    .toUpperCase()}
+                </div>
+              )}
+              <div className="hidden md:block max-w-[130px]">
+                <div className="text-xs font-bold text-slate-900 truncate">
+                  {userProfile?.displayName || currentUser.displayName || 'Người dùng'}
+                </div>
+                <div className="text-[10px] text-slate-500 truncate">
+                  {userProfile?.role ? SYSTEM_USER_ROLES[userProfile.role].label : currentUser.email}
+                </div>
+              </div>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden md:block" />
+            </button>
+
+            {showUserMenu && (
+              <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50">
+                <div className="px-3.5 py-2 border-b border-slate-100">
+                  <div className="text-xs font-bold text-slate-900 truncate">
+                    {userProfile?.displayName || currentUser.displayName}
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">{currentUser.email}</div>
+                  {userProfile?.role && (
+                    <span
+                      className={cn(
+                        'mt-1.5 inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border',
+                        SYSTEM_USER_ROLES[userProfile.role].badgeClass
+                      )}
+                    >
+                      {SYSTEM_USER_ROLES[userProfile.role].label}
+                    </span>
+                  )}
+                </div>
+
+                {isAdmin && (
+                  <button
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      router.push('/users');
+                    }}
+                    className="w-full text-left px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50 font-medium flex items-center gap-2"
+                  >
+                    <Users className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Quản lý người dùng</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={async () => {
+                    setShowUserMenu(false);
+                    await logout();
+                    router.replace('/login');
+                  }}
+                  className="w-full text-left px-3.5 py-2 text-xs text-rose-600 hover:bg-rose-50 font-semibold flex items-center gap-2"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Đăng xuất</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );

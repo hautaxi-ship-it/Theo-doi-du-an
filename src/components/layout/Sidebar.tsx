@@ -1,7 +1,10 @@
 'use client';
 
 import React from 'react';
+import { useRouter, usePathname } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
+import { SYSTEM_USER_ROLES } from '@/types';
 import {
   LayoutDashboard,
   FileSpreadsheet,
@@ -11,10 +14,9 @@ import {
   AlertTriangle,
   RotateCcw,
   Settings,
-  ShieldCheck,
   Building2,
-  ChevronRight,
-  Flame,
+  Users,
+  LogOut,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -23,6 +25,9 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { currentUser, userProfile, isAdmin, logout } = useAuth();
   const {
     activeView,
     setActiveView,
@@ -136,7 +141,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
 
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = activeView === item.id || (item.id === 'orders' && activeView === 'order-detail');
+          const isOnHome = pathname === '/';
+          const isActive =
+            isOnHome && (activeView === item.id || (item.id === 'orders' && activeView === 'order-detail'));
 
           return (
             <button
@@ -146,6 +153,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
                   setSelectedOrderId(null);
                 }
                 setActiveView(item.id as any);
+                if (pathname !== '/') {
+                  router.push('/');
+                }
               }}
               className={cn(
                 'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all group text-left',
@@ -184,6 +194,47 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
             </button>
           );
         })}
+
+        {/* Menu Quản lý người dùng - CHỈ HIỆN VỚI ROLE ADMIN */}
+        {isAdmin && (
+          <div className="pt-3 mt-3 border-t border-slate-800/80">
+            <div className="text-[11px] font-semibold text-slate-400 px-3 pb-1 tracking-wider uppercase">
+              Quản trị hệ thống
+            </div>
+            <button
+              onClick={() => router.push('/users')}
+              className={cn(
+                'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all group text-left',
+                pathname === '/users'
+                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25 font-semibold'
+                  : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <Users
+                  className={cn(
+                    'w-4 h-4 transition-transform group-hover:scale-110',
+                    pathname === '/users' ? 'text-white' : 'text-rose-400'
+                  )}
+                />
+                <div>
+                  <span>Quản lý người dùng</span>
+                  <div className="text-[10px] text-slate-400 font-normal leading-tight">
+                    Phân quyền &amp; Tài khoản
+                  </div>
+                </div>
+              </div>
+              <span
+                className={cn(
+                  'text-[10px] px-1.5 py-0.5 rounded font-bold',
+                  pathname === '/users' ? 'bg-white/20 text-white' : 'bg-rose-500/20 text-rose-300'
+                )}
+              >
+                ADMIN
+              </span>
+            </button>
+          </div>
+        )}
 
         {/* Multi-tier Supply Chain Highlight */}
         <div className="pt-4 mt-4 border-t border-slate-800">
@@ -226,8 +277,32 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
         </div>
       </nav>
 
-      {/* Footer & Mode Switcher */}
+      {/* Footer & User Info & Mode Switcher */}
       <div className="p-3 border-t border-slate-800 bg-slate-950/80 space-y-2">
+        {/* Logged-in User Compact Card */}
+        {currentUser && (
+          <div className="flex items-center justify-between px-2 py-2 bg-slate-900/90 rounded-lg border border-slate-800">
+            <div className="min-w-0 pr-2">
+              <div className="text-xs font-semibold text-white truncate">
+                {userProfile?.displayName || currentUser.displayName || currentUser.email}
+              </div>
+              <div className="text-[10px] text-slate-400 truncate">
+                {userProfile?.role ? SYSTEM_USER_ROLES[userProfile.role].label : currentUser.email}
+              </div>
+            </div>
+            <button
+              onClick={async () => {
+                await logout();
+                router.replace('/login');
+              }}
+              className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-md transition shrink-0"
+              title="Đăng xuất"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Firebase Status & Fallback Indicator */}
         <div className="flex items-center justify-between px-2 py-1.5 bg-slate-900 rounded border border-slate-800 text-[11px]">
           <div className="flex items-center gap-2">

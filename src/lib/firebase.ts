@@ -15,6 +15,7 @@ export interface FirebaseConfig {
  * Danh sách tên các collection chuẩn trên Cloud Firestore
  */
 export const COLLECTIONS = {
+  USERS: 'users',
   ORDERS: 'orders',
   MANUFACTURING_ORDERS: 'manufacturingOrders',
   INTERNAL_ORDERS: 'internalOrders',
