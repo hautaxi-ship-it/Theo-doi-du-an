@@ -1,4 +1,4 @@
-import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
+﻿import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
 import { getFirestore, Firestore } from 'firebase/firestore';
 
@@ -73,4 +73,3 @@ export function getFirebaseDb(): Firestore | null {
   if (!db) db = getFirestore(firebaseApp);
   return db;
 }
-"@ | Out-File -FilePath "src\lib\firebase.ts" -Encoding utf8
