@@ -267,9 +267,32 @@ export default function LoginPage() {
 
           {/* Error Banner */}
           {displayError && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span className="leading-relaxed font-medium">{displayError}</span>
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 space-y-2.5">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span className="leading-relaxed font-medium">{displayError}</span>
+              </div>
+              {(displayError.includes('API Key') || displayError.includes('Firebase Authentication')) && (
+                <div className="flex flex-wrap gap-2 pl-6">
+                  <button
+                    type="button"
+                    onClick={() => setIsConfigOpen(true)}
+                    className="px-2.5 py-1.5 bg-white hover:bg-rose-100/60 border border-rose-300 text-rose-800 rounded-lg text-[11px] font-bold transition"
+                  >
+                    Kiểm tra / Sửa cấu hình Firebase
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      signInDemoFallback(email || undefined, fullName || undefined);
+                      router.replace('/');
+                    }}
+                    className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-[11px] font-bold transition"
+                  >
+                    Vào tạm chế độ Demo
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

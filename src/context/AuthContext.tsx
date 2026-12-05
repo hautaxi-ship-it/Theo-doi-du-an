@@ -62,7 +62,12 @@ const DEMO_SESSION_KEY = 'thaco_demo_auth_session';
  */
 function mapFirebaseAuthError(error: unknown): string {
   if (error instanceof FirebaseError) {
+    if (error.code.includes('api-key-not-valid')) {
+      return 'API Key Firebase không hợp lệ hoặc đang bị giới hạn (auth/api-key-not-valid). Vui lòng kiểm tra lại API Key trong Firebase Console → Project Settings, hoặc kiểm tra Google Cloud Console → Credentials (bật Identity Toolkit API / kiểm tra HTTP referrer).';
+    }
     switch (error.code) {
+      case 'auth/configuration-not-found':
+        return 'Firebase Authentication chưa được kích hoạt cho project này. Vào Firebase Console → Build → Authentication → Get started để bật.';
       case 'auth/invalid-credential':
       case 'auth/user-not-found':
       case 'auth/wrong-password':
