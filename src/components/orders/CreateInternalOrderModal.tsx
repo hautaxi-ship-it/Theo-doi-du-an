@@ -59,7 +59,9 @@ export const CreateInternalOrderModal: React.FC<CreateInternalOrderModalProps> =
   if (!isOpen) return null;
 
   const currentOrder = orders.find((o) => o.id === customerOrderId);
-  const relevantMOs = manufacturingOrders.filter((mo) => mo.orderId === customerOrderId);
+  const relevantMOs = manufacturingOrders.filter(
+    (mo) => mo.poId === customerOrderId || mo.orderId === customerOrderId
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

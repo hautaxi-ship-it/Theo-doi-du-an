@@ -11,6 +11,9 @@ import {
   DOMESTIC_REGION_LABELS,
   ExportMarket,
   DomesticRegion,
+  MO_TYPE_LABELS,
+  MOType,
+  PRODUCT_LINE_LABELS,
 } from '@/types';
 import { formatVND, formatDateVN, cn } from '@/lib/utils';
 import {
@@ -128,7 +131,7 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
   }
 
   // Filter linked data
-  const linkedMOs = manufacturingOrders.filter((m) => m.orderId === order.id);
+  const linkedMOs = manufacturingOrders.filter((m) => m.poId === order.id || m.orderId === order.id);
   const linkedIOs = internalOrders.filter((io) => io.customerOrderId === order.id);
   const linkedDocs = technicalDocs.filter((d) => d.orderId === order.id);
   const linkedMaterials = materials.filter((m) => m.orderId === order.id);
@@ -691,7 +694,9 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Lệnh Sản Xuất Thuộc Đơn Hàng</h3>
-                <p className="text-xs text-slate-500">Phân bổ trực tiếp cho các nhà máy: THCK, TBCD hoặc NMK</p>
+                <p className="text-xs text-slate-500">
+                  Phân bổ cho THCK, TBCD hoặc NMK • % Tiến độ đơn hàng PO chỉ tính trung bình từ các LSX loại <b>L (Hàng loạt)</b>
+                </p>
               </div>
               <button
                 onClick={() => onOpenCreateMO(order.id)}
@@ -703,60 +708,99 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
             </div>
 
             <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-              {linkedMOs.map((mo) => (
-                <div key={mo.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-amber-800">{mo.moCode}</span>
-                      <span
-                        className={cn(
-                          'text-[10px] font-bold px-2 py-0.2 rounded',
-                          mo.factory === 'THCK'
-                            ? 'bg-amber-100 text-amber-900'
-                            : mo.factory === 'TBCD'
-                            ? 'bg-cyan-100 text-cyan-900'
-                            : 'bg-purple-100 text-purple-900'
-                        )}
-                      >
-                        {mo.factory}
-                      </span>
-                      <span className="text-slate-400">•</span>
-                      <span className="text-xs font-semibold text-slate-700">
-                        {mo.quantity} {mo.unit}
-                      </span>
-                    </div>
-                    <div className="font-semibold text-xs text-slate-900">{mo.productPartName}</div>
-                    <div className="text-[11px] text-slate-500">
-                      Thời gian: {formatDateVN(mo.startDate)} ➔ {formatDateVN(mo.targetEndDate)} • Phụ trách:{' '}
-                      <b className="text-slate-700">{mo.leadEngineer}</b> ({mo.workstation})
-                    </div>
-                  </div>
+              {linkedMOs.map((mo) => {
+                const moType: MOType = mo.moType || 'L';
+                const typeMeta = MO_TYPE_LABELS[moType];
+                const lineLabel = mo.productLineCode ? PRODUCT_LINE_LABELS[mo.productLineCode] : '';
 
-                  <div className="flex items-center gap-4 shrink-0">
-                    <div className="text-right">
-                      <div className="text-xs font-bold text-slate-800">{mo.progressPercent}%</div>
-                      <div className="w-20 bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
-                        <div
-                          className="bg-amber-500 h-1.5 rounded-full"
-                          style={{ width: `${mo.progressPercent}%` }}
-                        />
+                return (
+                  <div key={mo.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-black text-xs text-amber-900">{mo.moCode}</span>
+                        <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded border', typeMeta.badgeClass)}>
+                          {typeMeta.label}
+                        </span>
+                        <span
+                          className={cn(
+                            'text-[10px] font-bold px-2 py-0.5 rounded',
+                            mo.factory === 'THCK'
+                              ? 'bg-amber-100 text-amber-900'
+                              : mo.factory === 'TBCD'
+                              ? 'bg-cyan-100 text-cyan-900'
+                              : 'bg-purple-100 text-purple-900'
+                          )}
+                        >
+                          {mo.factory}
+                        </span>
+                        {mo.productLineCode && (
+                          <span className="text-[10px] bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded">
+                            {mo.productLineCode}
+                            {lineLabel ? ` (${lineLabel})` : ''}
+                          </span>
+                        )}
+                        <span className="text-slate-400">•</span>
+                        <span className="text-xs font-semibold text-slate-700">
+                          {mo.quantity} {mo.unit}
+                        </span>
+                      </div>
+                      <div className="font-semibold text-xs text-slate-900">{mo.productPartName}</div>
+                      {moType === 'F' && (
+                        <div className="p-2 bg-rose-50 border border-rose-200 rounded-lg text-[11px] text-rose-800 space-y-0.5">
+                          <div className="font-bold">
+                            NM chịu trách nhiệm: {mo.responsibleFactory || mo.factory}
+                          </div>
+                          <div>Nguyên nhân: {mo.defectReason || 'Chưa ghi rõ'}</div>
+                        </div>
+                      )}
+                      <div className="text-[11px] text-slate-500">
+                        Thời gian: {formatDateVN(mo.startDate)} ➔ {formatDateVN(mo.targetEndDate)} • Phụ trách:{' '}
+                        <b className="text-slate-700">{mo.leadEngineer}</b> ({mo.workstation})
                       </div>
                     </div>
 
-                    <select
-                      value={mo.status}
-                      onChange={(e) => updateManufacturingOrder(mo.id, { status: e.target.value as any })}
-                      className="py-1 px-2 border border-slate-300 rounded text-xs font-semibold"
-                    >
-                      <option value="CHUA_BAT_DAU">Chưa bắt đầu</option>
-                      <option value="DANG_GIAO_CONG">Đang gia công</option>
-                      <option value="KIEM_TRA_KCS">Kiểm tra KCS</option>
-                      <option value="HOAN_THANH">Hoàn thành</option>
-                      <option value="TRE_HAN">Trễ hạn</option>
-                    </select>
+                    <div className="flex items-center gap-4 shrink-0">
+                      <div className="text-right">
+                        <div className="flex items-center justify-end gap-1 text-xs font-bold text-slate-800">
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={mo.progressPercent}
+                            onChange={(e) => {
+                              const val = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                              void updateManufacturingOrder(mo.id, { progressPercent: val });
+                            }}
+                            className="w-12 py-0.5 px-1 border border-slate-200 rounded text-center font-bold"
+                          />
+                          <span>%</span>
+                        </div>
+                        <div className="w-20 bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
+                          <div
+                            className={cn(
+                              'h-1.5 rounded-full',
+                              moType === 'L' ? 'bg-emerald-500' : moType === 'F' ? 'bg-rose-500' : 'bg-sky-500'
+                            )}
+                            style={{ width: `${mo.progressPercent}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <select
+                        value={mo.status}
+                        onChange={(e) => void updateManufacturingOrder(mo.id, { status: e.target.value as any })}
+                        className="py-1 px-2 border border-slate-300 rounded text-xs font-semibold"
+                      >
+                        <option value="CHUA_BAT_DAU">Chưa bắt đầu</option>
+                        <option value="DANG_GIAO_CONG">Đang gia công</option>
+                        <option value="KIEM_TRA_KCS">Kiểm tra KCS</option>
+                        <option value="HOAN_THANH">Hoàn thành</option>
+                        <option value="TRE_HAN">Trễ hạn</option>
+                      </select>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
 
               {linkedMOs.length === 0 && (
                 <div className="p-8 text-center text-slate-400 text-xs">

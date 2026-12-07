@@ -90,12 +90,95 @@ export interface TechnicalDocument {
 
 export type MOStatus = 'CHUA_BAT_DAU' | 'DANG_GIAO_CONG' | 'KIEM_TRA_KCS' | 'HOAN_THANH' | 'TRE_HAN';
 
+/**
+ * Danh sách mã dòng sản phẩm cố định cho Lệnh sản xuất (LSX)
+ */
+export type ProductLineCode =
+  | 'THUG'
+  | 'CHAS'
+  | 'SMRM'
+  | 'DBUS'
+  | 'TBCN'
+  | 'TBNN'
+  | 'CKXD'
+  | 'LKPT'
+  | 'KDNG'
+  | 'TTRD'
+  | 'DHRO'
+  | 'MOLD';
+
+export const PRODUCT_LINE_OPTIONS: Array<{ code: ProductLineCode; label: string }> = [
+  { code: 'THUG', label: 'Thùng xe' },
+  { code: 'CHAS', label: 'Chassis' },
+  { code: 'SMRM', label: 'Sơ mi rơ moóc' },
+  { code: 'DBUS', label: 'Xe bus' },
+  { code: 'TBCN', label: 'Thiết bị công nghiệp' },
+  { code: 'TBNN', label: 'Thiết bị nông nghiệp' },
+  { code: 'CKXD', label: 'Cơ khí xây dựng' },
+  { code: 'LKPT', label: 'Linh kiện phụ tùng' },
+  { code: 'KDNG', label: 'Kinh doanh ngoài' },
+  { code: 'TTRD', label: 'Đh TTRD' },
+  { code: 'DHRO', label: 'Đơn hàng rời' },
+  { code: 'MOLD', label: 'Gia công khuôn' },
+];
+
+export const PRODUCT_LINE_LABELS: Record<ProductLineCode, string> = {
+  THUG: 'Thùng xe',
+  CHAS: 'Chassis',
+  SMRM: 'Sơ mi rơ moóc',
+  DBUS: 'Xe bus',
+  TBCN: 'Thiết bị công nghiệp',
+  TBNN: 'Thiết bị nông nghiệp',
+  CKXD: 'Cơ khí xây dựng',
+  LKPT: 'Linh kiện phụ tùng',
+  KDNG: 'Kinh doanh ngoài',
+  TTRD: 'Đh TTRD',
+  DHRO: 'Đơn hàng rời',
+  MOLD: 'Gia công khuôn',
+};
+
+/**
+ * Phân loại Lệnh sản xuất:
+ * - M: Mẫu
+ * - L: Hàng loạt (chỉ loại L được tính vào % tiến độ PO)
+ * - F: Lỗi (bắt buộc nhập nguyên nhân & nhà máy chịu trách nhiệm)
+ */
+export type MOType = 'M' | 'L' | 'F';
+
+export const MO_TYPE_LABELS: Record<MOType, { label: string; shortLabel: string; badgeClass: string; description: string }> = {
+  M: {
+    label: 'M - Mẫu',
+    shortLabel: 'Mẫu',
+    badgeClass: 'bg-sky-100 text-sky-800 border-sky-300',
+    description: 'Sản xuất thử nghiệm / mẫu đầu (không tính vào tiến độ PO)',
+  },
+  L: {
+    label: 'L - Hàng loạt',
+    shortLabel: 'Hàng loạt',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+    description: 'Sản xuất hàng loạt (tính trực tiếp vào % tiến độ PO)',
+  },
+  F: {
+    label: 'F - Lỗi',
+    shortLabel: 'Lỗi',
+    badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
+    description: 'Khắc phục lỗi (bắt buộc nhập nguyên nhân & nhà máy chịu trách nhiệm)',
+  },
+};
+
 export interface ManufacturingOrder {
   id: string;
-  orderId: string; // Khóa ngoại liên kết Đơn hàng khách
+  poId: string; // Bắt buộc: Khóa ngoại liên kết Đơn hàng khách (PO)
+  orderId: string; // Đồng bộ với poId để giữ tương thích toàn hệ thống
   orderCode: string;
-  moCode: string; // VD: MO-THCK-2026-088
+  moCode: string; // Định dạng: [NHÀ_MÁY]-[MÃ_DÒNG_SP]-[YYYYMM]-[STT 4 số]-[LOẠI] (VD: TBCD-CHAS-202612-0001-L)
   factory: Factory; // THCK, TBCD, hoặc NMK
+  productLineCode: ProductLineCode; // Mã dòng sản phẩm
+  moType: MOType; // M (Mẫu), L (Hàng loạt), F (Lỗi)
+  yearMonth?: string; // YYYYMM (VD: 202612)
+  sequenceNumber?: number; // STT tự tăng theo nhà máy + dòng SP + tháng
+  defectReason?: string; // Bắt buộc khi moType === 'F'
+  responsibleFactory?: Factory; // Bắt buộc khi moType === 'F'
   productPartName: string; // Cụm chi tiết/kết cấu
   quantity: number;
   unit: string;

@@ -2,23 +2,33 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
-import { Factory, MOStatus, FACTORY_NAMES } from '@/types';
+import {
+  MO_TYPE_LABELS,
+  MOType,
+  PRODUCT_LINE_LABELS,
+  PRODUCT_LINE_OPTIONS,
+  ProductLineCode,
+} from '@/types';
 import { formatDateVN, cn } from '@/lib/utils';
-import { Factory as FactoryIcon, Plus, Search, Filter, ExternalLink, CheckCircle2, Clock } from 'lucide-react';
+import { Factory as FactoryIcon, Plus, Search, ExternalLink, AlertTriangle } from 'lucide-react';
 
 interface ManufacturingOrdersListProps {
   onOpenCreateMO: () => void;
 }
 
 export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = ({ onOpenCreateMO }) => {
-  const { manufacturingOrders, updateManufacturingOrder, setSelectedOrderId, setActiveView, orders } = useApp();
+  const { manufacturingOrders, updateManufacturingOrder, setSelectedOrderId, setActiveView } = useApp();
 
   const [filterFactory, setFilterFactory] = useState<string>('ALL');
+  const [filterType, setFilterType] = useState<string>('ALL');
+  const [filterLine, setFilterLine] = useState<string>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
 
   const filtered = manufacturingOrders.filter((mo) => {
     if (filterFactory !== 'ALL' && mo.factory !== filterFactory) return false;
+    if (filterType !== 'ALL' && (mo.moType || 'L') !== filterType) return false;
+    if (filterLine !== 'ALL' && mo.productLineCode !== filterLine) return false;
     if (filterStatus !== 'ALL' && mo.status !== filterStatus) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -26,6 +36,7 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
         mo.moCode.toLowerCase().includes(q) ||
         mo.productPartName.toLowerCase().includes(q) ||
         mo.orderCode.toLowerCase().includes(q) ||
+        (mo.defectReason && mo.defectReason.toLowerCase().includes(q)) ||
         (mo.leadEngineer && mo.leadEngineer.toLowerCase().includes(q));
       if (!match) return false;
     }
@@ -39,10 +50,10 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
         <div>
           <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             <FactoryIcon className="w-5 h-5 text-amber-600" />
-            Quản Lý Lệnh Sản Xuất (Manufacturing Orders - MO)
+            Quản Lý Lệnh Sản Xuất (LSX / Manufacturing Orders)
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Phân bổ Lệnh sản xuất trực tiếp cho từng nhà máy (THCK, TBCD, NMK) thuộc Đơn hàng khách
+            Định dạng mã: <code className="font-mono bg-slate-200/70 px-1 rounded">[NHÀ_MÁY]-[DÒNG_SP]-[YYYYMM]-[STT]-[LOẠI]</code> • Tiến độ PO chỉ tính từ LSX loại <b>L (Hàng loạt)</b>
           </p>
         </div>
 
@@ -56,46 +67,81 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
       </div>
 
       {/* Filter bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500">Nhà máy:</span>
-          {['ALL', 'THCK', 'TBCD', 'NMK'].map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilterFactory(f)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                filterFactory === f
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {f === 'ALL' ? 'Tất cả 3 NM' : f}
-            </button>
-          ))}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-500">Nhà máy:</span>
+            {['ALL', 'THCK', 'TBCD', 'NMK'].map((f) => (
+              <button
+                key={f}
+                onClick={() => setFilterFactory(f)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  filterFactory === f
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {f === 'ALL' ? 'Tất cả 3 NM' : f}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-slate-500">Loại lệnh:</span>
+            {(['ALL', 'L', 'M', 'F'] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setFilterType(t)}
+                className={cn(
+                  'px-2.5 py-1 rounded-lg text-xs font-bold border transition',
+                  filterType === t
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                )}
+              >
+                {t === 'ALL' ? 'Tất cả' : MO_TYPE_LABELS[t].label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="py-1.5 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-amber-500/20 outline-none"
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="CHUA_BAT_DAU">Chưa bắt đầu</option>
-            <option value="DANG_GIAO_CONG">Đang gia công</option>
-            <option value="KIEM_TRA_KCS">Kiểm tra KCS</option>
-            <option value="HOAN_THANH">Hoàn thành</option>
-            <option value="TRE_HAN">Trễ hạn</option>
-          </select>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={filterLine}
+              onChange={(e) => setFilterLine(e.target.value)}
+              className="py-1.5 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-amber-500/20 outline-none"
+            >
+              <option value="ALL">Tất cả dòng sản phẩm</option>
+              {PRODUCT_LINE_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.code} — {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="py-1.5 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-amber-500/20 outline-none"
+            >
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="CHUA_BAT_DAU">Chưa bắt đầu</option>
+              <option value="DANG_GIAO_CONG">Đang gia công</option>
+              <option value="KIEM_TRA_KCS">Kiểm tra KCS</option>
+              <option value="HOAN_THANH">Hoàn thành</option>
+              <option value="TRE_HAN">Trễ hạn</option>
+            </select>
+          </div>
 
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Tìm mã MO, chi tiết..."
+              placeholder="Tìm mã LSX, PO, nguyên nhân..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-amber-500/20 outline-none"
+              className="pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs w-60 focus:ring-2 focus:ring-amber-500/20 outline-none"
             />
           </div>
         </div>
@@ -107,87 +153,137 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-100/80 text-slate-600 font-bold border-b border-slate-200 text-[11px] uppercase tracking-wider">
-                <th className="py-3 px-4">Mã LSX (MO)</th>
-                <th className="py-3 px-3">Nhà Máy</th>
+                <th className="py-3 px-4">Mã LSX &amp; Phân Loại</th>
+                <th className="py-3 px-3">NM / Dòng SP</th>
                 <th className="py-3 px-4">Chi Tiết / Kết Cấu Gia Công</th>
-                <th className="py-3 px-4">Đơn Hàng Khách Cha</th>
-                <th className="py-3 px-3 text-center">SL & ĐVT</th>
-                <th className="py-3 px-3">Hạn Hoàn Thành</th>
+                <th className="py-3 px-4">Đơn Hàng Cha (PO)</th>
+                <th className="py-3 px-3 text-center">SL</th>
+                <th className="py-3 px-3">Hạn HT</th>
                 <th className="py-3 px-3 text-center">Tiến Độ %</th>
                 <th className="py-3 px-3">Trạng Thái</th>
-                <th className="py-3 px-4">Kỹ Sư & Phân Xưởng</th>
+                <th className="py-3 px-4">Kỹ Sư &amp; Xưởng</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              {filtered.map((mo) => (
-                <tr key={mo.id} className="hover:bg-amber-50/40 transition">
-                  <td className="py-3 px-4 font-bold text-amber-800 whitespace-nowrap">
-                    {mo.moCode}
-                  </td>
-                  <td className="py-3 px-3 whitespace-nowrap">
-                    <span
-                      className={cn(
-                        'font-bold text-xs px-2 py-0.5 rounded border',
-                        mo.factory === 'THCK'
-                          ? 'bg-amber-50 text-amber-900 border-amber-300'
-                          : mo.factory === 'TBCD'
-                          ? 'bg-cyan-50 text-cyan-900 border-cyan-300'
-                          : 'bg-purple-50 text-purple-900 border-purple-300'
+              {filtered.map((mo) => {
+                const moType: MOType = mo.moType || 'L';
+                const typeMeta = MO_TYPE_LABELS[moType];
+                const lineCode = mo.productLineCode as ProductLineCode | undefined;
+                const lineLabel = lineCode && PRODUCT_LINE_LABELS[lineCode] ? PRODUCT_LINE_LABELS[lineCode] : '';
+
+                return (
+                  <tr key={mo.id} className="hover:bg-amber-50/40 transition">
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <div className="font-mono font-black text-amber-900">{mo.moCode}</div>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded border', typeMeta.badgeClass)}>
+                          {typeMeta.label}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td className="py-3 px-3 whitespace-nowrap">
+                      <span
+                        className={cn(
+                          'font-bold text-xs px-2 py-0.5 rounded border',
+                          mo.factory === 'THCK'
+                            ? 'bg-amber-50 text-amber-900 border-amber-300'
+                            : mo.factory === 'TBCD'
+                            ? 'bg-cyan-50 text-cyan-900 border-cyan-300'
+                            : 'bg-purple-50 text-purple-900 border-purple-300'
+                        )}
+                      >
+                        {mo.factory}
+                      </span>
+                      {lineCode && (
+                        <div className="text-[10px] text-slate-500 mt-1 font-medium">
+                          <b>{lineCode}</b> {lineLabel ? `• ${lineLabel}` : ''}
+                        </div>
                       )}
-                    >
-                      {mo.factory}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 font-semibold text-slate-900 max-w-xs">
-                    {mo.productPartName}
-                    {mo.notes && <div className="text-[11px] text-slate-400 line-clamp-1">{mo.notes}</div>}
-                  </td>
-                  <td className="py-3 px-4 whitespace-nowrap">
-                    <button
-                      onClick={() => {
-                        setSelectedOrderId(mo.orderId);
-                        setActiveView('order-detail');
-                      }}
-                      className="font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group"
-                    >
-                      <span>{mo.orderCode}</span>
-                      <ExternalLink className="w-3 h-3 text-blue-400 group-hover:text-blue-600" />
-                    </button>
-                  </td>
-                  <td className="py-3 px-3 text-center whitespace-nowrap font-bold text-slate-800">
-                    {mo.quantity} {mo.unit}
-                  </td>
-                  <td className="py-3 px-3 whitespace-nowrap font-medium text-slate-700">
-                    {formatDateVN(mo.targetEndDate)}
-                  </td>
-                  <td className="py-3 px-3 text-center whitespace-nowrap">
-                    <div className="font-bold text-slate-900">{mo.progressPercent}%</div>
-                    <div className="w-16 mx-auto bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
-                      <div
-                        className="bg-amber-500 h-1.5 rounded-full"
-                        style={{ width: `${mo.progressPercent}%` }}
-                      />
-                    </div>
-                  </td>
-                  <td className="py-3 px-3 whitespace-nowrap">
-                    <select
-                      value={mo.status}
-                      onChange={(e) => updateManufacturingOrder(mo.id, { status: e.target.value as any })}
-                      className="py-1 px-2 border border-slate-200 rounded text-xs font-semibold focus:ring-1 focus:ring-amber-500 outline-none"
-                    >
-                      <option value="CHUA_BAT_DAU">Chưa bắt đầu</option>
-                      <option value="DANG_GIAO_CONG">Đang gia công</option>
-                      <option value="KIEM_TRA_KCS">Kiểm tra KCS</option>
-                      <option value="HOAN_THANH">Hoàn thành</option>
-                      <option value="TRE_HAN">Trễ hạn</option>
-                    </select>
-                  </td>
-                  <td className="py-3 px-4 text-[11px] text-slate-600">
-                    <div className="font-semibold text-slate-800">{mo.leadEngineer}</div>
-                    <div className="text-slate-400">{mo.workstation}</div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+
+                    <td className="py-3 px-4 font-semibold text-slate-900 max-w-xs">
+                      <div>{mo.productPartName}</div>
+                      {moType === 'F' && (
+                        <div className="mt-1.5 p-2 bg-rose-50 border border-rose-200 rounded-lg text-[11px] text-rose-800 space-y-0.5 font-normal">
+                          <div className="font-bold flex items-center gap-1">
+                            <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
+                            <span>NM chịu trách nhiệm: {mo.responsibleFactory || mo.factory}</span>
+                          </div>
+                          <div>Nguyên nhân: {mo.defectReason || 'Chưa ghi rõ'}</div>
+                        </div>
+                      )}
+                      {mo.notes && <div className="text-[11px] text-slate-400 line-clamp-1 mt-0.5 font-normal">{mo.notes}</div>}
+                    </td>
+
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <button
+                        onClick={() => {
+                          setSelectedOrderId(mo.poId || mo.orderId);
+                          setActiveView('order-detail');
+                        }}
+                        className="font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group"
+                      >
+                        <span>{mo.orderCode}</span>
+                        <ExternalLink className="w-3 h-3 text-blue-400 group-hover:text-blue-600" />
+                      </button>
+                    </td>
+
+                    <td className="py-3 px-3 text-center whitespace-nowrap font-bold text-slate-800">
+                      {mo.quantity} {mo.unit}
+                    </td>
+
+                    <td className="py-3 px-3 whitespace-nowrap font-medium text-slate-700">
+                      {formatDateVN(mo.targetEndDate)}
+                    </td>
+
+                    <td className="py-3 px-3 text-center whitespace-nowrap">
+                      <div className="flex items-center justify-center gap-1">
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={mo.progressPercent}
+                          onChange={(e) => {
+                            const val = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                            void updateManufacturingOrder(mo.id, { progressPercent: val });
+                          }}
+                          className="w-12 py-0.5 px-1 border border-slate-200 rounded text-center font-bold text-slate-900 focus:border-amber-500 outline-none"
+                        />
+                        <span className="font-bold text-slate-500">%</span>
+                      </div>
+                      <div className="w-16 mx-auto bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
+                        <div
+                          className={cn(
+                            'h-1.5 rounded-full',
+                            moType === 'L' ? 'bg-emerald-500' : moType === 'F' ? 'bg-rose-500' : 'bg-sky-500'
+                          )}
+                          style={{ width: `${mo.progressPercent}%` }}
+                        />
+                      </div>
+                    </td>
+
+                    <td className="py-3 px-3 whitespace-nowrap">
+                      <select
+                        value={mo.status}
+                        onChange={(e) => void updateManufacturingOrder(mo.id, { status: e.target.value as any })}
+                        className="py-1 px-2 border border-slate-200 rounded text-xs font-semibold focus:ring-1 focus:ring-amber-500 outline-none"
+                      >
+                        <option value="CHUA_BAT_DAU">Chưa bắt đầu</option>
+                        <option value="DANG_GIAO_CONG">Đang gia công</option>
+                        <option value="KIEM_TRA_KCS">Kiểm tra KCS</option>
+                        <option value="HOAN_THANH">Hoàn thành</option>
+                        <option value="TRE_HAN">Trễ hạn</option>
+                      </select>
+                    </td>
+
+                    <td className="py-3 px-4 text-[11px] text-slate-600">
+                      <div className="font-semibold text-slate-800">{mo.leadEngineer}</div>
+                      <div className="text-slate-400">{mo.workstation}</div>
+                    </td>
+                  </tr>
+                );
+              })}
 
               {filtered.length === 0 && (
                 <tr>

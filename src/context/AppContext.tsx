@@ -28,6 +28,7 @@ import {
 } from '@/lib/mock-data';
 import { COLLECTIONS, getFirebaseServices } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
+import { generateNextMOCode, calculatePOProgressFromMOs } from '@/lib/mo-utils';
 import {
   subscribeCollection,
   saveDocument,
@@ -519,22 +520,90 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // ==================== MANUFACTURING ORDERS (MO) ====================
+  /**
+   * Đồng bộ % tiến độ của Đơn hàng khách (PO) CHỈ TỪ các LSX loại L (Hàng loạt)
+   */
+  const syncPOProgressFromMOs = async (poId: string, nextMOs: ManufacturingOrder[]) => {
+    if (!poId) return;
+    const computedProgress = calculatePOProgressFromMOs(poId, nextMOs);
+    if (computedProgress === null) return;
+
+    const targetOrder = orders.find((o) => o.id === poId);
+    if (targetOrder && targetOrder.progressPercent === computedProgress) return;
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(firestoreDb, COLLECTIONS.ORDERS, poId, {
+          progressPercent: computedProgress,
+        });
+      } catch (err) {
+        console.warn('Không thể đồng bộ tiến độ PO từ LSX loại L:', err);
+      }
+    } else {
+      setOrders((prev) => {
+        const updated = prev.map((ord) =>
+          ord.id === poId
+            ? { ...ord, progressPercent: computedProgress, updatedAt: new Date().toISOString() }
+            : ord
+        );
+        persistLocal('orders', updated);
+        return updated;
+      });
+    }
+  };
+
   const addManufacturingOrder = async (moData: Partial<ManufacturingOrder>): Promise<ManufacturingOrder> => {
+    const resolvedPoId = (moData.poId || moData.orderId || selectedOrderId || '').trim();
+    if (!resolvedPoId) {
+      throw new Error('Mỗi Lệnh sản xuất (LSX) bắt buộc phải liên kết với một Đơn hàng khách hàng (PO).');
+    }
+
+    const factory = moData.factory || 'THCK';
+    const productLineCode = moData.productLineCode || 'CHAS';
+    const moType = moData.moType || 'L';
+
+    if (moType === 'F') {
+      if (!moData.defectReason?.trim()) {
+        throw new Error('LSX loại F (Lỗi) bắt buộc phải nhập Nguyên nhân lỗi.');
+      }
+      if (!moData.responsibleFactory) {
+        throw new Error('LSX loại F (Lỗi) bắt buộc phải chọn Nhà máy chịu trách nhiệm.');
+      }
+    }
+
     const now = new Date().toISOString();
-    const newId = firestoreDb && isFirebaseActive
-      ? generateFirestoreId(firestoreDb, COLLECTIONS.MANUFACTURING_ORDERS)
-      : 'mo-' + Date.now();
+    const startDate = moData.startDate || now.split('T')[0];
+    const generated = generateNextMOCode({
+      factory,
+      productLineCode,
+      moType,
+      startDate,
+      existingMOs: manufacturingOrders,
+    });
+
+    const parentOrder = orders.find((o) => o.id === resolvedPoId);
+    const newId =
+      firestoreDb && isFirebaseActive
+        ? generateFirestoreId(firestoreDb, COLLECTIONS.MANUFACTURING_ORDERS)
+        : 'mo-' + Date.now();
 
     const newMO: ManufacturingOrder = {
       id: newId,
-      orderId: moData.orderId || selectedOrderId || '',
-      orderCode: moData.orderCode || '',
-      moCode: moData.moCode || `MO-${moData.factory || 'THCK'}-${Date.now().toString().slice(-4)}`,
-      factory: moData.factory || 'THCK',
+      poId: resolvedPoId,
+      orderId: resolvedPoId,
+      orderCode: moData.orderCode || parentOrder?.orderCode || '',
+      moCode: generated.moCode,
+      factory,
+      productLineCode,
+      moType,
+      yearMonth: generated.yearMonth,
+      sequenceNumber: generated.sequenceNumber,
+      defectReason: moType === 'F' ? moData.defectReason?.trim() : undefined,
+      responsibleFactory: moType === 'F' ? moData.responsibleFactory : undefined,
       productPartName: moData.productPartName || 'Gia công chi tiết',
       quantity: Number(moData.quantity) || 1,
       unit: moData.unit || 'Chi tiết',
-      startDate: moData.startDate || now.split('T')[0],
+      startDate,
       targetEndDate: moData.targetEndDate || now.split('T')[0],
       progressPercent: Number(moData.progressPercent) || 0,
       status: moData.status || 'CHUA_BAT_DAU',
@@ -545,6 +614,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updatedAt: now,
     };
 
+    const nextMOs = [newMO, ...manufacturingOrders];
+
     if (firestoreDb && isFirebaseActive) {
       try {
         await saveDocument(firestoreDb, COLLECTIONS.MANUFACTURING_ORDERS, newMO);
@@ -554,22 +625,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         throw err;
       }
     } else {
-      setManufacturingOrders((prev) => {
-        const updated = [newMO, ...prev];
-        persistLocal('mo', updated);
-        return updated;
+      setManufacturingOrders(() => {
+        persistLocal('mo', nextMOs);
+        return nextMOs;
       });
     }
 
-    if (newMO.orderId) {
-      await addAuditLog(newMO.orderId, `Phát hành Lệnh sản xuất ${newMO.moCode} cho nhà máy ${newMO.factory}`);
+    // Chỉ tính tiến độ PO từ các LSX loại L (Hàng loạt)
+    if (newMO.moType === 'L') {
+      await syncPOProgressFromMOs(resolvedPoId, nextMOs);
     }
+
+    await addAuditLog(
+      resolvedPoId,
+      `Phát hành Lệnh sản xuất ${newMO.moCode} (Loại ${newMO.moType}) cho nhà máy ${newMO.factory}`
+    );
 
     return newMO;
   };
 
   const updateManufacturingOrder = async (id: string, updates: Partial<ManufacturingOrder>) => {
     const existing = manufacturingOrders.find((m) => m.id === id);
+    if (!existing) return;
+
+    const normalizedUpdates: Partial<ManufacturingOrder> = { ...updates };
+    if (normalizedUpdates.status === 'HOAN_THANH' && normalizedUpdates.progressPercent === undefined) {
+      normalizedUpdates.progressPercent = 100;
+    } else if (normalizedUpdates.status === 'CHUA_BAT_DAU' && normalizedUpdates.progressPercent === undefined) {
+      normalizedUpdates.progressPercent = 0;
+    }
+
+    const nextMOs = manufacturingOrders.map((m) =>
+      m.id === id ? { ...m, ...normalizedUpdates, updatedAt: new Date().toISOString() } : m
+    );
 
     if (firestoreDb && isFirebaseActive) {
       try {
@@ -577,7 +665,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           firestoreDb,
           COLLECTIONS.MANUFACTURING_ORDERS,
           id,
-          updates as Record<string, unknown>
+          normalizedUpdates as Record<string, unknown>
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Lỗi cập nhật LSX';
@@ -585,40 +673,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return;
       }
     } else {
-      setManufacturingOrders((prev) => {
-        const updated = prev.map((m) =>
-          m.id === id ? { ...m, ...updates, updatedAt: new Date().toISOString() } : m
-        );
-        persistLocal('mo', updated);
-        return updated;
+      setManufacturingOrders(() => {
+        persistLocal('mo', nextMOs);
+        return nextMOs;
       });
     }
 
-    if (existing && updates.status && updates.status !== existing.status) {
+    // Đồng bộ tiến độ PO cha nếu LSX là loại L (hoặc vừa chuyển sang/từ loại L)
+    const poId = existing.poId || existing.orderId;
+    if (poId && (existing.moType === 'L' || normalizedUpdates.moType === 'L')) {
+      await syncPOProgressFromMOs(poId, nextMOs);
+    }
+
+    if (normalizedUpdates.status && normalizedUpdates.status !== existing.status) {
       await addAuditLog(
-        existing.orderId,
+        poId,
         `Cập nhật trạng thái LSX ${existing.moCode}`,
         'status',
         existing.status,
-        updates.status
+        normalizedUpdates.status
       );
     }
   };
 
   const deleteManufacturingOrder = async (id: string) => {
+    const existing = manufacturingOrders.find((m) => m.id === id);
+    const nextMOs = manufacturingOrders.filter((m) => m.id !== id);
+
     if (firestoreDb && isFirebaseActive) {
       try {
         await deleteFirestoreDocument(firestoreDb, COLLECTIONS.MANUFACTURING_ORDERS, id);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Lỗi xóa LSX';
         setError(`Không thể xóa Lệnh sản xuất trên Firestore: ${msg}`);
+        return;
       }
     } else {
-      setManufacturingOrders((prev) => {
-        const updated = prev.filter((m) => m.id !== id);
-        persistLocal('mo', updated);
-        return updated;
+      setManufacturingOrders(() => {
+        persistLocal('mo', nextMOs);
+        return nextMOs;
       });
+    }
+
+    if (existing && existing.moType === 'L') {
+      const poId = existing.poId || existing.orderId;
+      await syncPOProgressFromMOs(poId, nextMOs);
     }
   };
 
@@ -634,7 +733,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!resolvedOrderId && ioData.manufacturingOrderId) {
       const parentMO = manufacturingOrders.find((m) => m.id === ioData.manufacturingOrderId);
       if (parentMO) {
-        resolvedOrderId = parentMO.orderId;
+        resolvedOrderId = parentMO.poId || parentMO.orderId;
         resolvedOrderCode = parentMO.orderCode;
       }
     }
