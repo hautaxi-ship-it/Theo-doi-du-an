@@ -51,10 +51,17 @@ export const CreateInternalOrderModal: React.FC<CreateInternalOrderModalProps> =
       }
       if (defaultMOId) {
         setManufacturingOrderId(defaultMOId);
+        const linkedMO = manufacturingOrders.find((m) => m.id === defaultMOId);
+        if (linkedMO) {
+          setSourceFactory(linkedMO.factory);
+          setTargetFactory(linkedMO.factory === 'TBCD' ? 'NMK' : 'TBCD');
+        }
+      } else {
+        setManufacturingOrderId('');
       }
       setError('');
     }
-  }, [isOpen, defaultOrderId, defaultMOId, selectedOrderId, orders]);
+  }, [isOpen, defaultOrderId, defaultMOId, selectedOrderId, orders, manufacturingOrders]);
 
   if (!isOpen) return null;
 
@@ -195,7 +202,17 @@ export const CreateInternalOrderModal: React.FC<CreateInternalOrderModalProps> =
               </label>
               <select
                 value={manufacturingOrderId}
-                onChange={(e) => setManufacturingOrderId(e.target.value)}
+                onChange={(e) => {
+                  const newMoId = e.target.value;
+                  setManufacturingOrderId(newMoId);
+                  const linkedMO = manufacturingOrders.find((m) => m.id === newMoId);
+                  if (linkedMO) {
+                    setSourceFactory(linkedMO.factory);
+                    if (targetFactory === linkedMO.factory) {
+                      setTargetFactory(linkedMO.factory === 'TBCD' ? 'NMK' : 'TBCD');
+                    }
+                  }
+                }}
                 className="w-full py-2 px-3 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
               >
                 <option value="">-- Không gắn riêng LSX cụ thể (Gắn chung cho Đơn khách) --</option>

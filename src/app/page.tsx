@@ -45,6 +45,7 @@ export default function Home() {
   const [isCreateIssueOpen, setIsCreateIssueOpen] = useState(false);
   const [isFirebaseConfigOpen, setIsFirebaseConfigOpen] = useState(false);
   const [activeModalOrderId, setActiveModalOrderId] = useState<string | undefined>(undefined);
+  const [activeModalMOId, setActiveModalMOId] = useState<string | undefined>(undefined);
 
   // Bảo vệ route chính: chuyển hướng về /login nếu chưa đăng nhập
   useEffect(() => {
@@ -70,8 +71,9 @@ export default function Home() {
     setIsCreateMOOpen(true);
   };
 
-  const handleOpenCreateIO = (orderId?: string) => {
+  const handleOpenCreateIO = (orderId?: string, moId?: string) => {
     setActiveModalOrderId(orderId || selectedOrderId || undefined);
+    setActiveModalMOId(moId);
     setIsCreateIOOpen(true);
   };
 
@@ -157,7 +159,10 @@ export default function Home() {
           )}
 
           {activeView === 'manufacturing' && (
-            <ManufacturingOrdersList onOpenCreateMO={() => handleOpenCreateMO()} />
+            <ManufacturingOrdersList
+              onOpenCreateMO={() => handleOpenCreateMO()}
+              onOpenCreateIO={(poId, moId) => handleOpenCreateIO(poId, moId)}
+            />
           )}
 
           {activeView === 'internal-orders' && (
@@ -186,8 +191,12 @@ export default function Home() {
 
       <CreateInternalOrderModal
         isOpen={isCreateIOOpen}
-        onClose={() => setIsCreateIOOpen(false)}
+        onClose={() => {
+          setIsCreateIOOpen(false);
+          setActiveModalMOId(undefined);
+        }}
         defaultOrderId={activeModalOrderId}
+        defaultMOId={activeModalMOId}
       />
 
       <CreateIssueModal

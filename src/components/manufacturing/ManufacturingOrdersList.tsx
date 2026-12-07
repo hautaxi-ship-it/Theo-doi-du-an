@@ -10,25 +10,43 @@ import {
   ProductLineCode,
 } from '@/types';
 import { formatDateVN, cn } from '@/lib/utils';
-import { Factory as FactoryIcon, Plus, Search, ExternalLink, AlertTriangle } from 'lucide-react';
+import { Factory as FactoryIcon, Plus, Search, ExternalLink, AlertTriangle, ArrowLeftRight } from 'lucide-react';
 
 interface ManufacturingOrdersListProps {
   onOpenCreateMO: () => void;
+  onOpenCreateIO?: (poId: string, moId: string) => void;
 }
 
-export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = ({ onOpenCreateMO }) => {
-  const { manufacturingOrders, updateManufacturingOrder, setSelectedOrderId, setActiveView } = useApp();
+export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = ({
+  onOpenCreateMO,
+  onOpenCreateIO,
+}) => {
+  const { manufacturingOrders, orders, updateManufacturingOrder, setSelectedOrderId, setActiveView } = useApp();
 
   const [filterFactory, setFilterFactory] = useState<string>('ALL');
   const [filterType, setFilterType] = useState<string>('ALL');
   const [filterLine, setFilterLine] = useState<string>('ALL');
+  const [filterMonth, setFilterMonth] = useState<string>('ALL');
+  const [filterPO, setFilterPO] = useState<string>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
 
+  const monthOptions = Array.from(
+    new Set(
+      manufacturingOrders
+        .map((mo) => mo.yearMonth || (mo.startDate ? mo.startDate.slice(0, 7).replace('-', '') : ''))
+        .filter(Boolean)
+    )
+  ).sort((a, b) => b.localeCompare(a));
+
   const filtered = manufacturingOrders.filter((mo) => {
+    const moMonth = mo.yearMonth || (mo.startDate ? mo.startDate.slice(0, 7).replace('-', '') : '');
+    const moPoId = mo.poId || mo.orderId;
     if (filterFactory !== 'ALL' && mo.factory !== filterFactory) return false;
-    if (filterType !== 'ALL' && (mo.moType || 'L') !== filterType) return false;
-    if (filterLine !== 'ALL' && mo.productLineCode !== filterLine) return false;
+    if (filterType !== 'ALL' && (mo.moType || mo.type || 'L') !== filterType) return false;
+    if (filterLine !== 'ALL' && (mo.productLineCode || mo.productLine) !== filterLine) return false;
+    if (filterMonth !== 'ALL' && moMonth !== filterMonth) return false;
+    if (filterPO !== 'ALL' && moPoId !== filterPO) return false;
     if (filterStatus !== 'ALL' && mo.status !== filterStatus) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -116,6 +134,32 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
               {PRODUCT_LINE_OPTIONS.map((opt) => (
                 <option key={opt.code} value={opt.code}>
                   {opt.code} — {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={filterMonth}
+              onChange={(e) => setFilterMonth(e.target.value)}
+              className="py-1.5 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-amber-500/20 outline-none"
+            >
+              <option value="ALL">Tất cả tháng (YYYYMM)</option>
+              {monthOptions.map((m) => (
+                <option key={m} value={m}>
+                  Tháng {m.slice(4, 6)}/{m.slice(0, 4)} ({m})
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={filterPO}
+              onChange={(e) => setFilterPO(e.target.value)}
+              className="py-1.5 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium max-w-[220px] focus:ring-2 focus:ring-amber-500/20 outline-none"
+            >
+              <option value="ALL">Tất cả đơn PO khách</option>
+              {orders.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.orderCode} — {o.customerName}
                 </option>
               ))}
             </select>
@@ -280,6 +324,17 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                     <td className="py-3 px-4 text-[11px] text-slate-600">
                       <div className="font-semibold text-slate-800">{mo.leadEngineer}</div>
                       <div className="text-slate-400">{mo.workstation}</div>
+                      {onOpenCreateIO && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenCreateIO(mo.poId || mo.orderId, mo.id)}
+                          className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[10px] transition"
+                          title="Tạo Đơn nội bộ (IO) chuyển nhà máy khác gia công từ LSX này"
+                        >
+                          <ArrowLeftRight className="w-3 h-3" />
+                          <span>+ Tạo IO</span>
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

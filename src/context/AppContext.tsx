@@ -81,6 +81,8 @@ interface AppContextType {
 
   addInternalOrder: (io: Partial<InternalOrder>) => Promise<{ success: boolean; error?: string; data?: InternalOrder }>;
   updateInternalOrder: (id: string, updates: Partial<InternalOrder>) => Promise<void>;
+  deliverInternalOrder: (id: string) => Promise<void>;
+  issueInternalInvoice: (id: string, amount?: number) => Promise<{ success: boolean; error?: string }>;
   deleteInternalOrder: (id: string) => Promise<void>;
 
   addTechnicalDoc: (doc: Partial<TechnicalDocument>) => Promise<void>;
@@ -559,11 +561,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const factory = moData.factory || 'THCK';
-    const productLineCode = moData.productLineCode || 'CHAS';
-    const moType = moData.moType || 'L';
+    const productLineCode = moData.productLineCode || moData.productLine || 'CHAS';
+    const moType = moData.moType || moData.type || 'L';
+    const defectReason = (moData.defectReason || moData.reason || '').trim();
 
     if (moType === 'F') {
-      if (!moData.defectReason?.trim()) {
+      if (!defectReason) {
         throw new Error('LSX loại F (Lỗi) bắt buộc phải nhập Nguyên nhân lỗi.');
       }
       if (!moData.responsibleFactory) {
@@ -595,10 +598,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       moCode: generated.moCode,
       factory,
       productLineCode,
+      productLine: productLineCode,
       moType,
+      type: moType,
       yearMonth: generated.yearMonth,
       sequenceNumber: generated.sequenceNumber,
-      defectReason: moType === 'F' ? moData.defectReason?.trim() : undefined,
+      defectReason: moType === 'F' ? defectReason : undefined,
+      reason: moType === 'F' ? defectReason : undefined,
       responsibleFactory: moType === 'F' ? moData.responsibleFactory : undefined,
       productPartName: moData.productPartName || 'Gia công chi tiết',
       quantity: Number(moData.quantity) || 1,
@@ -778,6 +784,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       urgencyLevel: ioData.urgencyLevel || 'BINH_THUONG',
       impactOnCustomerOrder: ioData.impactOnCustomerOrder || 'Gia công phối hợp trong chuỗi sản xuất',
       contactPerson: ioData.contactPerson || 'Cán bộ điều độ',
+      invoiceStatus: 'CHUA_XUAT_HD',
       createdAt: now,
       updatedAt: now,
     };
@@ -810,6 +817,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateInternalOrder = async (id: string, updates: Partial<InternalOrder>) => {
     const existing = internalOrders.find((i) => i.id === id);
+    const normalizedUpdates: Partial<InternalOrder> = { ...updates };
+
+    if (
+      (normalizedUpdates.status === 'DA_GIAO_SANG_NM' || normalizedUpdates.status === 'NGHIEM_THU_DAT') &&
+      normalizedUpdates.progressPercent === undefined
+    ) {
+      normalizedUpdates.progressPercent = 100;
+      if (!existing?.actualDate && !normalizedUpdates.actualDate) {
+        normalizedUpdates.actualDate = new Date().toISOString().split('T')[0];
+      }
+    }
 
     if (firestoreDb && isFirebaseActive) {
       try {
@@ -817,7 +835,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           firestoreDb,
           COLLECTIONS.INTERNAL_ORDERS,
           id,
-          updates as Record<string, unknown>
+          normalizedUpdates as Record<string, unknown>
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Lỗi cập nhật đơn nội bộ';
@@ -827,19 +845,82 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       setInternalOrders((prev) => {
         const updated = prev.map((io) =>
-          io.id === id ? { ...io, ...updates, updatedAt: new Date().toISOString() } : io
+          io.id === id ? { ...io, ...normalizedUpdates, updatedAt: new Date().toISOString() } : io
         );
         persistLocal('io', updated);
         return updated;
       });
     }
 
-    if (existing && updates.status && updates.status !== existing.status) {
+    if (existing && normalizedUpdates.status && normalizedUpdates.status !== existing.status) {
       await addAuditLog(
         existing.customerOrderId,
-        `Đơn nội bộ ${existing.ioCode} chuyển trạng thái sang ${updates.status}`
+        `Đơn nội bộ ${existing.ioCode} chuyển trạng thái sang ${normalizedUpdates.status}`
       );
     }
+  };
+
+  /**
+   * Nhà máy B xác nhận hoàn thành & giao hàng nội bộ cho Nhà máy A dựa trên IO
+   */
+  const deliverInternalOrder = async (id: string) => {
+    const io = internalOrders.find((i) => i.id === id);
+    if (!io) return;
+
+    const today = new Date().toISOString().split('T')[0];
+    await updateInternalOrder(id, {
+      status: 'DA_GIAO_SANG_NM',
+      progressPercent: 100,
+      actualDate: io.actualDate || today,
+    });
+
+    await addAuditLog(
+      io.customerOrderId,
+      `Nhà máy ${io.targetFactory} hoàn thành & giao hàng IO ${io.ioCode} cho Nhà máy ${io.sourceFactory}`
+    );
+  };
+
+  /**
+   * Xuất hóa đơn nội bộ giữa Nhà máy B -> Nhà máy A dựa trên IO đã hoàn thành/giao hàng
+   * (Tuyệt đối không dùng tiến độ LSX để xuất hóa đơn nội bộ)
+   */
+  const issueInternalInvoice = async (
+    id: string,
+    amount?: number
+  ): Promise<{ success: boolean; error?: string }> => {
+    const io = internalOrders.find((i) => i.id === id);
+    if (!io) {
+      return { success: false, error: 'Không tìm thấy Đơn hàng nội bộ.' };
+    }
+
+    const isCompletedOrDelivered =
+      io.status === 'DA_GIAO_SANG_NM' || io.status === 'NGHIEM_THU_DAT' || io.progressPercent >= 100;
+
+    if (!isCompletedOrDelivered) {
+      return {
+        success: false,
+        error: 'Chỉ có thể xuất hóa đơn nội bộ sau khi Nhà máy thực hiện hoàn thành / giao hàng Đơn nội bộ (IO)!',
+      };
+    }
+
+    const now = new Date();
+    const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const invoiceNumber = `HDNB-${ym}-${Date.now().toString().slice(-4)}`;
+    const invoicedAt = now.toISOString().split('T')[0];
+
+    await updateInternalOrder(id, {
+      invoiceStatus: 'DA_XUAT_HD_NOI_BO',
+      invoiceNumber,
+      invoicedAt,
+      invoicedAmount: amount !== undefined ? Number(amount) : io.invoicedAmount,
+    });
+
+    await addAuditLog(
+      io.customerOrderId,
+      `Xuất hóa đơn nội bộ ${invoiceNumber} từ ${io.targetFactory} cho ${io.sourceFactory} (theo IO ${io.ioCode})`
+    );
+
+    return { success: true };
   };
 
   const deleteInternalOrder = async (id: string) => {
@@ -1314,6 +1395,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteManufacturingOrder,
         addInternalOrder,
         updateInternalOrder,
+        deliverInternalOrder,
+        issueInternalInvoice,
         deleteInternalOrder,
         addTechnicalDoc,
         updateTechnicalDoc,

@@ -460,6 +460,10 @@ export const INITIAL_INTERNAL_ORDERS: InternalOrder[] = [
     urgencyLevel: 'CAO',
     impactOnCustomerOrder: 'Quyết định tiến độ dập hàng loạt tai treo nhíp cho 120 bộ moóc.',
     contactPerson: 'KS. Nguyễn Văn Hải (TBCD) - KS. Bùi Đức Trung (NMK)',
+    invoiceStatus: 'DA_XUAT_HD_NOI_BO',
+    invoiceNumber: 'HDNB-202609-001',
+    invoicedAt: '2026-09-28',
+    invoicedAmount: 380000000,
   },
   {
     id: 'io-2',
@@ -482,6 +486,7 @@ export const INITIAL_INTERNAL_ORDERS: InternalOrder[] = [
     urgencyLevel: 'CAO',
     impactOnCustomerOrder: 'Cần thiết cho tổ hợp khóa sàn trước khi đưa vào chuyền hàn dầm.',
     contactPerson: 'KS. Trương Công Định (THCK)',
+    invoiceStatus: 'CHUA_XUAT_HD',
   },
   {
     id: 'io-3',

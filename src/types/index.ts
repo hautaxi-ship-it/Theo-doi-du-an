@@ -174,10 +174,13 @@ export interface ManufacturingOrder {
   moCode: string; // Định dạng: [NHÀ_MÁY]-[MÃ_DÒNG_SP]-[YYYYMM]-[STT 4 số]-[LOẠI] (VD: TBCD-CHAS-202612-0001-L)
   factory: Factory; // THCK, TBCD, hoặc NMK
   productLineCode: ProductLineCode; // Mã dòng sản phẩm
+  productLine?: ProductLineCode; // Alias tương thích
   moType: MOType; // M (Mẫu), L (Hàng loạt), F (Lỗi)
+  type?: MOType; // Alias tương thích
   yearMonth?: string; // YYYYMM (VD: 202612)
   sequenceNumber?: number; // STT tự tăng theo nhà máy + dòng SP + tháng
   defectReason?: string; // Bắt buộc khi moType === 'F'
+  reason?: string; // Alias tương thích
   responsibleFactory?: Factory; // Bắt buộc khi moType === 'F'
   productPartName: string; // Cụm chi tiết/kết cấu
   quantity: number;
@@ -217,6 +220,10 @@ export interface InternalOrder {
   urgencyLevel: Priority;
   impactOnCustomerOrder: string; // Ảnh hưởng nếu trễ
   contactPerson: string;
+  invoiceStatus?: 'CHUA_XUAT_HD' | 'DA_XUAT_HD_NOI_BO';
+  invoiceNumber?: string;
+  invoicedAt?: string;
+  invoicedAmount?: number;
   createdAt?: string;
   updatedAt?: string;
 }
