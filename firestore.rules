@@ -33,10 +33,15 @@ service cloud.firestore {
       return hasRole(['ADMIN']);
     }
 
+    function canManageUsers() {
+      return hasRole(['ADMIN', 'KE_HOACH_KHOI', 'KE_HOACH']);
+    }
+
     // Các vai trò có quyền tạo/cập nhật dữ liệu sản xuất (trừ VIEWER chỉ đọc)
     function canWriteProductionData() {
       return hasRole([
         'ADMIN',
+        'KE_HOACH_KHOI',
         'KE_HOACH',
         'NHA_MAY_THCK',
         'NHA_MAY_TBCD',
@@ -46,24 +51,24 @@ service cloud.firestore {
 
     // ==================== COLLECTION: USERS ====================
     match /users/{userId} {
-      // Admin đọc được toàn bộ; user thường đọc được hồ sơ của chính mình (theo uid hoặc email tạo sẵn)
+      // ADMIN & KE_HOACH_KHOI đọc được toàn bộ; user thường đọc được hồ sơ của chính mình
       allow read: if isSignedIn() && (
         request.auth.uid == userId ||
-        isAdmin() ||
+        canManageUsers() ||
         (resource != null && request.auth.token.email != null && resource.data.email == request.auth.token.email)
       );
 
-      // Admin có thể tạo hồ sơ user mới; hoặc user mới đăng nhập tự khởi tạo hồ sơ của chính mình
+      // ADMIN & KE_HOACH_KHOI có thể tạo hồ sơ user mới; hoặc user mới đăng nhập tự khởi tạo hồ sơ của chính mình
       allow create: if isSignedIn() && (
-        isAdmin() ||
+        canManageUsers() ||
         (request.auth.uid == userId &&
          request.resource.data.uid == request.auth.uid &&
          request.resource.data.isActive == true)
       );
 
-      // Chỉ ADMIN mới có quyền sửa role, factory và trạng thái isActive
+      // ADMIN & KE_HOACH_KHOI có quyền sửa role, factory và trạng thái isActive
       allow update: if isSignedIn() && (
-        isAdmin() ||
+        canManageUsers() ||
         (request.auth.uid == userId &&
          request.resource.data.role == resource.data.role &&
          request.resource.data.isActive == resource.data.isActive)
@@ -77,13 +82,13 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow read: if isSignedIn() && isActiveUser();
       allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+      allow delete: if isSignedIn() && canManageUsers();
     }
 
     match /manufacturingOrders/{moId} {
       allow read: if isSignedIn() && isActiveUser();
       allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+      allow delete: if isSignedIn() && canManageUsers();
     }
 
     match /internalOrders/{ioId} {
@@ -91,43 +96,43 @@ service cloud.firestore {
       // Đảm bảo quy tắc đơn nội bộ phải liên kết PO hoặc MO ở tầng database
       allow create, update: if isSignedIn() && canWriteProductionData() &&
         (request.resource.data.customerOrderId != '' || request.resource.data.manufacturingOrderId != '');
-      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+      allow delete: if isSignedIn() && canManageUsers();
     }
 
     match /materials/{matId} {
       allow read: if isSignedIn() && isActiveUser();
       allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+      allow delete: if isSignedIn() && canManageUsers();
     }
 
     match /issues/{issueId} {
       allow read: if isSignedIn() && isActiveUser();
       allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+      allow delete: if isSignedIn() && canManageUsers();
     }
 
     match /technicalDocs/{docId} {
       allow read: if isSignedIn() && isActiveUser();
       allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+      allow delete: if isSignedIn() && canManageUsers();
     }
 
     match /purchaseRequests/{prId} {
       allow read: if isSignedIn() && isActiveUser();
       allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+      allow delete: if isSignedIn() && canManageUsers();
     }
 
     match /communications/{commId} {
       allow read: if isSignedIn() && isActiveUser();
       allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+      allow delete: if isSignedIn() && canManageUsers();
     }
 
     match /deliveryBatches/{batchId} {
       allow read: if isSignedIn() && isActiveUser();
       allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && hasRole(['ADMIN', 'KE_HOACH']);
+      allow delete: if isSignedIn() && canManageUsers();
     }
 
     match /auditLogs/{logId} {

@@ -288,7 +288,7 @@ export const USER_ROLES: Record<UserRole, { title: string; description: string; 
  */
 export type SystemUserRole =
   | 'ADMIN'
-  | 'KE_HOACH'
+  | 'KE_HOACH_KHOI'
   | 'NHA_MAY_THCK'
   | 'NHA_MAY_TBCD'
   | 'NHA_MAY_NMK'
@@ -303,9 +303,9 @@ export const SYSTEM_USER_ROLES: Record<
     description: 'Toàn quyền hệ thống, quản lý tài khoản và phân quyền người dùng',
     badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
   },
-  KE_HOACH: {
+  KE_HOACH_KHOI: {
     label: 'Ban Kế hoạch Khối',
-    description: 'Điều phối đơn hàng (PO), phát hành LSX (MO) và đơn nội bộ (IO)',
+    description: 'Điều phối đơn hàng (PO), phát hành LSX (MO), đơn nội bộ (IO) và quản lý người dùng',
     badgeClass: 'bg-blue-100 text-blue-800 border-blue-300',
   },
   NHA_MAY_THCK: {
@@ -332,6 +332,16 @@ export const SYSTEM_USER_ROLES: Record<
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-300',
   },
 };
+
+export function getSystemRoleMeta(role?: string) {
+  if (role === 'KE_HOACH') {
+    return SYSTEM_USER_ROLES.KE_HOACH_KHOI;
+  }
+  if (role && role in SYSTEM_USER_ROLES) {
+    return SYSTEM_USER_ROLES[role as SystemUserRole];
+  }
+  return SYSTEM_USER_ROLES.VIEWER;
+}
 
 export interface UserProfile {
   id: string;

@@ -26,7 +26,7 @@ import {
 import { FirebaseError } from 'firebase/app';
 import { COLLECTIONS, getFirebaseServices } from '@/lib/firebase';
 import { sanitizeForFirestore } from '@/lib/firestore-service';
-import { SystemUserRole, SYSTEM_USER_ROLES, UserProfile } from '@/types';
+import { SystemUserRole, SYSTEM_USER_ROLES, UserProfile, getSystemRoleMeta } from '@/types';
 
 export interface AppUser {
   uid: string;
@@ -45,6 +45,7 @@ interface AuthContextType {
   authError: string | null;
   isFirebaseAuthConfigured: boolean;
   isAdmin: boolean;
+  canManageUsers: boolean;
   clearAuthError: () => void;
   signInWithEmail: (email: string, password: string) => Promise<boolean>;
   signUpWithEmail: (email: string, password: string, fullName: string) => Promise<boolean>;
@@ -60,7 +61,7 @@ const DEMO_SESSION_KEY = 'thaco_demo_auth_session';
 /**
  * Chuyển đổi mã lỗi Firebase Auth sang thông báo tiếng Việt thân thiện
  */
-function mapFirebaseAuthError(error: unknown): string {
+export function mapFirebaseAuthError(error: unknown): string {
   if (error instanceof FirebaseError) {
     if (error.code.includes('api-key-not-valid')) {
       return 'API Key Firebase không hợp lệ hoặc đang bị giới hạn (auth/api-key-not-valid). Vui lòng kiểm tra lại API Key trong Firebase Console → Project Settings, hoặc kiểm tra Google Cloud Console → Credentials (bật Identity Toolkit API / kiểm tra HTTP referrer).';
@@ -159,8 +160,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!emailSnap.empty) {
           const preDoc = emailSnap.docs[0];
           const preData = preDoc.data() as Partial<UserProfile>;
-          assignedRole = preData.role || 'VIEWER';
-          assignedFactory = preData.factory || SYSTEM_USER_ROLES[assignedRole].defaultFactory;
+          const rawRole = preData.role as string | undefined;
+          assignedRole =
+            rawRole === 'KE_HOACH'
+              ? 'KE_HOACH_KHOI'
+              : rawRole && rawRole in SYSTEM_USER_ROLES
+              ? (rawRole as SystemUserRole)
+              : 'VIEWER';
+          assignedFactory = preData.factory || getSystemRoleMeta(assignedRole).defaultFactory;
           isActive = preData.isActive !== undefined ? preData.isActive : true;
           displayName = preData.displayName || displayName;
 
@@ -471,6 +478,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const isAdmin = userProfile?.role === 'ADMIN';
+  const canManageUsers =
+    userProfile?.role === 'ADMIN' || userProfile?.role === 'KE_HOACH_KHOI';
 
   return (
     <AuthContext.Provider
@@ -482,6 +491,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         authError,
         isFirebaseAuthConfigured,
         isAdmin,
+        canManageUsers,
         clearAuthError,
         signInWithEmail,
         signUpWithEmail,

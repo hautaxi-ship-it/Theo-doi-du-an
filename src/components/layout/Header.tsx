@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
-import { UserRole, USER_ROLES, SYSTEM_USER_ROLES } from '@/types';
+import { UserRole, USER_ROLES, getSystemRoleMeta } from '@/types';
 import {
   Search,
   Plus,
@@ -33,7 +33,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenFirebaseConfig,
 }) => {
   const router = useRouter();
-  const { currentUser, userProfile, isAdmin, logout } = useAuth();
+  const { currentUser, userProfile, canManageUsers, logout } = useAuth();
   const {
     currentRole,
     setCurrentRole,
@@ -292,7 +292,7 @@ export const Header: React.FC<HeaderProps> = ({
                   {userProfile?.displayName || currentUser.displayName || 'Người dùng'}
                 </div>
                 <div className="text-[10px] text-slate-500 truncate">
-                  {userProfile?.role ? SYSTEM_USER_ROLES[userProfile.role].label : currentUser.email}
+                  {userProfile?.role ? getSystemRoleMeta(userProfile.role).label : currentUser.email}
                 </div>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden md:block" />
@@ -309,15 +309,15 @@ export const Header: React.FC<HeaderProps> = ({
                     <span
                       className={cn(
                         'mt-1.5 inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border',
-                        SYSTEM_USER_ROLES[userProfile.role].badgeClass
+                        getSystemRoleMeta(userProfile.role).badgeClass
                       )}
                     >
-                      {SYSTEM_USER_ROLES[userProfile.role].label}
+                      {getSystemRoleMeta(userProfile.role).label}
                     </span>
                   )}
                 </div>
 
-                {isAdmin && (
+                {canManageUsers && (
                   <button
                     onClick={() => {
                       setShowUserMenu(false);

@@ -4,7 +4,7 @@ import React from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
-import { SYSTEM_USER_ROLES } from '@/types';
+import { getSystemRoleMeta } from '@/types';
 import {
   LayoutDashboard,
   FileSpreadsheet,
@@ -27,7 +27,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
   const router = useRouter();
   const pathname = usePathname();
-  const { currentUser, userProfile, isAdmin, logout } = useAuth();
+  const { currentUser, userProfile, canManageUsers, logout } = useAuth();
   const {
     activeView,
     setActiveView,
@@ -195,8 +195,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
           );
         })}
 
-        {/* Menu Quản lý người dùng - CHỈ HIỆN VỚI ROLE ADMIN */}
-        {isAdmin && (
+        {/* Menu Quản lý người dùng - CHỈ HIỆN KHI USER LÀ ADMIN HOẶC KẾ HOẠCH KHỐI */}
+        {canManageUsers && (
           <div className="pt-3 mt-3 border-t border-slate-800/80">
             <div className="text-[11px] font-semibold text-slate-400 px-3 pb-1 tracking-wider uppercase">
               Quản trị hệ thống
@@ -230,7 +230,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
                   pathname === '/users' ? 'bg-white/20 text-white' : 'bg-rose-500/20 text-rose-300'
                 )}
               >
-                ADMIN
+                {userProfile?.role === 'ADMIN' ? 'ADMIN' : 'KHỐI'}
               </span>
             </button>
           </div>
@@ -287,7 +287,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
                 {userProfile?.displayName || currentUser.displayName || currentUser.email}
               </div>
               <div className="text-[10px] text-slate-400 truncate">
-                {userProfile?.role ? SYSTEM_USER_ROLES[userProfile.role].label : currentUser.email}
+                {userProfile?.role ? getSystemRoleMeta(userProfile.role).label : currentUser.email}
               </div>
             </div>
             <button
