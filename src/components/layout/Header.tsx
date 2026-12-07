@@ -41,6 +41,9 @@ export const Header: React.FC<HeaderProps> = ({
     setSearchQuery,
     issues,
     materials,
+    moAdjustments,
+    setActiveView,
+    setManufacturingSubTab,
   } = useApp();
 
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
@@ -48,10 +51,14 @@ export const Header: React.FC<HeaderProps> = ({
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
 
-  // Urgent alerts
+  // Urgent alerts + Pending MO adjustments for managers
+  const pendingMOAdjustments = canManageUsers
+    ? moAdjustments.filter((r) => r.status === 'CHO_DUYET')
+    : [];
   const criticalIssues = issues.filter((i) => i.severity === 'NGHIEM_TRONG_DUNG_CHUYEN' && i.status !== 'DONG');
   const materialAlerts = materials.filter((m) => m.status === 'CANH_BAO_THIEU');
-  const totalNotifications = criticalIssues.length + materialAlerts.length;
+  const totalNotifications =
+    pendingMOAdjustments.length + criticalIssues.length + materialAlerts.length;
 
   return (
     <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-30 shadow-xs">
@@ -157,6 +164,29 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
 
               <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto text-xs py-1">
+                {pendingMOAdjustments.map((adj) => (
+                  <button
+                    key={adj.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveView('manufacturing');
+                      setManufacturingSubTab('adjustments');
+                      setShowNotifications(false);
+                      router.push('/');
+                    }}
+                    className="w-full text-left py-2.5 px-1 hover:bg-amber-50/70 rounded transition"
+                  >
+                    <div className="flex items-center justify-between text-amber-700 font-bold text-[11px]">
+                      <span>[Chờ duyệt điều chỉnh LSX] {adj.moCode}</span>
+                      <span className="text-[10px] underline">Duyệt ngay</span>
+                    </div>
+                    <p className="text-slate-700 font-medium line-clamp-2 mt-0.5">{adj.reason}</p>
+                    <div className="text-[10px] text-slate-400 mt-1">
+                      Đề xuất bởi: {adj.requestedByName} • PO: {adj.orderCode}
+                    </div>
+                  </button>
+                ))}
+
                 {criticalIssues.map((iss) => (
                   <div key={iss.id} className="py-2.5">
                     <div className="flex items-center gap-1.5 text-rose-600 font-semibold text-[11px]">

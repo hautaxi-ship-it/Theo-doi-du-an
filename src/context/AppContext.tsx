@@ -13,6 +13,10 @@ import {
   DeliveryBatch,
   AuditLogEntry,
   UserRole,
+  MOAdjustmentRequest,
+  MOAdjustmentChanges,
+  MOMigrationPreviewItem,
+  SystemMigrationRecord,
 } from '@/types';
 import {
   INITIAL_ORDERS,
@@ -36,8 +40,9 @@ import {
   deleteFirestoreDocument,
   generateFirestoreId,
   seedMockDataToFirestore,
+  sanitizeForFirestore,
 } from '@/lib/firestore-service';
-import { Firestore } from 'firebase/firestore';
+import { Firestore, doc, writeBatch } from 'firebase/firestore';
 
 interface AppContextType {
   orders: CustomerOrder[];
@@ -50,12 +55,16 @@ interface AppContextType {
   communications: CustomerCommunication[];
   deliveryBatches: DeliveryBatch[];
   auditLogs: AuditLogEntry[];
+  moAdjustments: MOAdjustmentRequest[];
+  moCodeMigrationRecord: SystemMigrationRecord | null;
   currentRole: UserRole;
   setCurrentRole: (role: UserRole) => void;
   selectedOrderId: string | null;
   setSelectedOrderId: (id: string | null) => void;
   activeView: 'dashboard' | 'orders' | 'order-detail' | 'manufacturing' | 'internal-orders' | 'materials' | 'issues';
   setActiveView: (view: 'dashboard' | 'orders' | 'order-detail' | 'manufacturing' | 'internal-orders' | 'materials' | 'issues') => void;
+  manufacturingSubTab: 'list' | 'adjustments';
+  setManufacturingSubTab: (tab: 'list' | 'adjustments') => void;
   selectedDetailTab: string;
   setSelectedDetailTab: (tab: string) => void;
   searchQuery: string;
@@ -78,6 +87,23 @@ interface AppContextType {
   addManufacturingOrder: (mo: Partial<ManufacturingOrder>) => Promise<ManufacturingOrder>;
   updateManufacturingOrder: (id: string, updates: Partial<ManufacturingOrder>) => Promise<void>;
   deleteManufacturingOrder: (id: string) => Promise<void>;
+
+  requestMOAdjustment: (
+    moId: string,
+    proposedChanges: MOAdjustmentChanges,
+    reason: string
+  ) => Promise<{ success: boolean; error?: string; data?: MOAdjustmentRequest }>;
+  approveMOAdjustment: (
+    requestId: string,
+    reviewNote?: string
+  ) => Promise<{ success: boolean; error?: string }>;
+  rejectMOAdjustment: (
+    requestId: string,
+    reviewNote: string
+  ) => Promise<{ success: boolean; error?: string }>;
+  migrateLegacyMOCodes: (
+    planItems: MOMigrationPreviewItem[]
+  ) => Promise<{ success: boolean; error?: string; count?: number }>;
 
   addInternalOrder: (io: Partial<InternalOrder>) => Promise<{ success: boolean; error?: string; data?: InternalOrder }>;
   updateInternalOrder: (id: string, updates: Partial<InternalOrder>) => Promise<void>;
@@ -109,7 +135,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 const STORAGE_PREFIX = 'thaco_mfg_v1_';
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { currentUser, loading: authLoading } = useAuth();
+  const { currentUser, userProfile, canManageUsers, loading: authLoading } = useAuth();
   const [isFirebaseActive, setIsFirebaseActive] = useState<boolean>(false);
   const [firestoreDb, setFirestoreDb] = useState<Firestore | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -121,6 +147,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeView, setActiveView] = useState<
     'dashboard' | 'orders' | 'order-detail' | 'manufacturing' | 'internal-orders' | 'materials' | 'issues'
   >('dashboard');
+  const [manufacturingSubTab, setManufacturingSubTab] = useState<'list' | 'adjustments'>('list');
   const [selectedDetailTab, setSelectedDetailTab] = useState<string>('overview');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -135,6 +162,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [communications, setCommunications] = useState<CustomerCommunication[]>(INITIAL_COMMUNICATIONS);
   const [deliveryBatches, setDeliveryBatches] = useState<DeliveryBatch[]>(INITIAL_DELIVERY_BATCHES);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
+  const [moAdjustments, setMoAdjustments] = useState<MOAdjustmentRequest[]>([]);
+  const [moCodeMigrationRecord, setMoCodeMigrationRecord] = useState<SystemMigrationRecord | null>(null);
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -191,6 +220,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const storedLogs = localStorage.getItem(STORAGE_PREFIX + 'logs');
       if (storedLogs) setAuditLogs(JSON.parse(storedLogs));
+
+      const storedAdjustments = localStorage.getItem(STORAGE_PREFIX + 'mo_adjustments');
+      if (storedAdjustments) setMoAdjustments(JSON.parse(storedAdjustments));
+
+      const storedMig = localStorage.getItem(STORAGE_PREFIX + 'mo_migration_v2');
+      if (storedMig) setMoCodeMigrationRecord(JSON.parse(storedMig));
     } catch (e) {
       console.error('Lỗi đọc dữ liệu localStorage:', e);
     }
@@ -334,6 +369,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         db,
         COLLECTIONS.AUDIT_LOGS,
         (items) => setAuditLogs(items),
+        handleFirestoreError
+      ),
+      subscribeCollection<MOAdjustmentRequest>(
+        db,
+        COLLECTIONS.MO_ADJUSTMENTS,
+        (items) => setMoAdjustments(items),
+        handleFirestoreError
+      ),
+      subscribeCollection<SystemMigrationRecord>(
+        db,
+        COLLECTIONS.SYSTEM_MIGRATIONS,
+        (items) => {
+          const rec = items.find((item) => item.id === 'mo-code-v2') || null;
+          setMoCodeMigrationRecord(rec);
+        },
         handleFirestoreError
       ),
     ];
@@ -725,6 +775,431 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const poId = existing.poId || existing.orderId;
       await syncPOProgressFromMOs(poId, nextMOs);
     }
+  };
+
+  // ==================== MO ADJUSTMENT APPROVAL WORKFLOW ====================
+  const MO_ADJ_FIELD_LABELS: Record<keyof MOAdjustmentChanges, string> = {
+    quantity: 'Số lượng',
+    startDate: 'Ngày bắt đầu',
+    targetEndDate: 'Hạn hoàn thành',
+    productPartName: 'Chi tiết / Kết cấu',
+    workstation: 'Xưởng / Chuyền',
+    leadEngineer: 'Kỹ sư phụ trách',
+    notes: 'Ghi chú',
+  };
+
+  const formatMOChangesSummary = (
+    before: MOAdjustmentChanges,
+    proposed: MOAdjustmentChanges
+  ): string => {
+    const parts: string[] = [];
+    (Object.keys(proposed) as Array<keyof MOAdjustmentChanges>).forEach((key) => {
+      if (proposed[key] !== undefined && proposed[key] !== before[key]) {
+        parts.push(`${MO_ADJ_FIELD_LABELS[key]}: "${before[key] ?? ''}" → "${proposed[key]}"`);
+      }
+    });
+    return parts.join('; ');
+  };
+
+  const requestMOAdjustment = async (
+    moId: string,
+    proposedChanges: MOAdjustmentChanges,
+    reason: string
+  ): Promise<{ success: boolean; error?: string; data?: MOAdjustmentRequest }> => {
+    const targetMO = manufacturingOrders.find((m) => m.id === moId);
+    if (!targetMO) {
+      return { success: false, error: 'Không tìm thấy Lệnh sản xuất cần điều chỉnh.' };
+    }
+
+    const cleanReason = reason.trim();
+    if (!cleanReason) {
+      return { success: false, error: 'Vui lòng nhập lý do yêu cầu điều chỉnh LSX.' };
+    }
+
+    const beforeSnapshot: MOAdjustmentChanges = {
+      quantity: targetMO.quantity,
+      startDate: targetMO.startDate,
+      targetEndDate: targetMO.targetEndDate,
+      productPartName: targetMO.productPartName,
+      workstation: targetMO.workstation || '',
+      leadEngineer: targetMO.leadEngineer,
+      notes: targetMO.notes || '',
+    };
+
+    const filteredProposed: MOAdjustmentChanges = {};
+    (Object.keys(proposedChanges) as Array<keyof MOAdjustmentChanges>).forEach((key) => {
+      const nextVal = proposedChanges[key];
+      if (nextVal !== undefined && nextVal !== beforeSnapshot[key]) {
+        (filteredProposed as Record<string, unknown>)[key] = nextVal;
+      }
+    });
+
+    if (Object.keys(filteredProposed).length === 0) {
+      return { success: false, error: 'Vui lòng thay đổi ít nhất một thông tin của LSX trước khi gửi yêu cầu.' };
+    }
+
+    const now = new Date().toISOString();
+    const newId =
+      firestoreDb && isFirebaseActive
+        ? generateFirestoreId(firestoreDb, COLLECTIONS.MO_ADJUSTMENTS)
+        : `mo-adj-${Date.now()}`;
+
+    const newReq: MOAdjustmentRequest = {
+      id: newId,
+      moId: targetMO.id,
+      moCode: targetMO.moCode,
+      poId: targetMO.poId || targetMO.orderId,
+      orderCode: targetMO.orderCode,
+      factory: targetMO.factory,
+      status: 'CHO_DUYET',
+      reason: cleanReason,
+      beforeSnapshot,
+      proposedChanges: filteredProposed,
+      requestedByUid: currentUser?.uid || 'local-user',
+      requestedByName: currentUser?.displayName || currentUser?.email || 'Chuyên viên',
+      requestedByRole: userProfile?.role || currentRole,
+      requestedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.MO_ADJUSTMENTS, newReq);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi gửi yêu cầu điều chỉnh LSX';
+        setError(`Không thể gửi yêu cầu điều chỉnh LSX lên Firestore: ${msg}`);
+        return { success: false, error: msg };
+      }
+    } else {
+      setMoAdjustments((prev) => {
+        const updated = [newReq, ...prev];
+        persistLocal('mo_adjustments', updated);
+        return updated;
+      });
+    }
+
+    const summary = formatMOChangesSummary(beforeSnapshot, filteredProposed);
+    await addAuditLog(
+      newReq.poId,
+      `Gửi yêu cầu điều chỉnh LSX ${targetMO.moCode}`,
+      'moAdjustmentRequests',
+      cleanReason,
+      summary
+    );
+
+    return { success: true, data: newReq };
+  };
+
+  const approveMOAdjustment = async (
+    requestId: string,
+    reviewNote?: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    const canApprove =
+      userProfile?.role === 'ADMIN' ||
+      userProfile?.role === 'KE_HOACH_KHOI' ||
+      (!userProfile && currentRole === 'KE_HOACH_KHOI');
+    if (!canApprove) {
+      return {
+        success: false,
+        error: 'Chỉ quản lý có quyền ADMIN hoặc KE_HOACH_KHOI mới được phê duyệt điều chỉnh LSX.',
+      };
+    }
+
+    const req = moAdjustments.find((r) => r.id === requestId);
+    if (!req) {
+      return { success: false, error: 'Không tìm thấy yêu cầu điều chỉnh.' };
+    }
+    if (req.status !== 'CHO_DUYET') {
+      return { success: false, error: 'Yêu cầu này đã được xử lý trước đó.' };
+    }
+
+    const targetMO = manufacturingOrders.find((m) => m.id === req.moId);
+    if (!targetMO) {
+      return { success: false, error: 'Không tìm thấy LSX gốc để áp dụng điều chỉnh.' };
+    }
+
+    // Áp dụng các thay đổi vào LSX gốc
+    await updateManufacturingOrder(targetMO.id, {
+      ...req.proposedChanges,
+    });
+
+    const now = new Date().toISOString();
+    const reviewerUpdates: Partial<MOAdjustmentRequest> = {
+      status: 'DA_DUYET',
+      reviewedByUid: currentUser?.uid || 'local-manager',
+      reviewedByName: currentUser?.displayName || currentUser?.email || 'Quản lý',
+      reviewedByRole: userProfile?.role || currentRole,
+      reviewedAt: now,
+      reviewNote: reviewNote?.trim() || 'Đã phê duyệt áp dụng điều chỉnh',
+      updatedAt: now,
+    };
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(
+          firestoreDb,
+          COLLECTIONS.MO_ADJUSTMENTS,
+          requestId,
+          reviewerUpdates as Record<string, unknown>
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi cập nhật trạng thái duyệt';
+        setError(`Không thể lưu trạng thái phê duyệt trên Firestore: ${msg}`);
+        return { success: false, error: msg };
+      }
+    } else {
+      setMoAdjustments((prev) => {
+        const updated = prev.map((r) => (r.id === requestId ? { ...r, ...reviewerUpdates } : r));
+        persistLocal('mo_adjustments', updated);
+        return updated;
+      });
+    }
+
+    const summary = formatMOChangesSummary(req.beforeSnapshot, req.proposedChanges);
+    await addAuditLog(
+      req.poId,
+      `Phê duyệt điều chỉnh LSX ${req.moCode} (Đề xuất bởi ${req.requestedByName})`,
+      'moAdjustmentRequests',
+      req.reason,
+      summary
+    );
+
+    return { success: true };
+  };
+
+  const rejectMOAdjustment = async (
+    requestId: string,
+    reviewNote: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    const canApprove =
+      userProfile?.role === 'ADMIN' ||
+      userProfile?.role === 'KE_HOACH_KHOI' ||
+      (!userProfile && currentRole === 'KE_HOACH_KHOI');
+    if (!canApprove) {
+      return {
+        success: false,
+        error: 'Chỉ quản lý có quyền ADMIN hoặc KE_HOACH_KHOI mới được từ chối yêu cầu điều chỉnh LSX.',
+      };
+    }
+
+    const req = moAdjustments.find((r) => r.id === requestId);
+    if (!req) {
+      return { success: false, error: 'Không tìm thấy yêu cầu điều chỉnh.' };
+    }
+    if (req.status !== 'CHO_DUYET') {
+      return { success: false, error: 'Yêu cầu này đã được xử lý trước đó.' };
+    }
+
+    const cleanNote = reviewNote.trim() || 'Từ chối điều chỉnh';
+    const now = new Date().toISOString();
+    const reviewerUpdates: Partial<MOAdjustmentRequest> = {
+      status: 'TU_CHOI',
+      reviewedByUid: currentUser?.uid || 'local-manager',
+      reviewedByName: currentUser?.displayName || currentUser?.email || 'Quản lý',
+      reviewedByRole: userProfile?.role || currentRole,
+      reviewedAt: now,
+      reviewNote: cleanNote,
+      updatedAt: now,
+    };
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(
+          firestoreDb,
+          COLLECTIONS.MO_ADJUSTMENTS,
+          requestId,
+          reviewerUpdates as Record<string, unknown>
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi từ chối yêu cầu điều chỉnh';
+        setError(`Không thể lưu trạng thái từ chối trên Firestore: ${msg}`);
+        return { success: false, error: msg };
+      }
+    } else {
+      setMoAdjustments((prev) => {
+        const updated = prev.map((r) => (r.id === requestId ? { ...r, ...reviewerUpdates } : r));
+        persistLocal('mo_adjustments', updated);
+        return updated;
+      });
+    }
+
+    await addAuditLog(
+      req.poId,
+      `Từ chối điều chỉnh LSX ${req.moCode} (Đề xuất bởi ${req.requestedByName})`,
+      'moAdjustmentRequests',
+      req.reason,
+      cleanNote
+    );
+
+    return { success: true };
+  };
+
+  // ==================== ONE-TIME LEGACY MO CODE MIGRATION ====================
+  const migrateLegacyMOCodes = async (
+    planItems: MOMigrationPreviewItem[]
+  ): Promise<{ success: boolean; error?: string; count?: number }> => {
+    if (!canManageUsers && userProfile) {
+      return {
+        success: false,
+        error: 'Chỉ quản trị viên (ADMIN) hoặc Kế hoạch Khối (KE_HOACH_KHOI) mới được thực hiện chuyển đổi.',
+      };
+    }
+
+    if (moCodeMigrationRecord?.executed) {
+      return {
+        success: false,
+        error: `Chức năng chuyển đổi mã LSX chỉ chạy một lần và đã được thực hiện vào ${new Date(
+          moCodeMigrationRecord.executedAt
+        ).toLocaleString('vi-VN')}.`,
+      };
+    }
+
+    if (planItems.length === 0) {
+      return { success: false, error: 'Không có LSX nào cần chuyển đổi sang định dạng mới.' };
+    }
+
+    const now = new Date().toISOString();
+    const mapByMoId = new Map(planItems.map((item) => [item.moId, item]));
+    const migrationRecord: SystemMigrationRecord = {
+      id: 'mo-code-v2',
+      executed: true,
+      executedAt: now,
+      executedByUid: currentUser?.uid || 'local-admin',
+      executedByName: currentUser?.displayName || currentUser?.email || 'Quản trị viên',
+      migratedCount: planItems.length,
+      mappings: planItems.map((item) => ({
+        moId: item.moId,
+        oldMoCode: item.oldMoCode,
+        newMoCode: item.newMoCode,
+      })),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        const ops: Array<{ ref: ReturnType<typeof doc>; data: Record<string, unknown> }> = [];
+
+        for (const item of planItems) {
+          ops.push({
+            ref: doc(firestoreDb, COLLECTIONS.MANUFACTURING_ORDERS, item.moId),
+            data: sanitizeForFirestore({
+              moCode: item.newMoCode,
+              legacyMoCode: item.oldMoCode,
+              factory: item.factory,
+              productLineCode: item.productLineCode,
+              productLine: item.productLineCode,
+              yearMonth: item.yearMonth,
+              sequenceNumber: item.sequenceNumber,
+              moType: item.moType,
+              type: item.moType,
+              poId: item.poId,
+              orderId: item.poId,
+              updatedAt: now,
+            }),
+          });
+        }
+
+        // Đồng bộ moCode trên các IO và Yêu cầu điều chỉnh liên quan (giữ nguyên các trường khác)
+        for (const io of internalOrders) {
+          const matched = io.manufacturingOrderId ? mapByMoId.get(io.manufacturingOrderId) : undefined;
+          if (matched) {
+            ops.push({
+              ref: doc(firestoreDb, COLLECTIONS.INTERNAL_ORDERS, io.id),
+              data: sanitizeForFirestore({ moCode: matched.newMoCode, updatedAt: now }),
+            });
+          }
+        }
+
+        for (const adj of moAdjustments) {
+          const matched = mapByMoId.get(adj.moId);
+          if (matched) {
+            ops.push({
+              ref: doc(firestoreDb, COLLECTIONS.MO_ADJUSTMENTS, adj.id),
+              data: sanitizeForFirestore({ moCode: matched.newMoCode, updatedAt: now }),
+            });
+          }
+        }
+
+        ops.push({
+          ref: doc(firestoreDb, COLLECTIONS.SYSTEM_MIGRATIONS, 'mo-code-v2'),
+          data: sanitizeForFirestore(migrationRecord as unknown as Record<string, unknown>),
+        });
+
+        for (let i = 0; i < ops.length; i += 450) {
+          const batch = writeBatch(firestoreDb);
+          const chunk = ops.slice(i, i + 450);
+          chunk.forEach((op) => {
+            if (op.ref.parent.id === COLLECTIONS.SYSTEM_MIGRATIONS) {
+              batch.set(op.ref, op.data);
+            } else {
+              batch.update(op.ref, op.data);
+            }
+          });
+          await batch.commit();
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi ghi Firestore khi chuyển đổi mã LSX';
+        setError(`Không thể hoàn tất chuyển đổi mã LSX trên Firestore: ${msg}`);
+        return { success: false, error: msg };
+      }
+    } else {
+      setManufacturingOrders((prev) => {
+        const updated = prev.map((mo) => {
+          const item = mapByMoId.get(mo.id);
+          if (!item) return mo;
+          return {
+            ...mo,
+            moCode: item.newMoCode,
+            legacyMoCode: item.oldMoCode,
+            factory: item.factory,
+            productLineCode: item.productLineCode,
+            productLine: item.productLineCode,
+            yearMonth: item.yearMonth,
+            sequenceNumber: item.sequenceNumber,
+            moType: item.moType,
+            type: item.moType,
+            poId: item.poId,
+            orderId: item.poId,
+            updatedAt: now,
+          };
+        });
+        persistLocal('mo', updated);
+        return updated;
+      });
+
+      setInternalOrders((prev) => {
+        const updated = prev.map((io) => {
+          const matched = io.manufacturingOrderId ? mapByMoId.get(io.manufacturingOrderId) : undefined;
+          return matched ? { ...io, moCode: matched.newMoCode, updatedAt: now } : io;
+        });
+        persistLocal('io', updated);
+        return updated;
+      });
+
+      setMoAdjustments((prev) => {
+        const updated = prev.map((adj) => {
+          const matched = mapByMoId.get(adj.moId);
+          return matched ? { ...adj, moCode: matched.newMoCode, updatedAt: now } : adj;
+        });
+        persistLocal('mo_adjustments', updated);
+        return updated;
+      });
+
+      setMoCodeMigrationRecord(migrationRecord);
+      persistLocal('mo_migration_v2', migrationRecord);
+    }
+
+    await addAuditLog(
+      planItems[0]?.poId || 'SYSTEM',
+      `Chuyển đổi ${planItems.length} mã LSX cũ sang quy tắc chuẩn mới`,
+      'moCode',
+      planItems.map((p) => p.oldMoCode).slice(0, 3).join(', '),
+      planItems.map((p) => p.newMoCode).slice(0, 3).join(', ')
+    );
+
+    return { success: true, count: planItems.length };
   };
 
   // ==================== INTERNAL ORDERS (IO) ====================
@@ -1342,7 +1817,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     if (typeof window !== 'undefined') {
-      const keys = ['orders', 'mo', 'io', 'docs', 'mats', 'pr', 'issues', 'comm', 'del', 'logs'];
+      const keys = ['orders', 'mo', 'io', 'docs', 'mats', 'pr', 'issues', 'comm', 'del', 'logs', 'mo_adjustments', 'mo_migration_v2'];
       keys.forEach((k) => localStorage.removeItem(STORAGE_PREFIX + k));
     }
     setOrders(INITIAL_ORDERS);
@@ -1355,6 +1830,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCommunications(INITIAL_COMMUNICATIONS);
     setDeliveryBatches(INITIAL_DELIVERY_BATCHES);
     setAuditLogs(INITIAL_AUDIT_LOGS);
+    setMoAdjustments([]);
+    setMoCodeMigrationRecord(null);
   };
 
   return (
@@ -1370,12 +1847,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         communications,
         deliveryBatches,
         auditLogs,
+        moAdjustments,
+        moCodeMigrationRecord,
         currentRole,
         setCurrentRole,
         selectedOrderId,
         setSelectedOrderId,
         activeView,
         setActiveView,
+        manufacturingSubTab,
+        setManufacturingSubTab,
         selectedDetailTab,
         setSelectedDetailTab,
         searchQuery,
@@ -1393,6 +1874,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addManufacturingOrder,
         updateManufacturingOrder,
         deleteManufacturingOrder,
+        requestMOAdjustment,
+        approveMOAdjustment,
+        rejectMOAdjustment,
+        migrateLegacyMOCodes,
         addInternalOrder,
         updateInternalOrder,
         deliverInternalOrder,

@@ -172,6 +172,7 @@ export interface ManufacturingOrder {
   orderId: string; // Đồng bộ với poId để giữ tương thích toàn hệ thống
   orderCode: string;
   moCode: string; // Định dạng: [NHÀ_MÁY]-[MÃ_DÒNG_SP]-[YYYYMM]-[STT 4 số]-[LOẠI] (VD: TBCD-CHAS-202612-0001-L)
+  legacyMoCode?: string; // Lưu mã LSX cũ trước khi chuyển đổi (nếu có)
   factory: Factory; // THCK, TBCD, hoặc NMK
   productLineCode: ProductLineCode; // Mã dòng sản phẩm
   productLine?: ProductLineCode; // Alias tương thích
@@ -442,5 +443,67 @@ export interface UserProfile {
   factory?: Factory;
   isActive: boolean;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export type MOAdjustmentStatus = 'CHO_DUYET' | 'DA_DUYET' | 'TU_CHOI';
+
+export interface MOAdjustmentChanges {
+  quantity?: number;
+  startDate?: string;
+  targetEndDate?: string;
+  productPartName?: string;
+  workstation?: string;
+  leadEngineer?: string;
+  notes?: string;
+}
+
+export interface MOAdjustmentRequest {
+  id: string;
+  moId: string;
+  moCode: string;
+  poId: string;
+  orderCode: string;
+  factory: Factory;
+  status: MOAdjustmentStatus;
+  reason: string;
+  beforeSnapshot: MOAdjustmentChanges;
+  proposedChanges: MOAdjustmentChanges;
+  requestedByUid: string;
+  requestedByName: string;
+  requestedByRole: string;
+  requestedAt: string;
+  reviewedByUid?: string;
+  reviewedByName?: string;
+  reviewedByRole?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface MOMigrationPreviewItem {
+  moId: string;
+  oldMoCode: string;
+  newMoCode: string;
+  factory: Factory;
+  productLineCode: ProductLineCode;
+  yearMonth: string;
+  sequenceNumber: number;
+  moType: MOType;
+  poId: string;
+  orderCode: string;
+  productPartName: string;
+}
+
+export interface SystemMigrationRecord {
+  id: string;
+  executed: boolean;
+  executedAt: string;
+  executedByUid: string;
+  executedByName: string;
+  migratedCount: number;
+  mappings: Array<{ moId: string; oldMoCode: string; newMoCode: string }>;
+  createdAt?: string;
   updatedAt?: string;
 }

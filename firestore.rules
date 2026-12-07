@@ -140,5 +140,20 @@ service cloud.firestore {
       allow create: if isSignedIn() && canWriteProductionData();
       allow update, delete: if isAdmin();
     }
+
+    // Yêu cầu điều chỉnh LSX: chuyên viên gửi yêu cầu, chỉ ADMIN hoặc KE_HOACH_KHOI được duyệt/từ chối
+    match /moAdjustmentRequests/{reqId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create: if isSignedIn() && canWriteProductionData();
+      allow update: if isSignedIn() && canManageUsers();
+      allow delete: if isAdmin();
+    }
+
+    // Bản ghi khóa các lần chuyển đổi dữ liệu chạy 1 lần
+    match /systemMigrations/{migId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create, update: if isSignedIn() && canManageUsers();
+      allow delete: if isAdmin();
+    }
   }
 }

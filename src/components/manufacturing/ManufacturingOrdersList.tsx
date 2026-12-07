@@ -2,15 +2,32 @@
 
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
 import {
   MO_TYPE_LABELS,
   MOType,
+  ManufacturingOrder,
   PRODUCT_LINE_LABELS,
   PRODUCT_LINE_OPTIONS,
   ProductLineCode,
 } from '@/types';
 import { formatDateVN, cn } from '@/lib/utils';
-import { Factory as FactoryIcon, Plus, Search, ExternalLink, AlertTriangle, ArrowLeftRight } from 'lucide-react';
+import { isStandardMOCode } from '@/lib/mo-utils';
+import { RequestMOAdjustmentModal } from './RequestMOAdjustmentModal';
+import { MOAdjustmentsPanel } from './MOAdjustmentsPanel';
+import { MigrateMOCodesModal } from './MigrateMOCodesModal';
+import {
+  Factory as FactoryIcon,
+  Plus,
+  Search,
+  ExternalLink,
+  AlertTriangle,
+  ArrowLeftRight,
+  FileEdit,
+  RefreshCw,
+  ClipboardCheck,
+  Clock,
+} from 'lucide-react';
 
 interface ManufacturingOrdersListProps {
   onOpenCreateMO: () => void;
@@ -21,7 +38,18 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
   onOpenCreateMO,
   onOpenCreateIO,
 }) => {
-  const { manufacturingOrders, orders, updateManufacturingOrder, setSelectedOrderId, setActiveView } = useApp();
+  const {
+    manufacturingOrders,
+    orders,
+    moAdjustments,
+    moCodeMigrationRecord,
+    manufacturingSubTab,
+    setManufacturingSubTab,
+    updateManufacturingOrder,
+    setSelectedOrderId,
+    setActiveView,
+  } = useApp();
+  const { canManageUsers, userProfile } = useAuth();
 
   const [filterFactory, setFilterFactory] = useState<string>('ALL');
   const [filterType, setFilterType] = useState<string>('ALL');
@@ -30,6 +58,12 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
   const [filterPO, setFilterPO] = useState<string>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
+  const [adjustmentMO, setAdjustmentMO] = useState<ManufacturingOrder | null>(null);
+  const [isMigrateOpen, setIsMigrateOpen] = useState<boolean>(false);
+
+  const pendingAdjustmentsCount = moAdjustments.filter((r) => r.status === 'CHO_DUYET').length;
+  const legacyMOsCount = manufacturingOrders.filter((mo) => !isStandardMOCode(mo.moCode)).length;
+  const isManager = canManageUsers || !userProfile;
 
   const monthOptions = Array.from(
     new Set(
@@ -75,14 +109,78 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isManager && (legacyMOsCount > 0 || moCodeMigrationRecord?.executed) && (
+            <button
+              type="button"
+              onClick={() => setIsMigrateOpen(true)}
+              className={cn(
+                'px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5',
+                moCodeMigrationRecord?.executed
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                  : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+              )}
+              title="Chuyển đổi toàn bộ mã LSX cũ sang định dạng chuẩn mới (chỉ chạy 1 lần)"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>
+                {moCodeMigrationRecord?.executed
+                  ? 'Đã chuẩn hóa mã LSX'
+                  : `Chuyển đổi mã LSX cũ (${legacyMOsCount})`}
+              </span>
+            </button>
+          )}
+
+          <button
+            onClick={onOpenCreateMO}
+            className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-amber-500/30 transition flex items-center gap-2 shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Phát hành Lệnh sản xuất mới</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Sub-tabs: Danh sách LSX vs Duyệt điều chỉnh LSX */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
         <button
-          onClick={onOpenCreateMO}
-          className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-amber-500/30 transition flex items-center gap-2 shrink-0"
+          type="button"
+          onClick={() => setManufacturingSubTab('list')}
+          className={cn(
+            'px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2',
+            manufacturingSubTab === 'list'
+              ? 'bg-slate-900 text-white shadow-xs'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          )}
         >
-          <Plus className="w-4 h-4" />
-          <span>Phát hành Lệnh sản xuất mới</span>
+          <FactoryIcon className="w-3.5 h-3.5" />
+          <span>Danh sách Lệnh sản xuất ({manufacturingOrders.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setManufacturingSubTab('adjustments')}
+          className={cn(
+            'px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2',
+            manufacturingSubTab === 'adjustments'
+              ? 'bg-slate-900 text-white shadow-xs'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          )}
+        >
+          <ClipboardCheck className="w-3.5 h-3.5" />
+          <span>Điều chỉnh &amp; Phê duyệt LSX</span>
+          {pendingAdjustmentsCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">
+              {pendingAdjustmentsCount} chờ duyệt
+            </span>
+          )}
         </button>
       </div>
+
+      {manufacturingSubTab === 'adjustments' ? (
+        <MOAdjustmentsPanel />
+      ) : (
+        <>
 
       {/* Filter bar */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
@@ -214,15 +312,25 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                 const typeMeta = MO_TYPE_LABELS[moType];
                 const lineCode = mo.productLineCode as ProductLineCode | undefined;
                 const lineLabel = lineCode && PRODUCT_LINE_LABELS[lineCode] ? PRODUCT_LINE_LABELS[lineCode] : '';
+                const hasPendingAdj = moAdjustments.some((r) => r.moId === mo.id && r.status === 'CHO_DUYET');
 
                 return (
                   <tr key={mo.id} className="hover:bg-amber-50/40 transition">
                     <td className="py-3 px-4 whitespace-nowrap">
                       <div className="font-mono font-black text-amber-900">{mo.moCode}</div>
-                      <div className="mt-1 flex items-center gap-1.5">
+                      {mo.legacyMoCode && (
+                        <div className="text-[10px] text-slate-400 font-mono">Cũ: {mo.legacyMoCode}</div>
+                      )}
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded border', typeMeta.badgeClass)}>
                           {typeMeta.label}
                         </span>
+                        {hasPendingAdj && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
+                            <Clock className="w-2.5 h-2.5" />
+                            <span>Chờ duyệt ĐC</span>
+                          </span>
+                        )}
                       </div>
                     </td>
 
@@ -324,17 +432,28 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                     <td className="py-3 px-4 text-[11px] text-slate-600">
                       <div className="font-semibold text-slate-800">{mo.leadEngineer}</div>
                       <div className="text-slate-400">{mo.workstation}</div>
-                      {onOpenCreateIO && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {onOpenCreateIO && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenCreateIO(mo.poId || mo.orderId, mo.id)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[10px] transition"
+                            title="Tạo Đơn nội bộ (IO) chuyển nhà máy khác gia công từ LSX này"
+                          >
+                            <ArrowLeftRight className="w-3 h-3" />
+                            <span>+ Tạo IO</span>
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => onOpenCreateIO(mo.poId || mo.orderId, mo.id)}
-                          className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[10px] transition"
-                          title="Tạo Đơn nội bộ (IO) chuyển nhà máy khác gia công từ LSX này"
+                          onClick={() => setAdjustmentMO(mo)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[10px] transition"
+                          title="Gửi yêu cầu điều chỉnh số lượng, hạn hoàn thành hoặc chi tiết LSX"
                         >
-                          <ArrowLeftRight className="w-3 h-3" />
-                          <span>+ Tạo IO</span>
+                          <FileEdit className="w-3 h-3" />
+                          <span>Yêu cầu điều chỉnh</span>
                         </button>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -351,6 +470,19 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
           </table>
         </div>
       </div>
+        </>
+      )}
+
+      <RequestMOAdjustmentModal
+        isOpen={Boolean(adjustmentMO)}
+        onClose={() => setAdjustmentMO(null)}
+        mo={adjustmentMO}
+      />
+
+      <MigrateMOCodesModal
+        isOpen={isMigrateOpen}
+        onClose={() => setIsMigrateOpen(false)}
+      />
     </div>
   );
 };

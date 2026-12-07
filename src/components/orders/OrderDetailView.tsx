@@ -13,8 +13,10 @@ import {
   DomesticRegion,
   MO_TYPE_LABELS,
   MOType,
+  ManufacturingOrder,
   PRODUCT_LINE_LABELS,
 } from '@/types';
+import { RequestMOAdjustmentModal } from '@/components/manufacturing/RequestMOAdjustmentModal';
 import { formatVND, formatDateVN, cn } from '@/lib/utils';
 import {
   ArrowLeft,
@@ -41,6 +43,7 @@ import {
   FileDown,
   Info,
   Receipt,
+  FileEdit,
 } from 'lucide-react';
 
 interface OrderDetailViewProps {
@@ -61,6 +64,7 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
     updateOrder,
     manufacturingOrders,
     updateManufacturingOrder,
+    moAdjustments,
     internalOrders,
     updateInternalOrder,
     deliverInternalOrder,
@@ -118,6 +122,7 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
 
   const [isEditingProgress, setIsEditingProgress] = useState(false);
   const [editingProgressValue, setEditingProgressValue] = useState<number>(order ? order.progressPercent : 0);
+  const [adjustmentMO, setAdjustmentMO] = useState<ManufacturingOrder | null>(null);
 
   if (!order) {
     return (
@@ -715,6 +720,7 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                 const moType: MOType = mo.moType || 'L';
                 const typeMeta = MO_TYPE_LABELS[moType];
                 const lineLabel = mo.productLineCode ? PRODUCT_LINE_LABELS[mo.productLineCode] : '';
+                const hasPendingAdj = moAdjustments.some((r) => r.moId === mo.id && r.status === 'CHO_DUYET');
 
                 return (
                   <div key={mo.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition">
@@ -724,6 +730,11 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                         <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded border', typeMeta.badgeClass)}>
                           {typeMeta.label}
                         </span>
+                        {hasPendingAdj && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
+                            Chờ duyệt điều chỉnh
+                          </span>
+                        )}
                         <span
                           className={cn(
                             'text-[10px] font-bold px-2 py-0.5 rounded',
@@ -809,6 +820,16 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                       >
                         <ArrowLeftRight className="w-3 h-3" />
                         <span>+ Tạo IO</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setAdjustmentMO(mo)}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold flex items-center gap-1 transition"
+                        title="Gửi yêu cầu điều chỉnh LSX"
+                      >
+                        <FileEdit className="w-3 h-3" />
+                        <span>Yêu cầu điều chỉnh</span>
                       </button>
                     </div>
                   </div>
@@ -1567,6 +1588,12 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
           </div>
         )}
       </div>
+
+      <RequestMOAdjustmentModal
+        isOpen={Boolean(adjustmentMO)}
+        onClose={() => setAdjustmentMO(null)}
+        mo={adjustmentMO}
+      />
     </div>
   );
 };

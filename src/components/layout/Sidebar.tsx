@@ -37,12 +37,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
     internalOrders,
     issues,
     materials,
+    moAdjustments,
     isFirebaseActive,
     isSeeding,
     resetToDefaultData,
   } = useApp();
 
   // Compute metrics for badges
+  const pendingMOAdjustmentsCount = moAdjustments.filter((r) => r.status === 'CHO_DUYET').length;
   const openIssuesCount = issues.filter((i) => i.status !== 'DA_KHAC_PHUC' && i.status !== 'DONG').length;
   const criticalIssuesCount = issues.filter(
     (i) => i.severity === 'NGHIEM_TRONG_DUNG_CHUYEN' && i.status !== 'DONG'
@@ -70,8 +72,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
       id: 'manufacturing',
       label: 'Lệnh sản xuất (MO)',
       icon: FactoryIcon,
-      badge: manufacturingOrders.length,
-      badgeClass: 'bg-amber-100 text-amber-700',
+      badge:
+        pendingMOAdjustmentsCount > 0
+          ? `${manufacturingOrders.length} (+${pendingMOAdjustmentsCount} ĐC)`
+          : manufacturingOrders.length,
+      badgeClass:
+        pendingMOAdjustmentsCount > 0
+          ? 'bg-rose-100 text-rose-700 font-bold'
+          : 'bg-amber-100 text-amber-700',
     },
     {
       id: 'internal-orders',

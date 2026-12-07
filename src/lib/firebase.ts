@@ -26,6 +26,8 @@ export const COLLECTIONS = {
   COMMUNICATIONS: 'communications',
   DELIVERY_BATCHES: 'deliveryBatches',
   AUDIT_LOGS: 'auditLogs',
+  MO_ADJUSTMENTS: 'moAdjustmentRequests',
+  SYSTEM_MIGRATIONS: 'systemMigrations',
 } as const;
 
 const STORAGE_KEY = 'thaco_firebase_custom_config';
