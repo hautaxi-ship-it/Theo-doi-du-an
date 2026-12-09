@@ -10,6 +10,7 @@ import { OverviewDashboard } from '@/components/dashboard/OverviewDashboard';
 import { OrderList } from '@/components/orders/OrderList';
 import { OrderDetailView } from '@/components/orders/OrderDetailView';
 import { ManufacturingOrdersList } from '@/components/manufacturing/ManufacturingOrdersList';
+import { MODetailView } from '@/components/manufacturing/MODetailView';
 import { InternalOrdersList } from '@/components/internal-orders/InternalOrdersList';
 import { MaterialsManagement } from '@/components/materials/MaterialsManagement';
 import { IssuesManagement } from '@/components/issues/IssuesManagement';
@@ -28,7 +29,9 @@ export default function Home() {
   const {
     activeView,
     selectedOrderId,
+    selectedMOId,
     orders,
+    manufacturingOrders,
     isFirebaseActive,
     isLoading,
     isSeeding,
@@ -161,6 +164,13 @@ export default function Home() {
           {activeView === 'manufacturing' && (
             <ManufacturingOrdersList
               onOpenCreateMO={() => handleOpenCreateMO()}
+              onOpenCreateIO={(poId, moId) => handleOpenCreateIO(poId, moId)}
+            />
+          )}
+
+          {activeView === 'mo-detail' && (
+            <MODetailView
+              moId={selectedMOId || (manufacturingOrders[0] ? manufacturingOrders[0].id : '')}
               onOpenCreateIO={(poId, moId) => handleOpenCreateIO(poId, moId)}
             />
           )}

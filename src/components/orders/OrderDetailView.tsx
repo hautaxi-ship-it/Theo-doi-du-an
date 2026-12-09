@@ -11,12 +11,14 @@ import {
   DOMESTIC_REGION_LABELS,
   ExportMarket,
   DomesticRegion,
+  MO_DETAIL_PHASE_META,
   MO_TYPE_LABELS,
   MOType,
   ManufacturingOrder,
   PRODUCT_LINE_LABELS,
 } from '@/types';
 import { RequestMOAdjustmentModal } from '@/components/manufacturing/RequestMOAdjustmentModal';
+import { getMOProgressSnapshot } from '@/lib/mo-utils';
 import { formatVND, formatDateVN, cn } from '@/lib/utils';
 import {
   ArrowLeft,
@@ -44,6 +46,7 @@ import {
   Info,
   Receipt,
   FileEdit,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface OrderDetailViewProps {
@@ -87,6 +90,7 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
     updateDeliveryBatch,
     auditLogs,
     setActiveView,
+    setSelectedMOId,
     selectedDetailTab,
     setSelectedDetailTab,
   } = useApp();
@@ -721,14 +725,28 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                 const typeMeta = MO_TYPE_LABELS[moType];
                 const lineLabel = mo.productLineCode ? PRODUCT_LINE_LABELS[mo.productLineCode] : '';
                 const hasPendingAdj = moAdjustments.some((r) => r.moId === mo.id && r.status === 'CHO_DUYET');
+                const snapshot = getMOProgressSnapshot(mo);
+                const phaseMeta = MO_DETAIL_PHASE_META[snapshot.phaseStatus];
 
                 return (
                   <div key={mo.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-black text-xs text-amber-900">{mo.moCode}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedMOId(mo.id);
+                            setActiveView('mo-detail');
+                          }}
+                          className="font-mono font-black text-xs text-amber-900 hover:text-amber-700 hover:underline"
+                        >
+                          {mo.moCode}
+                        </button>
                         <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded border', typeMeta.badgeClass)}>
                           {typeMeta.label}
+                        </span>
+                        <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full border', phaseMeta.badgeClass)}>
+                          {phaseMeta.label}
                         </span>
                         {hasPendingAdj && (
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
@@ -773,30 +791,20 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4 shrink-0">
+                    <div className="flex flex-wrap items-center gap-3 shrink-0">
                       <div className="text-right">
-                        <div className="flex items-center justify-end gap-1 text-xs font-bold text-slate-800">
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={mo.progressPercent}
-                            onChange={(e) => {
-                              const val = Math.min(100, Math.max(0, Number(e.target.value) || 0));
-                              void updateManufacturingOrder(mo.id, { progressPercent: val });
-                            }}
-                            className="w-12 py-0.5 px-1 border border-slate-200 rounded text-center font-bold"
-                          />
-                          <span>%</span>
-                        </div>
+                        <div className="text-xs font-black text-slate-900">{snapshot.overallProgress}%</div>
                         <div className="w-20 bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
                           <div
                             className={cn(
                               'h-1.5 rounded-full',
                               moType === 'L' ? 'bg-emerald-500' : moType === 'F' ? 'bg-rose-500' : 'bg-sky-500'
                             )}
-                            style={{ width: `${mo.progressPercent}%` }}
+                            style={{ width: `${snapshot.overallProgress}%` }}
                           />
+                        </div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">
+                          CB: {snapshot.preparationPercent}% • SX: {snapshot.executionProgress.productionProgress}%
                         </div>
                       </div>
 
@@ -811,6 +819,19 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                         <option value="HOAN_THANH">Hoàn thành</option>
                         <option value="TRE_HAN">Trễ hạn</option>
                       </select>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedMOId(mo.id);
+                          setActiveView('mo-detail');
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1 transition"
+                        title="Xem & cập nhật tiến độ chuẩn bị / thực hiện LSX"
+                      >
+                        <SlidersHorizontal className="w-3 h-3" />
+                        <span>Chi tiết tiến độ</span>
+                      </button>
 
                       <button
                         type="button"

@@ -151,7 +151,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
           const Icon = item.icon;
           const isOnHome = pathname === '/';
           const isActive =
-            isOnHome && (activeView === item.id || (item.id === 'orders' && activeView === 'order-detail'));
+            isOnHome &&
+            (activeView === item.id ||
+              (item.id === 'orders' && activeView === 'order-detail') ||
+              (item.id === 'manufacturing' && activeView === 'mo-detail'));
 
           return (
             <button

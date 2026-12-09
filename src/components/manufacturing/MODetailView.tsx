@@ -1,0 +1,637 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useApp } from '@/context/AppContext';
+import { useAuth } from '@/context/AuthContext';
+import {
+  MO_DETAIL_PHASE_META,
+  MO_TYPE_LABELS,
+  MOType,
+  ManufacturingOrder,
+  PRODUCT_LINE_LABELS,
+  ProductLineCode,
+} from '@/types';
+import { getMOProgressSnapshot, getMOProgressPermissions } from '@/lib/mo-utils';
+import { formatDateVN, cn } from '@/lib/utils';
+import { RequestMOAdjustmentModal } from './RequestMOAdjustmentModal';
+import {
+  ArrowLeft,
+  Factory as FactoryIcon,
+  ExternalLink,
+  ArrowLeftRight,
+  FileEdit,
+  CheckCircle2,
+  Lock,
+  AlertCircle,
+  AlertTriangle,
+  FileText,
+  PackageCheck,
+  Truck,
+  PlayCircle,
+  Cog,
+  Save,
+} from 'lucide-react';
+
+interface MODetailViewProps {
+  moId: string;
+  onOpenCreateIO: (poId: string, moId: string) => void;
+}
+
+interface MilestoneRowProps {
+  label: string;
+  subtitle: string;
+  weightLabel?: string;
+  value: number;
+  draftValue: number;
+  onDraftChange: (val: number) => void;
+  onSave: () => Promise<void>;
+  canEdit: boolean;
+  isSaving: boolean;
+  barColorClass: string;
+  icon: React.ReactNode;
+}
+
+const MilestoneProgressRow: React.FC<MilestoneRowProps> = ({
+  label,
+  subtitle,
+  weightLabel,
+  value,
+  draftValue,
+  onDraftChange,
+  onSave,
+  canEdit,
+  isSaving,
+  barColorClass,
+  icon,
+}) => {
+  const isDirty = draftValue !== value;
+
+  return (
+    <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex items-start gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 mt-0.5">
+            {icon}
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-slate-900">{label}</span>
+              {weightLabel && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700">
+                  {weightLabel}
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-0.5">{subtitle}</p>
+          </div>
+        </div>
+
+        <div className="text-right shrink-0">
+          <span className="text-base font-black text-slate-900">{value}%</span>
+        </div>
+      </div>
+
+      {/* Thanh progress riêng biệt */}
+      <div className="w-full bg-slate-200/80 rounded-full h-2.5 overflow-hidden">
+        <div
+          className={cn('h-2.5 rounded-full transition-all duration-300', barColorClass)}
+          style={{ width: `${value}%` }}
+        />
+      </div>
+
+      {/* Điều khiển cập nhật từng mốc theo quyền */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="flex items-center gap-1.5">
+          {[0, 25, 50, 75, 100].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              disabled={!canEdit || isSaving}
+              onClick={() => onDraftChange(preset)}
+              className={cn(
+                'px-2 py-1 rounded text-[11px] font-semibold border transition',
+                draftValue === preset
+                  ? 'bg-slate-800 text-white border-slate-800'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100',
+                (!canEdit || isSaving) && 'opacity-50 cursor-not-allowed'
+              )}
+            >
+              {preset}%
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              disabled={!canEdit || isSaving}
+              value={draftValue}
+              onChange={(e) => {
+                const n = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                onDraftChange(n);
+              }}
+              className="w-16 py-1 px-2 border border-slate-300 rounded-lg text-xs font-bold text-center bg-white disabled:bg-slate-100 disabled:text-slate-400 focus:ring-2 focus:ring-amber-500/20 outline-none"
+            />
+            <span className="text-xs font-bold text-slate-500">%</span>
+          </div>
+
+          <button
+            type="button"
+            disabled={!canEdit || isSaving}
+            onClick={() => void onSave()}
+            className={cn(
+              'px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition',
+              canEdit
+                ? isDirty
+                  ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-xs'
+                  : 'bg-slate-800 hover:bg-slate-900 text-white'
+                : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+            )}
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{isSaving ? 'Đang lưu...' : 'Cập nhật'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const MODetailView: React.FC<MODetailViewProps> = ({ moId, onOpenCreateIO }) => {
+  const {
+    manufacturingOrders,
+    internalOrders,
+    updateMODetailedProgress,
+    setActiveView,
+    setSelectedOrderId,
+  } = useApp();
+  const { userProfile } = useAuth();
+
+  const mo: ManufacturingOrder | undefined =
+    manufacturingOrders.find((m) => m.id === moId) || manufacturingOrders[0];
+
+  const snapshot = getMOProgressSnapshot(mo);
+
+  const [techDocsDraft, setTechDocsDraft] = useState<number>(snapshot.preparationProgress.technicalDocsProgress);
+  const [matFeedbackDraft, setMatFeedbackDraft] = useState<number>(
+    snapshot.preparationProgress.materialFeedbackProgress
+  );
+  const [matArrivalDraft, setMatArrivalDraft] = useState<number>(
+    snapshot.executionProgress.materialArrivalProgress
+  );
+  const [prodStartDraft, setProdStartDraft] = useState<number>(
+    snapshot.executionProgress.productionStartProgress
+  );
+  const [prodDraft, setProdDraft] = useState<number>(snapshot.executionProgress.productionProgress);
+
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [feedbackError, setFeedbackError] = useState<string>('');
+  const [feedbackSuccess, setFeedbackSuccess] = useState<string>('');
+  const [isAdjustModalOpen, setIsAdjustModalOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!mo) return;
+    const snap = getMOProgressSnapshot(mo);
+    setTechDocsDraft(snap.preparationProgress.technicalDocsProgress);
+    setMatFeedbackDraft(snap.preparationProgress.materialFeedbackProgress);
+    setMatArrivalDraft(snap.executionProgress.materialArrivalProgress);
+    setProdStartDraft(snap.executionProgress.productionStartProgress);
+    setProdDraft(snap.executionProgress.productionProgress);
+  }, [mo]);
+
+  if (!mo) {
+    return (
+      <div className="p-8 text-center max-w-2xl mx-auto">
+        <p className="text-sm text-slate-500 mb-3">Không tìm thấy Lệnh sản xuất nào.</p>
+        <button
+          type="button"
+          onClick={() => setActiveView('manufacturing')}
+          className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold"
+        >
+          Quay lại Danh sách LSX
+        </button>
+      </div>
+    );
+  }
+
+  const perms = getMOProgressPermissions(mo, internalOrders, userProfile);
+  const moType: MOType = mo.moType || mo.type || 'L';
+  const typeMeta = MO_TYPE_LABELS[moType];
+  const lineCode = (mo.productLineCode || mo.productLine) as ProductLineCode | undefined;
+  const lineLabel = lineCode && PRODUCT_LINE_LABELS[lineCode] ? PRODUCT_LINE_LABELS[lineCode] : '';
+  const phaseMeta = MO_DETAIL_PHASE_META[snapshot.phaseStatus];
+
+  const handleSaveMilestone = async (
+    key: string,
+    payload: Parameters<typeof updateMODetailedProgress>[1],
+    label: string
+  ) => {
+    setFeedbackError('');
+    setFeedbackSuccess('');
+    setSavingKey(key);
+    try {
+      const res = await updateMODetailedProgress(mo.id, payload);
+      if (!res.success) {
+        setFeedbackError(res.error || 'Không thể cập nhật mốc tiến độ.');
+      } else {
+        setFeedbackSuccess(`Đã cập nhật "${label}" thành công.`);
+      }
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
+  return (
+    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+      {/* Top Breadcrumb & Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setActiveView('manufacturing')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 transition"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Quay lại Danh sách LSX</span>
+        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedOrderId(mo.poId || mo.orderId);
+              setActiveView('order-detail');
+            }}
+            className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold inline-flex items-center gap-1.5 transition"
+          >
+            <span>Xem PO: {mo.orderCode}</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenCreateIO(mo.poId || mo.orderId, mo.id)}
+            className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold inline-flex items-center gap-1.5 transition"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span>+ Tạo IO từ LSX</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsAdjustModalOpen(true)}
+            className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition shadow-xs"
+          >
+            <FileEdit className="w-3.5 h-3.5" />
+            <span>Yêu cầu điều chỉnh</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Feedback messages */}
+      {feedbackError && (
+        <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2 font-semibold">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{feedbackError}</span>
+        </div>
+      )}
+      {feedbackSuccess && (
+        <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2 font-semibold">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{feedbackSuccess}</span>
+        </div>
+      )}
+
+      {/* Header & Overall Progress Summary Card */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-lg font-black text-amber-900">
+                <FactoryIcon className="w-5 h-5 text-amber-600" />
+                {mo.moCode}
+              </span>
+              <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded border', typeMeta.badgeClass)}>
+                {typeMeta.label}
+              </span>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-300">
+                Nhà máy: {mo.factory}
+              </span>
+              {lineCode && (
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-50 text-slate-700 border border-slate-200">
+                  {lineCode} {lineLabel ? `• ${lineLabel}` : ''}
+                </span>
+              )}
+            </div>
+
+            <h1 className="text-base font-bold text-slate-900">{mo.productPartName}</h1>
+
+            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+              <span>
+                Số lượng: <b className="text-slate-900">{mo.quantity} {mo.unit}</b>
+              </span>
+              <span>
+                Thời gian: <b className="text-slate-900">{formatDateVN(mo.startDate)} ➔ {formatDateVN(mo.targetEndDate)}</b>
+              </span>
+              <span>
+                Phụ trách: <b className="text-slate-900">{mo.leadEngineer}</b> ({mo.workstation || 'N/A'})
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Trạng thái tiến độ LSX
+            </span>
+            <span className={cn('px-3 py-1.5 rounded-xl text-xs font-bold border', phaseMeta.badgeClass)}>
+              {phaseMeta.label}
+            </span>
+            <span className="text-[11px] text-slate-500">{phaseMeta.description}</span>
+          </div>
+        </div>
+
+        {moType === 'F' && (
+          <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <div><b>LSX Lỗi (không tính vào tiến độ PO)</b> • NM chịu trách nhiệm: <b>{mo.responsibleFactory || mo.factory}</b></div>
+              <div>Nguyên nhân: {mo.defectReason || mo.reason || 'Chưa ghi rõ'}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Overall Progress Card */}
+        <div className="p-4 rounded-xl bg-slate-900 text-white space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                Tiến độ tổng hợp LSX (overallProgress)
+              </div>
+              <div className="text-[11px] text-slate-400 mt-0.5 font-mono">
+                = ({snapshot.preparationProgress.technicalDocsProgress}% × 0.15) + ({snapshot.preparationProgress.materialFeedbackProgress}% × 0.25) + ({snapshot.executionProgress.productionProgress}% × 0.60)
+              </div>
+            </div>
+            <div className="text-2xl font-black text-amber-400">{snapshot.overallProgress}%</div>
+          </div>
+
+          <div className="w-full bg-slate-800 rounded-full h-3 overflow-hidden">
+            <div
+              className="h-3 rounded-full bg-gradient-to-r from-sky-400 via-amber-400 to-emerald-400 transition-all duration-300"
+              style={{ width: `${snapshot.overallProgress}%` }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-300 pt-1">
+            <div className="bg-slate-800/80 px-3 py-1.5 rounded-lg flex justify-between">
+              <span>Hồ sơ SX (15%):</span>
+              <b className="text-white">
+                {Math.round(snapshot.preparationProgress.technicalDocsProgress * 0.15 * 10) / 10}%
+              </b>
+            </div>
+            <div className="bg-slate-800/80 px-3 py-1.5 rounded-lg flex justify-between">
+              <span>Phản hồi vật tư (25%):</span>
+              <b className="text-white">
+                {Math.round(snapshot.preparationProgress.materialFeedbackProgress * 0.25 * 10) / 10}%
+              </b>
+            </div>
+            <div className="bg-slate-800/80 px-3 py-1.5 rounded-lg flex justify-between">
+              <span>Sản xuất (60%):</span>
+              <b className="text-white">
+                {Math.round(snapshot.executionProgress.productionProgress * 0.6 * 10) / 10}%
+              </b>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Role restriction alert (if user doesn't have permission on this MO) */}
+      {perms.roleDeniedReason && (
+        <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2.5">
+          <Lock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="space-y-1 flex-1">
+            <div className="font-bold">Hạn chế cập nhật trực tiếp trên LSX</div>
+            <div>{perms.roleDeniedReason}</div>
+          </div>
+          {perms.isReceivingIOFactory && (
+            <button
+              type="button"
+              onClick={() => setActiveView('internal-orders')}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0"
+            >
+              Mở Đơn nội bộ (IO)
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Linked IOs notice for ANY user */}
+      {perms.linkedIOs.length > 0 && (
+        <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
+              <ArrowLeftRight className="w-4 h-4 text-indigo-600" />
+              <span>Đơn nội bộ (IO) liên kết với LSX này ({perms.linkedIOs.length})</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveView('internal-orders')}
+              className="text-xs font-bold text-indigo-700 hover:underline flex items-center gap-1"
+            >
+              <span>Quản lý &amp; Cập nhật trên IO</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <p className="text-[11px] text-indigo-800">
+            Quy tắc: Khi LSX có Đơn nội bộ (IO) liên kết, tiến độ gia công của <b>nhà máy nhận</b> được cập nhật trực tiếp trên IO (không cập nhật trực tiếp trên LSX).
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {perms.linkedIOs.map((io) => (
+              <div
+                key={io.id}
+                className="bg-white border border-indigo-200 rounded-xl p-3 text-xs flex items-center justify-between gap-3"
+              >
+                <div className="space-y-0.5">
+                  <div className="font-bold text-indigo-800">
+                    {io.ioCode}{' '}
+                    <span className="text-[11px] text-slate-600 font-semibold">
+                      ({io.sourceFactory} ➔ {io.targetFactory})
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-600 line-clamp-1">{io.itemDescription}</div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-black text-indigo-700">{io.progressPercent}%</div>
+                  <div className="text-[10px] text-slate-500">{io.status}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Section 1: Preparation Progress */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              1. Tiến Độ Chuẩn Bị (preparationProgress)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Hai mốc Hồ sơ sản xuất và Phản hồi vật tư có thể cập nhật độc lập với nhau
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                'px-3 py-1 rounded-full text-xs font-bold border',
+                snapshot.isPreparationComplete
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              )}
+            >
+              Chuẩn bị: {snapshot.preparationPercent}%
+              {snapshot.isPreparationComplete ? ' (Đạt 100%)' : ' (Chưa đủ 100%)'}
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <MilestoneProgressRow
+            label="Tiến độ ra hồ sơ sản xuất (technicalDocsProgress)"
+            subtitle="Bản vẽ thi công, BOM vật tư, quy trình công nghệ"
+            weightLabel="Trọng số 15%"
+            value={snapshot.preparationProgress.technicalDocsProgress}
+            draftValue={techDocsDraft}
+            onDraftChange={setTechDocsDraft}
+            onSave={() =>
+              handleSaveMilestone(
+                'techDocs',
+                { preparationProgress: { technicalDocsProgress: techDocsDraft } },
+                'Tiến độ ra hồ sơ sản xuất'
+              )
+            }
+            canEdit={perms.canEditTechDocs}
+            isSaving={savingKey === 'techDocs'}
+            barColorClass="bg-blue-600"
+            icon={<FileText className="w-4 h-4 text-blue-600" />}
+          />
+
+          <MilestoneProgressRow
+            label="Tiến độ phản hồi vật tư (materialFeedbackProgress)"
+            subtitle="Kiểm tra tồn kho, xác nhận đặt hàng & tiến độ cấp VT"
+            weightLabel="Trọng số 25%"
+            value={snapshot.preparationProgress.materialFeedbackProgress}
+            draftValue={matFeedbackDraft}
+            onDraftChange={setMatFeedbackDraft}
+            onSave={() =>
+              handleSaveMilestone(
+                'matFeedback',
+                { preparationProgress: { materialFeedbackProgress: matFeedbackDraft } },
+                'Tiến độ phản hồi vật tư'
+              )
+            }
+            canEdit={perms.canEditMaterialFeedback}
+            isSaving={savingKey === 'matFeedback'}
+            barColorClass="bg-indigo-600"
+            icon={<PackageCheck className="w-4 h-4 text-indigo-600" />}
+          />
+        </div>
+      </div>
+
+      {/* Section 2: Execution Progress */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              2. Tiến Độ Thực Hiện (executionProgress)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Chỉ mở khóa cập nhật khi Tiến độ chuẩn bị đạt 100% (Hồ sơ SX = 100% và Phản hồi VT = 100%)
+            </p>
+          </div>
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+            Trung bình thực hiện: {snapshot.executionPercent}%
+          </span>
+        </div>
+
+        {!snapshot.isPreparationComplete && (
+          <div className="p-3.5 bg-slate-100 border border-slate-300 rounded-xl text-xs text-slate-700 flex items-center gap-2 font-medium">
+            <Lock className="w-4 h-4 text-slate-600 shrink-0" />
+            <span>
+              Đang khóa cập nhật Tiến độ thực hiện: vui lòng hoàn thành <b>100% Hồ sơ sản xuất</b> và{' '}
+              <b>100% Phản hồi vật tư</b> ở mục trên trước.
+            </span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-4">
+          <MilestoneProgressRow
+            label="Tiến độ vật tư về (materialArrivalProgress)"
+            subtitle="Vật tư chính, phôi thép & phụ kiện đã tập kết tại xưởng"
+            value={snapshot.executionProgress.materialArrivalProgress}
+            draftValue={matArrivalDraft}
+            onDraftChange={setMatArrivalDraft}
+            onSave={() =>
+              handleSaveMilestone(
+                'matArrival',
+                { executionProgress: { materialArrivalProgress: matArrivalDraft } },
+                'Tiến độ vật tư về'
+              )
+            }
+            canEdit={perms.canEditExecution}
+            isSaving={savingKey === 'matArrival'}
+            barColorClass="bg-cyan-600"
+            icon={<Truck className="w-4 h-4 text-cyan-600" />}
+          />
+
+          <MilestoneProgressRow
+            label="Tiến độ triển khai sản xuất (productionStartProgress)"
+            subtitle="Lên khuôn gá, lập trình CNC, bàn giao chuyền sản xuất"
+            value={snapshot.executionProgress.productionStartProgress}
+            draftValue={prodStartDraft}
+            onDraftChange={setProdStartDraft}
+            onSave={() =>
+              handleSaveMilestone(
+                'prodStart',
+                { executionProgress: { productionStartProgress: prodStartDraft } },
+                'Tiến độ triển khai sản xuất'
+              )
+            }
+            canEdit={perms.canEditExecution}
+            isSaving={savingKey === 'prodStart'}
+            barColorClass="bg-amber-500"
+            icon={<PlayCircle className="w-4 h-4 text-amber-600" />}
+          />
+
+          <MilestoneProgressRow
+            label="Tiến độ sản xuất (productionProgress)"
+            subtitle="Gia công, hàn tổ hợp, sơn hoàn thiện và KCS xuất xưởng"
+            weightLabel="Trọng số 60%"
+            value={snapshot.executionProgress.productionProgress}
+            draftValue={prodDraft}
+            onDraftChange={setProdDraft}
+            onSave={() =>
+              handleSaveMilestone(
+                'prodProgress',
+                { executionProgress: { productionProgress: prodDraft } },
+                'Tiến độ sản xuất'
+              )
+            }
+            canEdit={perms.canEditExecution}
+            isSaving={savingKey === 'prodProgress'}
+            barColorClass="bg-emerald-600"
+            icon={<Cog className="w-4 h-4 text-emerald-600" />}
+          />
+        </div>
+      </div>
+
+      <RequestMOAdjustmentModal
+        isOpen={isAdjustModalOpen}
+        onClose={() => setIsAdjustModalOpen(false)}
+        mo={mo}
+      />
+    </div>
+  );
+};

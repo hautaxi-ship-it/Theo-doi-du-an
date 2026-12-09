@@ -90,6 +90,49 @@ export interface TechnicalDocument {
 
 export type MOStatus = 'CHUA_BAT_DAU' | 'DANG_GIAO_CONG' | 'KIEM_TRA_KCS' | 'HOAN_THANH' | 'TRE_HAN';
 
+export interface MOPreparationProgress {
+  technicalDocsProgress: number; // Tiến độ ra hồ sơ sản xuất (0-100%)
+  materialFeedbackProgress: number; // Tiến độ phản hồi vật tư (0-100%)
+}
+
+export interface MOExecutionProgress {
+  materialArrivalProgress: number; // Tiến độ vật tư về (0-100%)
+  productionStartProgress: number; // Tiến độ triển khai sản xuất (0-100%)
+  productionProgress: number; // Tiến độ sản xuất (0-100%)
+}
+
+export type MODetailPhaseStatus =
+  | 'DANG_CHUAN_BI'
+  | 'DU_DIEU_KIEN_SAN_XUAT'
+  | 'DANG_SAN_XUAT'
+  | 'HOAN_THANH';
+
+export const MO_DETAIL_PHASE_META: Record<
+  MODetailPhaseStatus,
+  { label: string; badgeClass: string; description: string }
+> = {
+  DANG_CHUAN_BI: {
+    label: 'Đang chuẩn bị',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-300',
+    description: 'Chưa hoàn tất 100% Hồ sơ sản xuất và Phản hồi vật tư',
+  },
+  DU_DIEU_KIEN_SAN_XUAT: {
+    label: 'Đủ điều kiện sản xuất',
+    badgeClass: 'bg-sky-100 text-sky-800 border-sky-300',
+    description: 'Tiến độ chuẩn bị đạt 100%, sẵn sàng triển khai sản xuất',
+  },
+  DANG_SAN_XUAT: {
+    label: 'Đang sản xuất',
+    badgeClass: 'bg-amber-100 text-amber-800 border-amber-300',
+    description: 'Đang triển khai và gia công sản xuất trên chuyền',
+  },
+  HOAN_THANH: {
+    label: 'Hoàn thành',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+    description: 'Hoàn thành 100% chuẩn bị và sản xuất',
+  },
+};
+
 /**
  * Danh sách mã dòng sản phẩm cố định cho Lệnh sản xuất (LSX)
  */
@@ -190,6 +233,9 @@ export interface ManufacturingOrder {
   targetEndDate: string;
   actualEndDate?: string;
   progressPercent: number;
+  preparationProgress?: MOPreparationProgress;
+  executionProgress?: MOExecutionProgress;
+  overallProgress?: number; // = (technicalDocsProgress * 0.15) + (materialFeedbackProgress * 0.25) + (productionProgress * 0.60)
   status: MOStatus;
   leadEngineer: string;
   workstation?: string; // Xưởng hàn, dập, sơn, lắp ráp...

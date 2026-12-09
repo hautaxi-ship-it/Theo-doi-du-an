@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import {
+  MO_DETAIL_PHASE_META,
   MO_TYPE_LABELS,
   MOType,
   ManufacturingOrder,
@@ -12,7 +13,7 @@ import {
   ProductLineCode,
 } from '@/types';
 import { formatDateVN, cn } from '@/lib/utils';
-import { isStandardMOCode } from '@/lib/mo-utils';
+import { getMOProgressSnapshot, isStandardMOCode } from '@/lib/mo-utils';
 import { RequestMOAdjustmentModal } from './RequestMOAdjustmentModal';
 import { MOAdjustmentsPanel } from './MOAdjustmentsPanel';
 import { MigrateMOCodesModal } from './MigrateMOCodesModal';
@@ -27,6 +28,7 @@ import {
   RefreshCw,
   ClipboardCheck,
   Clock,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface ManufacturingOrdersListProps {
@@ -47,6 +49,7 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
     setManufacturingSubTab,
     updateManufacturingOrder,
     setSelectedOrderId,
+    setSelectedMOId,
     setActiveView,
   } = useApp();
   const { canManageUsers, userProfile } = useAuth();
@@ -301,9 +304,9 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                 <th className="py-3 px-4">Đơn Hàng Cha (PO)</th>
                 <th className="py-3 px-3 text-center">SL</th>
                 <th className="py-3 px-3">Hạn HT</th>
-                <th className="py-3 px-3 text-center">Tiến Độ %</th>
-                <th className="py-3 px-3">Trạng Thái</th>
-                <th className="py-3 px-4">Kỹ Sư &amp; Xưởng</th>
+                <th className="py-3 px-3 text-center">Tiến Độ Tổng Hợp</th>
+                <th className="py-3 px-3">Giai Đoạn &amp; Trạng Thái</th>
+                <th className="py-3 px-4">Kỹ Sư &amp; Thao Tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -313,11 +316,24 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                 const lineCode = mo.productLineCode as ProductLineCode | undefined;
                 const lineLabel = lineCode && PRODUCT_LINE_LABELS[lineCode] ? PRODUCT_LINE_LABELS[lineCode] : '';
                 const hasPendingAdj = moAdjustments.some((r) => r.moId === mo.id && r.status === 'CHO_DUYET');
+                const snapshot = getMOProgressSnapshot(mo);
+                const phaseMeta = MO_DETAIL_PHASE_META[snapshot.phaseStatus];
 
                 return (
                   <tr key={mo.id} className="hover:bg-amber-50/40 transition">
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <div className="font-mono font-black text-amber-900">{mo.moCode}</div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedMOId(mo.id);
+                          setActiveView('mo-detail');
+                        }}
+                        className="font-mono font-black text-amber-900 hover:text-amber-700 hover:underline text-left flex items-center gap-1"
+                        title="Mở trang chi tiết & cập nhật mốc tiến độ LSX"
+                      >
+                        <span>{mo.moCode}</span>
+                        <ExternalLink className="w-3 h-3 text-amber-500" />
+                      </button>
                       {mo.legacyMoCode && (
                         <div className="text-[10px] text-slate-400 font-mono">Cũ: {mo.legacyMoCode}</div>
                       )}
@@ -390,36 +406,31 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                     </td>
 
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <div className="flex items-center justify-center gap-1">
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          value={mo.progressPercent}
-                          onChange={(e) => {
-                            const val = Math.min(100, Math.max(0, Number(e.target.value) || 0));
-                            void updateManufacturingOrder(mo.id, { progressPercent: val });
-                          }}
-                          className="w-12 py-0.5 px-1 border border-slate-200 rounded text-center font-bold text-slate-900 focus:border-amber-500 outline-none"
-                        />
-                        <span className="font-bold text-slate-500">%</span>
-                      </div>
-                      <div className="w-16 mx-auto bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
+                      <div className="font-black text-sm text-slate-900">{snapshot.overallProgress}%</div>
+                      <div className="w-20 mx-auto bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
                         <div
                           className={cn(
-                            'h-1.5 rounded-full',
+                            'h-1.5 rounded-full transition-all',
                             moType === 'L' ? 'bg-emerald-500' : moType === 'F' ? 'bg-rose-500' : 'bg-sky-500'
                           )}
-                          style={{ width: `${mo.progressPercent}%` }}
+                          style={{ width: `${snapshot.overallProgress}%` }}
                         />
+                      </div>
+                      <div className="text-[10px] text-slate-500 mt-1">
+                        CB: <b>{snapshot.preparationPercent}%</b> • SX: <b>{snapshot.executionProgress.productionProgress}%</b>
                       </div>
                     </td>
 
-                    <td className="py-3 px-3 whitespace-nowrap">
+                    <td className="py-3 px-3 whitespace-nowrap space-y-1.5">
+                      <div>
+                        <span className={cn('inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border', phaseMeta.badgeClass)}>
+                          {phaseMeta.label}
+                        </span>
+                      </div>
                       <select
                         value={mo.status}
                         onChange={(e) => void updateManufacturingOrder(mo.id, { status: e.target.value as any })}
-                        className="py-1 px-2 border border-slate-200 rounded text-xs font-semibold focus:ring-1 focus:ring-amber-500 outline-none"
+                        className="py-1 px-2 border border-slate-200 rounded text-[11px] font-semibold focus:ring-1 focus:ring-amber-500 outline-none"
                       >
                         <option value="CHUA_BAT_DAU">Chưa bắt đầu</option>
                         <option value="DANG_GIAO_CONG">Đang gia công</option>
@@ -433,6 +444,18 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                       <div className="font-semibold text-slate-800">{mo.leadEngineer}</div>
                       <div className="text-slate-400">{mo.workstation}</div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedMOId(mo.id);
+                            setActiveView('mo-detail');
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-white font-bold text-[10px] transition"
+                          title="Mở chi tiết tiến độ chuẩn bị & thực hiện LSX"
+                        >
+                          <SlidersHorizontal className="w-3 h-3" />
+                          <span>Chi tiết tiến độ</span>
+                        </button>
                         {onOpenCreateIO && (
                           <button
                             type="button"

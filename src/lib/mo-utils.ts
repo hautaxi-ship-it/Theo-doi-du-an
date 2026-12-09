@@ -1,11 +1,16 @@
 import {
   CustomerOrder,
   Factory,
+  InternalOrder,
+  MODetailPhaseStatus,
+  MOExecutionProgress,
   MOMigrationPreviewItem,
+  MOPreparationProgress,
   MOType,
   ManufacturingOrder,
   PRODUCT_LINE_OPTIONS,
   ProductLineCode,
+  UserProfile,
 } from '@/types';
 
 export const STANDARD_MO_CODE_REGEX =
@@ -117,8 +122,185 @@ export function calculatePOProgressFromMOs(
     return null;
   }
 
-  const total = batchMOs.reduce((sum, mo) => sum + (Number(mo.progressPercent) || 0), 0);
+  const total = batchMOs.reduce(
+    (sum, mo) => sum + (Number(mo.overallProgress ?? mo.progressPercent) || 0),
+    0
+  );
   return Math.min(100, Math.max(0, Math.round(total / batchMOs.length)));
+}
+
+/**
+ * Chuẩn hóa giá trị phần trăm (0 - 100), mặc định 0 nếu chưa có dữ liệu
+ */
+export function clampProgressValue(val: unknown): number {
+  const num = Number(val);
+  if (Number.isNaN(num)) return 0;
+  return Math.min(100, Math.max(0, Math.round(num)));
+}
+
+/**
+ * Công thức tiến độ tổng hợp LSX:
+ * overallProgress = (technicalDocsProgress * 0.15) + (materialFeedbackProgress * 0.25) + (productionProgress * 0.60)
+ */
+export function calculateOverallMOProgress(
+  prep: MOPreparationProgress,
+  exec: MOExecutionProgress
+): number {
+  const raw =
+    prep.technicalDocsProgress * 0.15 +
+    prep.materialFeedbackProgress * 0.25 +
+    exec.productionProgress * 0.6;
+  return Math.min(100, Math.max(0, Math.round(raw * 10) / 10));
+}
+
+export interface MOProgressSnapshot {
+  preparationProgress: MOPreparationProgress;
+  preparationPercent: number;
+  isPreparationComplete: boolean;
+  executionProgress: MOExecutionProgress;
+  executionPercent: number;
+  overallProgress: number;
+  phaseStatus: MODetailPhaseStatus;
+}
+
+/**
+ * Đọc và chuẩn hóa đầy đủ các mốc tiến độ của LSX (tương thích dữ liệu cũ: mặc định = 0)
+ */
+export function getMOProgressSnapshot(mo?: Partial<ManufacturingOrder>): MOProgressSnapshot {
+  const preparationProgress: MOPreparationProgress = {
+    technicalDocsProgress: clampProgressValue(mo?.preparationProgress?.technicalDocsProgress),
+    materialFeedbackProgress: clampProgressValue(mo?.preparationProgress?.materialFeedbackProgress),
+  };
+
+  const executionProgress: MOExecutionProgress = {
+    materialArrivalProgress: clampProgressValue(mo?.executionProgress?.materialArrivalProgress),
+    productionStartProgress: clampProgressValue(mo?.executionProgress?.productionStartProgress),
+    productionProgress: clampProgressValue(mo?.executionProgress?.productionProgress),
+  };
+
+  const preparationPercent = Math.round(
+    (preparationProgress.technicalDocsProgress + preparationProgress.materialFeedbackProgress) / 2
+  );
+  const isPreparationComplete =
+    preparationProgress.technicalDocsProgress >= 100 &&
+    preparationProgress.materialFeedbackProgress >= 100;
+
+  const executionPercent = Math.round(
+    (executionProgress.materialArrivalProgress +
+      executionProgress.productionStartProgress +
+      executionProgress.productionProgress) /
+      3
+  );
+
+  const overallProgress = calculateOverallMOProgress(preparationProgress, executionProgress);
+
+  let phaseStatus: MODetailPhaseStatus = 'DANG_CHUAN_BI';
+  if (isPreparationComplete && executionProgress.productionProgress >= 100) {
+    phaseStatus = 'HOAN_THANH';
+  } else if (!isPreparationComplete) {
+    phaseStatus = 'DANG_CHUAN_BI';
+  } else if (
+    executionProgress.productionStartProgress > 0 ||
+    executionProgress.productionProgress > 0 ||
+    mo?.status === 'DANG_GIAO_CONG' ||
+    mo?.status === 'KIEM_TRA_KCS'
+  ) {
+    phaseStatus = 'DANG_SAN_XUAT';
+  } else {
+    phaseStatus = 'DU_DIEU_KIEN_SAN_XUAT';
+  }
+
+  return {
+    preparationProgress,
+    preparationPercent,
+    isPreparationComplete,
+    executionProgress,
+    executionPercent,
+    overallProgress,
+    phaseStatus,
+  };
+}
+
+export interface MOProgressPermissions {
+  canEditTechDocs: boolean;
+  canEditMaterialFeedback: boolean;
+  canEditExecution: boolean;
+  isReceivingIOFactory: boolean;
+  receivingIOs: InternalOrder[];
+  linkedIOs: InternalOrder[];
+  roleDeniedReason: string | null;
+  executionBlockedReason: string | null;
+}
+
+/**
+ * Kiểm tra quyền cập nhật từng mốc tiến độ trên LSX theo vai trò & quy tắc liên kết IO
+ */
+export function getMOProgressPermissions(
+  mo: ManufacturingOrder,
+  internalOrders: InternalOrder[],
+  userProfile: UserProfile | null
+): MOProgressPermissions {
+  const snapshot = getMOProgressSnapshot(mo);
+  const linkedIOs = internalOrders.filter(
+    (io) => io.manufacturingOrderId === mo.id || (mo.moCode && io.moCode === mo.moCode)
+  );
+
+  const role = userProfile?.role;
+  const userFactory: Factory | undefined =
+    userProfile?.factory ||
+    (role === 'NHA_MAY_THCK'
+      ? 'THCK'
+      : role === 'NHA_MAY_TBCD'
+      ? 'TBCD'
+      : role === 'NHA_MAY_NMK'
+      ? 'NMK'
+      : undefined);
+
+  const receivingIOs = userFactory
+    ? linkedIOs.filter((io) => io.targetFactory === userFactory && mo.factory !== userFactory)
+    : [];
+  const isReceivingIOFactory = receivingIOs.length > 0;
+
+  let roleDeniedReason: string | null = null;
+  let canEditPrep = false;
+  let canEditExecByRole = false;
+
+  if (!userProfile) {
+    // Chế độ demo offline
+    canEditPrep = true;
+    canEditExecByRole = true;
+  } else if (role === 'VIEWER') {
+    roleDeniedReason = 'Tài khoản Viewer chỉ có quyền xem, không được cập nhật tiến độ LSX.';
+  } else if (role === 'ADMIN' || role === 'KE_HOACH_KHOI' || (role as string) === 'KE_HOACH') {
+    canEditPrep = true;
+    canEditExecByRole = true;
+  } else if (isReceivingIOFactory) {
+    roleDeniedReason = `LSX này có Đơn nội bộ (${receivingIOs
+      .map((i) => i.ioCode)
+      .join(', ')}). Tiến độ của nhà máy nhận (${userFactory}) phải cập nhật trực tiếp trên IO, không cập nhật trên LSX.`;
+  } else if (userFactory && mo.factory === userFactory) {
+    canEditPrep = true;
+    canEditExecByRole = true;
+  } else {
+    roleDeniedReason = `Chỉ nhà máy phụ trách (${mo.factory}), ADMIN hoặc Kế hoạch Khối mới được cập nhật LSX này.`;
+  }
+
+  let executionBlockedReason: string | null = roleDeniedReason;
+  if (!executionBlockedReason && !snapshot.isPreparationComplete) {
+    executionBlockedReason =
+      'Chỉ cho phép cập nhật Tiến độ thực hiện khi Tiến độ chuẩn bị (Hồ sơ sản xuất & Phản hồi vật tư) đạt 100%.';
+  }
+
+  return {
+    canEditTechDocs: canEditPrep,
+    canEditMaterialFeedback: canEditPrep,
+    canEditExecution: canEditExecByRole && snapshot.isPreparationComplete,
+    isReceivingIOFactory,
+    receivingIOs,
+    linkedIOs,
+    roleDeniedReason,
+    executionBlockedReason,
+  };
 }
 
 /**

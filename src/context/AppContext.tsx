@@ -17,6 +17,8 @@ import {
   MOAdjustmentChanges,
   MOMigrationPreviewItem,
   SystemMigrationRecord,
+  MOPreparationProgress,
+  MOExecutionProgress,
 } from '@/types';
 import {
   INITIAL_ORDERS,
@@ -32,7 +34,14 @@ import {
 } from '@/lib/mock-data';
 import { COLLECTIONS, getFirebaseServices } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
-import { generateNextMOCode, calculatePOProgressFromMOs } from '@/lib/mo-utils';
+import {
+  generateNextMOCode,
+  calculatePOProgressFromMOs,
+  getMOProgressSnapshot,
+  getMOProgressPermissions,
+  clampProgressValue,
+  calculateOverallMOProgress,
+} from '@/lib/mo-utils';
 import {
   subscribeCollection,
   saveDocument,
@@ -61,8 +70,10 @@ interface AppContextType {
   setCurrentRole: (role: UserRole) => void;
   selectedOrderId: string | null;
   setSelectedOrderId: (id: string | null) => void;
-  activeView: 'dashboard' | 'orders' | 'order-detail' | 'manufacturing' | 'internal-orders' | 'materials' | 'issues';
-  setActiveView: (view: 'dashboard' | 'orders' | 'order-detail' | 'manufacturing' | 'internal-orders' | 'materials' | 'issues') => void;
+  selectedMOId: string | null;
+  setSelectedMOId: (id: string | null) => void;
+  activeView: 'dashboard' | 'orders' | 'order-detail' | 'manufacturing' | 'mo-detail' | 'internal-orders' | 'materials' | 'issues';
+  setActiveView: (view: 'dashboard' | 'orders' | 'order-detail' | 'manufacturing' | 'mo-detail' | 'internal-orders' | 'materials' | 'issues') => void;
   manufacturingSubTab: 'list' | 'adjustments';
   setManufacturingSubTab: (tab: 'list' | 'adjustments') => void;
   selectedDetailTab: string;
@@ -86,6 +97,13 @@ interface AppContextType {
 
   addManufacturingOrder: (mo: Partial<ManufacturingOrder>) => Promise<ManufacturingOrder>;
   updateManufacturingOrder: (id: string, updates: Partial<ManufacturingOrder>) => Promise<void>;
+  updateMODetailedProgress: (
+    moId: string,
+    updates: {
+      preparationProgress?: Partial<MOPreparationProgress>;
+      executionProgress?: Partial<MOExecutionProgress>;
+    }
+  ) => Promise<{ success: boolean; error?: string }>;
   deleteManufacturingOrder: (id: string) => Promise<void>;
 
   requestMOAdjustment: (
@@ -144,8 +162,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [currentRole, setCurrentRole] = useState<UserRole>('KE_HOACH_KHOI');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [selectedMOId, setSelectedMOId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<
-    'dashboard' | 'orders' | 'order-detail' | 'manufacturing' | 'internal-orders' | 'materials' | 'issues'
+    'dashboard' | 'orders' | 'order-detail' | 'manufacturing' | 'mo-detail' | 'internal-orders' | 'materials' | 'issues'
   >('dashboard');
   const [manufacturingSubTab, setManufacturingSubTab] = useState<'list' | 'adjustments'>('list');
   const [selectedDetailTab, setSelectedDetailTab] = useState<string>('overview');
@@ -661,7 +680,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unit: moData.unit || 'Chi tiết',
       startDate,
       targetEndDate: moData.targetEndDate || now.split('T')[0],
-      progressPercent: Number(moData.progressPercent) || 0,
+      progressPercent: 0,
+      preparationProgress: {
+        technicalDocsProgress: clampProgressValue(moData.preparationProgress?.technicalDocsProgress),
+        materialFeedbackProgress: clampProgressValue(moData.preparationProgress?.materialFeedbackProgress),
+      },
+      executionProgress: {
+        materialArrivalProgress: clampProgressValue(moData.executionProgress?.materialArrivalProgress),
+        productionStartProgress: clampProgressValue(moData.executionProgress?.productionStartProgress),
+        productionProgress: clampProgressValue(moData.executionProgress?.productionProgress),
+      },
+      overallProgress: 0,
       status: moData.status || 'CHUA_BAT_DAU',
       leadEngineer: moData.leadEngineer || 'Kỹ sư phân xưởng',
       workstation: moData.workstation || '',
@@ -750,6 +779,127 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         normalizedUpdates.status
       );
     }
+  };
+
+  const updateMODetailedProgress = async (
+    moId: string,
+    updates: {
+      preparationProgress?: Partial<MOPreparationProgress>;
+      executionProgress?: Partial<MOExecutionProgress>;
+    }
+  ): Promise<{ success: boolean; error?: string }> => {
+    const existing = manufacturingOrders.find((m) => m.id === moId);
+    if (!existing) {
+      return { success: false, error: 'Không tìm thấy Lệnh sản xuất.' };
+    }
+
+    const perms = getMOProgressPermissions(existing, internalOrders, userProfile);
+    if (perms.roleDeniedReason) {
+      return { success: false, error: perms.roleDeniedReason };
+    }
+
+    const currentSnapshot = getMOProgressSnapshot(existing);
+    const nextPrep: MOPreparationProgress = {
+      technicalDocsProgress:
+        updates.preparationProgress?.technicalDocsProgress !== undefined
+          ? clampProgressValue(updates.preparationProgress.technicalDocsProgress)
+          : currentSnapshot.preparationProgress.technicalDocsProgress,
+      materialFeedbackProgress:
+        updates.preparationProgress?.materialFeedbackProgress !== undefined
+          ? clampProgressValue(updates.preparationProgress.materialFeedbackProgress)
+          : currentSnapshot.preparationProgress.materialFeedbackProgress,
+    };
+
+    const isPrepComplete =
+      nextPrep.technicalDocsProgress >= 100 && nextPrep.materialFeedbackProgress >= 100;
+
+    const hasExecUpdate =
+      updates.executionProgress !== undefined &&
+      Object.values(updates.executionProgress).some((v) => v !== undefined);
+
+    if (hasExecUpdate && !isPrepComplete) {
+      return {
+        success: false,
+        error:
+          'Chỉ cho phép cập nhật Tiến độ thực hiện khi Tiến độ chuẩn bị (Hồ sơ sản xuất & Phản hồi vật tư) đạt 100%.',
+      };
+    }
+
+    const nextExec: MOExecutionProgress = {
+      materialArrivalProgress:
+        updates.executionProgress?.materialArrivalProgress !== undefined
+          ? clampProgressValue(updates.executionProgress.materialArrivalProgress)
+          : currentSnapshot.executionProgress.materialArrivalProgress,
+      productionStartProgress:
+        updates.executionProgress?.productionStartProgress !== undefined
+          ? clampProgressValue(updates.executionProgress.productionStartProgress)
+          : currentSnapshot.executionProgress.productionStartProgress,
+      productionProgress:
+        updates.executionProgress?.productionProgress !== undefined
+          ? clampProgressValue(updates.executionProgress.productionProgress)
+          : currentSnapshot.executionProgress.productionProgress,
+    };
+
+    const nextOverall = calculateOverallMOProgress(nextPrep, nextExec);
+    const roundedOverall = Math.round(nextOverall);
+
+    let nextStatus = existing.status;
+    if (isPrepComplete && nextExec.productionProgress >= 100) {
+      nextStatus = 'HOAN_THANH';
+    } else if (nextExec.productionStartProgress > 0 || nextExec.productionProgress > 0) {
+      if (existing.status === 'CHUA_BAT_DAU' || existing.status === 'HOAN_THANH') {
+        nextStatus = 'DANG_GIAO_CONG';
+      }
+    } else if (existing.status === 'HOAN_THANH' && roundedOverall < 100) {
+      nextStatus = 'CHUA_BAT_DAU';
+    }
+
+    const normalizedUpdates: Partial<ManufacturingOrder> = {
+      preparationProgress: nextPrep,
+      executionProgress: nextExec,
+      overallProgress: nextOverall,
+      progressPercent: roundedOverall,
+      status: nextStatus,
+    };
+
+    const nextMOs = manufacturingOrders.map((m) =>
+      m.id === moId ? { ...m, ...normalizedUpdates, updatedAt: new Date().toISOString() } : m
+    );
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(
+          firestoreDb,
+          COLLECTIONS.MANUFACTURING_ORDERS,
+          moId,
+          normalizedUpdates as Record<string, unknown>
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi cập nhật tiến độ LSX';
+        setError(`Không thể lưu tiến độ chi tiết LSX lên Firestore: ${msg}`);
+        return { success: false, error: msg };
+      }
+    } else {
+      setManufacturingOrders(() => {
+        persistLocal('mo', nextMOs);
+        return nextMOs;
+      });
+    }
+
+    const poId = existing.poId || existing.orderId;
+    if (poId && existing.moType === 'L') {
+      await syncPOProgressFromMOs(poId, nextMOs);
+    }
+
+    await addAuditLog(
+      poId,
+      `Cập nhật tiến độ chi tiết LSX ${existing.moCode}`,
+      'overallProgress',
+      `${currentSnapshot.overallProgress}%`,
+      `${nextOverall}%`
+    );
+
+    return { success: true };
   };
 
   const deleteManufacturingOrder = async (id: string) => {
@@ -1853,6 +2003,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentRole,
         selectedOrderId,
         setSelectedOrderId,
+        selectedMOId,
+        setSelectedMOId,
         activeView,
         setActiveView,
         manufacturingSubTab,
@@ -1873,6 +2025,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteOrder,
         addManufacturingOrder,
         updateManufacturingOrder,
+        updateMODetailedProgress,
         deleteManufacturingOrder,
         requestMOAdjustment,
         approveMOAdjustment,
