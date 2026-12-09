@@ -14,6 +14,7 @@ import {
   DOMESTIC_REGION_LABELS,
 } from '@/types';
 import { formatVND, formatDateVN, cn } from '@/lib/utils';
+import { calculatePOProgressFromMOs, getProgressWarningMeta } from '@/lib/mo-utils';
 import {
   Search,
   Filter,
@@ -30,10 +31,11 @@ import {
 
 interface OrderListProps {
   onOpenCreateOrder: () => void;
+  onSelectOrder?: (orderId: string) => void;
 }
 
-export const OrderList: React.FC<OrderListProps> = ({ onOpenCreateOrder }) => {
-  const { orders, setSelectedOrderId, setActiveView, searchQuery } = useApp();
+export const OrderList: React.FC<OrderListProps> = ({ onOpenCreateOrder, onSelectOrder }) => {
+  const { orders, manufacturingOrders, setSelectedOrderId, setActiveView, searchQuery } = useApp();
 
   // Filters state
   const [filterType, setFilterType] = useState<string>('ALL'); // ALL, XUAT_KHAU, TRONG_NUOC
@@ -423,14 +425,29 @@ export const OrderList: React.FC<OrderListProps> = ({ onOpenCreateOrder }) => {
               {filteredOrders.map((ord) => {
                 const statusMeta = ORDER_STATUS_LABELS[ord.status];
                 const isUrgent = ord.status === 'TAM_DUNG_TRE_HAN' || ord.priority === 'KHAN_CAP';
+                const linkedMOs = manufacturingOrders.filter(
+                  (m) => (m.poId || m.orderId) === ord.id
+                );
+                const batchMOsCount = linkedMOs.filter(
+                  (m) => (m.moType || m.type || 'L') === 'L'
+                ).length;
+                const computedProgress = calculatePOProgressFromMOs(ord.id, manufacturingOrders);
+                const displayProgress = computedProgress !== null ? computedProgress : ord.progressPercent;
+                const warn = getProgressWarningMeta(displayProgress);
+
+                const handleRowClick = () => {
+                  if (onSelectOrder) {
+                    onSelectOrder(ord.id);
+                  } else {
+                    setSelectedOrderId(ord.id);
+                    setActiveView('order-detail');
+                  }
+                };
 
                 return (
                   <tr
                     key={ord.id}
-                    onClick={() => {
-                      setSelectedOrderId(ord.id);
-                      setActiveView('order-detail');
-                    }}
+                    onClick={handleRowClick}
                     className="hover:bg-blue-50/50 transition cursor-pointer group"
                   >
                     {/* Order Code & Priority badge */}
@@ -511,21 +528,17 @@ export const OrderList: React.FC<OrderListProps> = ({ onOpenCreateOrder }) => {
                       </span>
                     </td>
 
-                    {/* Progress */}
+                    {/* Progress (tính từ LSX loại L) */}
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <div className="font-bold text-slate-800">{ord.progressPercent}%</div>
+                      <div className={cn('font-black text-xs', warn.textClass)}>{displayProgress}%</div>
                       <div className="w-16 mx-auto bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
                         <div
-                          className={cn(
-                            'h-1.5 rounded-full',
-                            ord.progressPercent >= 80
-                              ? 'bg-emerald-500'
-                              : ord.progressPercent < 50
-                              ? 'bg-amber-500'
-                              : 'bg-blue-500'
-                          )}
-                          style={{ width: `${ord.progressPercent}%` }}
+                          className={cn('h-1.5 rounded-full', warn.barClass)}
+                          style={{ width: `${displayProgress}%` }}
                         />
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        {linkedMOs.length} LSX ({batchMOsCount} loại L)
                       </div>
                     </td>
 
@@ -551,8 +564,7 @@ export const OrderList: React.FC<OrderListProps> = ({ onOpenCreateOrder }) => {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelectedOrderId(ord.id);
-                          setActiveView('order-detail');
+                          handleRowClick();
                         }}
                         className="px-2.5 py-1 text-xs text-blue-600 hover:text-blue-800 font-semibold bg-blue-50 hover:bg-blue-100 rounded-lg transition inline-flex items-center gap-1"
                       >

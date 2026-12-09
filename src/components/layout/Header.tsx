@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
+import { useTheme, APP_THEMES, AppTheme } from '@/context/ThemeContext';
+import { ThacoLogo } from './ThacoLogo';
 import { UserRole, USER_ROLES, getSystemRoleMeta } from '@/types';
 import {
   Search,
@@ -16,6 +18,11 @@ import {
   Factory,
   LogOut,
   Users,
+  Menu,
+  Sun,
+  Moon,
+  Palette,
+  Check,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -24,6 +31,7 @@ interface HeaderProps {
   onOpenCreateMO: () => void;
   onOpenCreateIO: () => void;
   onOpenFirebaseConfig: () => void;
+  onToggleMobileSidebar?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -31,9 +39,11 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenCreateMO,
   onOpenCreateIO,
   onOpenFirebaseConfig,
+  onToggleMobileSidebar,
 }) => {
   const router = useRouter();
   const { currentUser, userProfile, canManageUsers, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const {
     currentRole,
     setCurrentRole,
@@ -50,6 +60,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [showQuickMenu, setShowQuickMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showThemeMenu, setShowThemeMenu] = useState(false);
 
   // Urgent alerts + Pending MO adjustments for managers
   const pendingMOAdjustments = canManageUsers
@@ -61,17 +72,37 @@ export const Header: React.FC<HeaderProps> = ({
     pendingMOAdjustments.length + criticalIssues.length + materialAlerts.length;
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-30 shadow-xs">
-      {/* Global Search */}
-      <div className="flex items-center gap-4 flex-1 max-w-xl">
-        <div className="relative w-full">
+    <header className="h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-3 sticky top-0 z-30 shadow-xs">
+      {/* Left: Mobile Sidebar Toggle + THACO Logo + Search */}
+      <div className="flex items-center gap-3 flex-1 min-w-0 max-w-2xl">
+        {onToggleMobileSidebar && (
+          <button
+            type="button"
+            onClick={onToggleMobileSidebar}
+            className="lg:hidden p-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 thaco-header-control shrink-0"
+            aria-label="Mở menu điều hướng"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => router.push('/dashboard')}
+          className="hidden sm:inline-flex items-center shrink-0 pr-2 border-r border-slate-200/70"
+          title="Về Dashboard Tổng quan"
+        >
+          <ThacoLogo variant={theme === 'thaco-blue' || theme === 'dark' ? 'light' : 'dark'} />
+        </button>
+
+        <div className="relative flex-1 min-w-[140px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Tìm kiếm mã PO, khách hàng, lệnh sản xuất (MO), đơn nội bộ (IO)..."
+            placeholder="Tìm kiếm mã PO, khách hàng, LSX, IO..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 hover:bg-slate-100/70 focus:bg-white text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
+            className="thaco-search-input w-full pl-10 pr-4 py-2 bg-slate-50 hover:bg-slate-100/70 focus:bg-white text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
           />
           {searchQuery && (
             <button
@@ -85,7 +116,68 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        {/* Theme Switcher: Light / Dark / THACO Blue */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setShowThemeMenu(!showThemeMenu);
+              setShowRoleDropdown(false);
+              setShowQuickMenu(false);
+              setShowNotifications(false);
+              setShowUserMenu(false);
+            }}
+            className="thaco-header-control flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs text-slate-700 font-semibold transition"
+            title="Đổi giao diện (Light / Dark / THACO Blue)"
+          >
+            {theme === 'dark' ? (
+              <Moon className="w-3.5 h-3.5 text-sky-400" />
+            ) : theme === 'thaco-blue' ? (
+              <Palette className="w-3.5 h-3.5 text-sky-300" />
+            ) : (
+              <Sun className="w-3.5 h-3.5 text-amber-500" />
+            )}
+            <span className="hidden xl:inline">{APP_THEMES[theme].label}</span>
+            <ChevronDown className="w-3 h-3 opacity-60" />
+          </button>
+
+          {showThemeMenu && (
+            <div className="absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50">
+              <div className="px-3 py-1.5 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                Giao diện hiển thị
+              </div>
+              {(Object.keys(APP_THEMES) as AppTheme[]).map((tKey) => {
+                const tMeta = APP_THEMES[tKey];
+                const isSelected = theme === tKey;
+                return (
+                  <button
+                    key={tKey}
+                    type="button"
+                    onClick={() => {
+                      setTheme(tKey);
+                      setShowThemeMenu(false);
+                    }}
+                    className={cn(
+                      'w-full text-left px-3 py-2 text-xs hover:bg-slate-50 transition flex items-center justify-between gap-2',
+                      isSelected ? 'bg-blue-50/70 text-blue-900 font-bold' : 'text-slate-700'
+                    )}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className={cn('w-4 h-4 rounded-full border shrink-0', tMeta.previewClass)} />
+                      <div>
+                        <div className="font-semibold">{tMeta.label}</div>
+                        <div className="text-[10px] text-slate-400 font-normal">{tMeta.description}</div>
+                      </div>
+                    </div>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         {/* Role Switcher */}
         <div className="relative">
           <button
@@ -93,15 +185,17 @@ export const Header: React.FC<HeaderProps> = ({
               setShowRoleDropdown(!showRoleDropdown);
               setShowQuickMenu(false);
               setShowNotifications(false);
+              setShowThemeMenu(false);
+              setShowUserMenu(false);
             }}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs text-slate-700 transition font-medium"
+            className="thaco-header-control flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs text-slate-700 transition font-medium"
           >
             <UserCheck className="w-4 h-4 text-blue-600" />
-            <div className="text-left hidden sm:block">
-              <span className="text-[10px] text-slate-400 block uppercase font-bold tracking-tight">Vai trò hiện tại</span>
-              <span className="font-semibold text-slate-900">{USER_ROLES[currentRole].title}</span>
+            <div className="text-left hidden lg:block">
+              <span className="text-[10px] opacity-70 block uppercase font-bold tracking-tight">Vai trò</span>
+              <span className="font-semibold">{USER_ROLES[currentRole].title}</span>
             </div>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 ml-1" />
+            <ChevronDown className="w-3.5 h-3.5 opacity-60" />
           </button>
 
           {showRoleDropdown && (

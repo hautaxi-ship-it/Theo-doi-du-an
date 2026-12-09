@@ -47,6 +47,7 @@ export default function Home() {
   const [isCreateIOOpen, setIsCreateIOOpen] = useState(false);
   const [isCreateIssueOpen, setIsCreateIssueOpen] = useState(false);
   const [isFirebaseConfigOpen, setIsFirebaseConfigOpen] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [activeModalOrderId, setActiveModalOrderId] = useState<string | undefined>(undefined);
   const [activeModalMOId, setActiveModalMOId] = useState<string | undefined>(undefined);
 
@@ -88,7 +89,11 @@ export default function Home() {
   return (
     <div className="flex h-screen bg-slate-100 overflow-hidden font-sans">
       {/* Sidebar */}
-      <Sidebar onOpenFirebaseConfig={() => setIsFirebaseConfigOpen(true)} />
+      <Sidebar
+        onOpenFirebaseConfig={() => setIsFirebaseConfigOpen(true)}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+      />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -98,6 +103,7 @@ export default function Home() {
           onOpenCreateMO={() => handleOpenCreateMO()}
           onOpenCreateIO={() => handleOpenCreateIO()}
           onOpenFirebaseConfig={() => setIsFirebaseConfigOpen(true)}
+          onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
         />
 
         {/* Dynamic View Content */}

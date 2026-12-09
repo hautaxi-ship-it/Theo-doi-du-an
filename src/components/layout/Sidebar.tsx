@@ -18,14 +18,23 @@ import {
   Users,
   LogOut,
   BarChart3,
+  Package,
+  X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ThacoLogo } from './ThacoLogo';
 
 interface SidebarProps {
   onOpenFirebaseConfig: () => void;
+  isMobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
+export const Sidebar: React.FC<SidebarProps> = ({
+  onOpenFirebaseConfig,
+  isMobileOpen = false,
+  onCloseMobile,
+}) => {
   const router = useRouter();
   const pathname = usePathname();
   const { currentUser, userProfile, canManageUsers, logout } = useAuth();
@@ -55,23 +64,35 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
   ).length;
   const materialShortageCount = materials.filter((m) => m.status === 'CANH_BAO_THIEU').length;
 
-  const navItems = [
+  const moduleRoutes = [
     {
-      id: 'dashboard',
-      label: 'Dashboard Tổng quan',
+      href: '/dashboard',
+      label: 'Tổng quan Kế hoạch',
+      subtitle: 'KPI & Cảnh báo ưu tiên',
       icon: LayoutDashboard,
-      badge: null,
+      badge: null as string | number | null,
+      badgeClass: '',
     },
     {
-      id: 'orders',
-      label: 'Đơn hàng khách & PO',
+      href: '/orders',
+      label: 'Quản trị đơn hàng (PO)',
+      subtitle: 'Khách hàng & Tiến độ PO',
       icon: FileSpreadsheet,
       badge: orders.length,
       badgeClass: 'bg-blue-100 text-blue-700',
     },
     {
-      id: 'manufacturing',
-      label: 'Lệnh sản xuất (MO)',
+      href: '/materials',
+      label: 'Quản trị vật tư',
+      subtitle: 'Định mức LSX & Đề nghị mua',
+      icon: Boxes,
+      badge: materialShortageCount > 0 ? `${materialShortageCount} thiếu` : null,
+      badgeClass: 'bg-rose-100 text-rose-700 font-bold animate-pulse',
+    },
+    {
+      href: '/manufacturing-orders',
+      label: 'Lệnh sản xuất (LSX)',
+      subtitle: 'Mã chuẩn & Điều chỉnh',
       icon: FactoryIcon,
       badge:
         pendingMOAdjustmentsCount > 0
@@ -83,19 +104,31 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
           : 'bg-amber-100 text-amber-700',
     },
     {
+      href: '/progress',
+      label: 'Tiến độ sản xuất',
+      subtitle: 'Bảng mốc & Biểu đồ Gantt',
+      icon: BarChart3,
+      badge: 'GANTT',
+      badgeClass: 'bg-sky-500/20 text-sky-300 font-bold',
+    },
+    {
+      href: '/product-lines',
+      label: 'Theo dòng sản phẩm',
+      subtitle: '12 dòng SP (THUG..MOLD)',
+      icon: Package,
+      badge: 12,
+      badgeClass: 'bg-purple-500/20 text-purple-200 font-bold',
+    },
+  ];
+
+  const operationalViews = [
+    {
       id: 'internal-orders',
       label: 'Đơn hàng nội bộ (IO)',
       icon: ArrowLeftRight,
       badge: openInternalOrdersCount,
       badgeClass: 'bg-indigo-100 text-indigo-700 font-bold',
       subtitle: 'Chuỗi liên kết 3 NM',
-    },
-    {
-      id: 'materials',
-      label: 'Vật tư & Đề nghị mua',
-      icon: Boxes,
-      badge: materialShortageCount > 0 ? `${materialShortageCount} thiếu` : null,
-      badgeClass: 'bg-rose-100 text-rose-700 font-bold animate-pulse',
     },
     {
       id: 'issues',
@@ -106,71 +139,143 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
     },
   ];
 
-  return (
+  const handleNavigate = (href: string) => {
+    router.push(href);
+    onCloseMobile?.();
+  };
+
+  const sidebarContent = (
     <aside className="w-64 bg-slate-900 text-slate-100 flex flex-col h-screen border-r border-slate-800 select-none shrink-0 sticky top-0">
       {/* Brand & Factory Header */}
       <div className="p-4 border-b border-slate-800 bg-slate-950/60">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center font-black text-white text-lg shadow-md shadow-blue-500/20">
-            T
-          </div>
-          <div>
-            <h1 className="font-bold text-sm tracking-wide text-white uppercase flex items-center gap-1.5">
-              Cơ khí & TBCD
-              <span className="text-[10px] bg-blue-500/30 text-blue-300 font-medium px-1.5 py-0.5 rounded border border-blue-400/30">
-                PRO
-              </span>
-            </h1>
-            <p className="text-[11px] text-slate-400">Chuỗi liên kết 3 Nhà máy</p>
-          </div>
+        <div className="flex items-center justify-between gap-2">
+          <ThacoLogo variant="light" />
+          {onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+              aria-label="Đóng menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* 3 Factories Tags */}
         <div className="mt-3 pt-3 border-t border-slate-800/80 grid grid-cols-3 gap-1.5 text-center">
-          <div className="bg-slate-800/70 hover:bg-slate-800 p-1 rounded border border-slate-700/60 transition" title="Tổ hợp Cơ khí">
+          <button
+            type="button"
+            onClick={() => handleNavigate('/manufacturing-orders')}
+            className="bg-slate-800/70 hover:bg-slate-800 p-1 rounded border border-slate-700/60 transition"
+            title="Tổ hợp Cơ khí"
+          >
             <div className="text-[10px] font-bold text-amber-400">THCK</div>
             <div className="text-[9px] text-slate-400">Cơ khí</div>
-          </div>
-          <div className="bg-slate-800/70 hover:bg-slate-800 p-1 rounded border border-slate-700/60 transition" title="Thiết bị Chuyên dụng">
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate('/manufacturing-orders')}
+            className="bg-slate-800/70 hover:bg-slate-800 p-1 rounded border border-slate-700/60 transition"
+            title="Thiết bị Chuyên dụng"
+          >
             <div className="text-[10px] font-bold text-cyan-400">TBCD</div>
             <div className="text-[9px] text-slate-400">Thiết bị</div>
-          </div>
-          <div className="bg-slate-800/70 hover:bg-slate-800 p-1 rounded border border-slate-700/60 transition" title="Nhà máy Khuôn">
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNavigate('/manufacturing-orders')}
+            className="bg-slate-800/70 hover:bg-slate-800 p-1 rounded border border-slate-700/60 transition"
+            title="Nhà máy Khuôn"
+          >
             <div className="text-[10px] font-bold text-purple-400">NMK</div>
             <div className="text-[9px] text-slate-400">Khuôn gá</div>
-          </div>
+          </button>
         </div>
       </div>
 
       {/* Main Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
         <div className="text-[11px] font-semibold text-slate-400 px-3 pb-1 tracking-wider uppercase">
-          Quản trị điều hành
+          Các Module Kế Hoạch Khối
         </div>
 
-        {navItems.map((item) => {
+        {moduleRoutes.map((mod) => {
+          const Icon = mod.icon;
+          const isActive =
+            pathname === mod.href ||
+            (mod.href === '/progress' && pathname === '/progress-dashboard') ||
+            (pathname === '/' &&
+              ((mod.href === '/dashboard' && activeView === 'dashboard') ||
+                (mod.href === '/orders' && (activeView === 'orders' || activeView === 'order-detail')) ||
+                (mod.href === '/materials' && activeView === 'materials') ||
+                (mod.href === '/manufacturing-orders' &&
+                  (activeView === 'manufacturing' || activeView === 'mo-detail'))));
+
+          return (
+            <button
+              key={mod.href}
+              onClick={() => handleNavigate(mod.href)}
+              className={cn(
+                'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all group text-left',
+                isActive
+                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25 font-semibold'
+                  : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+              )}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Icon
+                  className={cn(
+                    'w-4 h-4 shrink-0 transition-transform group-hover:scale-110',
+                    isActive ? 'text-white' : 'text-slate-400'
+                  )}
+                />
+                <div className="min-w-0">
+                  <div className="truncate">{mod.label}</div>
+                  {mod.subtitle && (
+                    <div className="text-[10px] text-slate-400 font-normal leading-tight truncate">
+                      {mod.subtitle}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {mod.badge !== null && mod.badge !== undefined && (
+                <span
+                  className={cn(
+                    'text-[10px] px-2 py-0.5 rounded-full font-medium shrink-0',
+                    isActive ? 'bg-white/20 text-white' : mod.badgeClass
+                  )}
+                >
+                  {mod.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+
+        <div className="text-[11px] font-semibold text-slate-400 px-3 pt-3 pb-1 tracking-wider uppercase">
+          Điều phối liên nhà máy
+        </div>
+
+        {operationalViews.map((item) => {
           const Icon = item.icon;
           const isOnHome = pathname === '/';
-          const isActive =
-            isOnHome &&
-            (activeView === item.id ||
-              (item.id === 'orders' && activeView === 'order-detail') ||
-              (item.id === 'manufacturing' && activeView === 'mo-detail'));
+          const isActive = isOnHome && activeView === item.id;
 
           return (
             <button
               key={item.id}
               onClick={() => {
-                if (item.id === 'orders') {
-                  setSelectedOrderId(null);
-                }
+                setSelectedOrderId(null);
                 setActiveView(item.id as any);
                 if (pathname !== '/') {
                   router.push('/');
                 }
+                onCloseMobile?.();
               }}
               className={cn(
-                'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all group text-left',
+                'w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-all group text-left',
                 isActive
                   ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25 font-semibold'
                   : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
@@ -206,44 +311,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
             </button>
           );
         })}
-
-        {/* Link tới Dashboard Tiến độ & Biểu đồ Gantt (/progress-dashboard) */}
-        <button
-          onClick={() => router.push('/progress-dashboard')}
-          className={cn(
-            'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all group text-left',
-            pathname === '/progress-dashboard'
-              ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25 font-semibold'
-              : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
-          )}
-        >
-          <div className="flex items-center gap-3">
-            <BarChart3
-              className={cn(
-                'w-4 h-4 transition-transform group-hover:scale-110',
-                pathname === '/progress-dashboard' ? 'text-white' : 'text-sky-400'
-              )}
-            />
-            <div>
-              <span>Dashboard Tiến độ</span>
-              <div className="text-[10px] text-slate-400 font-normal leading-tight">
-                Tổng hợp LSX &amp; Gantt
-              </div>
-            </div>
-          </div>
-          <span
-            className={cn(
-              'text-[10px] px-1.5 py-0.5 rounded font-bold',
-              pathname === '/progress-dashboard'
-                ? 'bg-white/20 text-white'
-                : 'bg-sky-500/20 text-sky-300'
-            )}
-          >
-            GANTT
-          </span>
-        </button>
-
-        {/* Menu Quản lý người dùng - CHỈ HIỆN KHI USER LÀ ADMIN HOẶC KẾ HOẠCH KHỐI */}
         {canManageUsers && (
           <div className="pt-3 mt-3 border-t border-slate-800/80">
             <div className="text-[11px] font-semibold text-slate-400 px-3 pb-1 tracking-wider uppercase">
@@ -396,6 +463,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
           </span>
         </button>
       </div>
+      {/* Close aside + mobile drawer wrapper */}
     </aside>
+  );
+
+  return (
+    <>
+      <div className="hidden lg:block shrink-0">{sidebarContent}</div>
+
+      {isMobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            onClick={onCloseMobile}
+          />
+          <div className="relative z-10">{sidebarContent}</div>
+        </div>
+      )}
+    </>
   );
 };

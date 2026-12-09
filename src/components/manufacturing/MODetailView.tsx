@@ -44,6 +44,8 @@ import {
 interface MODetailViewProps {
   moId: string;
   onOpenCreateIO: (poId: string, moId: string) => void;
+  onBack?: () => void;
+  onOpenPO?: (poId: string) => void;
 }
 
 function formatFileSize(bytes?: number): string {
@@ -313,7 +315,12 @@ const MilestoneProgressRow: React.FC<MilestoneRowProps> = ({
   );
 };
 
-export const MODetailView: React.FC<MODetailViewProps> = ({ moId, onOpenCreateIO }) => {
+export const MODetailView: React.FC<MODetailViewProps> = ({
+  moId,
+  onOpenCreateIO,
+  onBack,
+  onOpenPO,
+}) => {
   const {
     manufacturingOrders,
     internalOrders,
@@ -458,7 +465,10 @@ export const MODetailView: React.FC<MODetailViewProps> = ({ moId, onOpenCreateIO
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => setActiveView('manufacturing')}
+          onClick={() => {
+            if (onBack) onBack();
+            else setActiveView('manufacturing');
+          }}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 transition"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -469,8 +479,13 @@ export const MODetailView: React.FC<MODetailViewProps> = ({ moId, onOpenCreateIO
           <button
             type="button"
             onClick={() => {
-              setSelectedOrderId(mo.poId || mo.orderId);
-              setActiveView('order-detail');
+              const poId = mo.poId || mo.orderId;
+              if (onOpenPO) {
+                onOpenPO(poId);
+              } else {
+                setSelectedOrderId(poId);
+                setActiveView('order-detail');
+              }
             }}
             className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold inline-flex items-center gap-1.5 transition"
           >

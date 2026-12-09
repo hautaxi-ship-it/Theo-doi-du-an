@@ -34,11 +34,15 @@ import {
 interface ManufacturingOrdersListProps {
   onOpenCreateMO: () => void;
   onOpenCreateIO?: (poId: string, moId: string) => void;
+  onOpenMODetail?: (moId: string) => void;
+  onOpenPODetail?: (poId: string) => void;
 }
 
 export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = ({
   onOpenCreateMO,
   onOpenCreateIO,
+  onOpenMODetail,
+  onOpenPODetail,
 }) => {
   const {
     manufacturingOrders,
@@ -325,8 +329,12 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedMOId(mo.id);
-                          setActiveView('mo-detail');
+                          if (onOpenMODetail) {
+                            onOpenMODetail(mo.id);
+                          } else {
+                            setSelectedMOId(mo.id);
+                            setActiveView('mo-detail');
+                          }
                         }}
                         className="font-mono font-black text-amber-900 hover:text-amber-700 hover:underline text-left flex items-center gap-1"
                         title="Mở trang chi tiết & cập nhật mốc tiến độ LSX"
@@ -387,8 +395,13 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                     <td className="py-3 px-4 whitespace-nowrap">
                       <button
                         onClick={() => {
-                          setSelectedOrderId(mo.poId || mo.orderId);
-                          setActiveView('order-detail');
+                          const poId = mo.poId || mo.orderId;
+                          if (onOpenPODetail) {
+                            onOpenPODetail(poId);
+                          } else {
+                            setSelectedOrderId(poId);
+                            setActiveView('order-detail');
+                          }
                         }}
                         className="font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group"
                       >
@@ -447,8 +460,12 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                         <button
                           type="button"
                           onClick={() => {
-                            setSelectedMOId(mo.id);
-                            setActiveView('mo-detail');
+                            if (onOpenMODetail) {
+                              onOpenMODetail(mo.id);
+                            } else {
+                              setSelectedMOId(mo.id);
+                              setActiveView('mo-detail');
+                            }
                           }}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-white font-bold text-[10px] transition"
                           title="Mở chi tiết tiến độ chuẩn bị & thực hiện LSX"

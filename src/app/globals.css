@@ -5,7 +5,23 @@
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
+  --surface: #ffffff;
+  --border: #e2e8f0;
   --radius: 0.5rem;
+}
+
+html.theme-dark {
+  --background: #0b1220;
+  --foreground: #f1f5f9;
+  --surface: #111a2e;
+  --border: #1e293b;
+}
+
+html.theme-thaco-blue {
+  --background: #eef4fb;
+  --foreground: #0a2540;
+  --surface: #ffffff;
+  --border: #bfdbfe;
 }
 
 body {
@@ -13,6 +29,97 @@ body {
   background: var(--background);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Dark theme adaptive overrides for standard utility surfaces */
+html.theme-dark body,
+html.theme-dark main {
+  background-color: #0b1220 !important;
+  color: #e2e8f0;
+}
+
+html.theme-dark header {
+  background-color: #0f172a !important;
+  border-color: #1e293b !important;
+  color: #f8fafc;
+}
+
+html.theme-dark .bg-white {
+  background-color: #111a2e !important;
+  color: #e2e8f0;
+}
+
+html.theme-dark .bg-slate-50,
+html.theme-dark .bg-slate-50\/70,
+html.theme-dark .bg-slate-50\/50,
+html.theme-dark .bg-slate-100,
+html.theme-dark .bg-slate-100\/80,
+html.theme-dark .bg-slate-100\/70,
+html.theme-dark .bg-slate-100\/90 {
+  background-color: #17223b !important;
+}
+
+html.theme-dark .border-slate-200,
+html.theme-dark .border-slate-100,
+html.theme-dark .border-slate-300 {
+  border-color: #24324f !important;
+}
+
+html.theme-dark .text-slate-900,
+html.theme-dark .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+html.theme-dark .text-slate-700,
+html.theme-dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+html.theme-dark .text-slate-500,
+html.theme-dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+html.theme-dark input,
+html.theme-dark select,
+html.theme-dark textarea {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #334155 !important;
+}
+
+/* THACO Blue corporate theme */
+html.theme-thaco-blue body,
+html.theme-thaco-blue main {
+  background-color: #eef4fb !important;
+}
+
+html.theme-thaco-blue header {
+  background: linear-gradient(90deg, #0a3d78 0%, #0d4b94 100%) !important;
+  border-color: #082f5e !important;
+  color: #ffffff !important;
+}
+
+html.theme-thaco-blue header .thaco-header-control {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+}
+
+html.theme-thaco-blue header input.thaco-search-input {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+}
+
+html.theme-thaco-blue header input.thaco-search-input::placeholder {
+  color: rgba(226, 232, 240, 0.85) !important;
+}
+
+html.theme-thaco-blue aside {
+  background: linear-gradient(180deg, #072b57 0%, #0a3d78 65%, #06254a 100%) !important;
+  border-color: #0c4b91 !important;
 }
 
 /* Custom scrollbars */

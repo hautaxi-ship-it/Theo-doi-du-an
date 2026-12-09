@@ -54,6 +54,7 @@ interface OrderDetailViewProps {
   onOpenCreateMO: (orderId: string) => void;
   onOpenCreateIO: (orderId: string, moId?: string) => void;
   onOpenCreateIssue: (orderId: string) => void;
+  onOpenMODetail?: (moId: string) => void;
 }
 
 export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
@@ -61,6 +62,7 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
   onOpenCreateMO,
   onOpenCreateIO,
   onOpenCreateIssue,
+  onOpenMODetail,
 }) => {
   const {
     orders,
@@ -735,8 +737,12 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            setSelectedMOId(mo.id);
-                            setActiveView('mo-detail');
+                            if (onOpenMODetail) {
+                              onOpenMODetail(mo.id);
+                            } else {
+                              setSelectedMOId(mo.id);
+                              setActiveView('mo-detail');
+                            }
                           }}
                           className="font-mono font-black text-xs text-amber-900 hover:text-amber-700 hover:underline"
                         >
@@ -823,8 +829,12 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          setSelectedMOId(mo.id);
-                          setActiveView('mo-detail');
+                          if (onOpenMODetail) {
+                            onOpenMODetail(mo.id);
+                          } else {
+                            setSelectedMOId(mo.id);
+                            setActiveView('mo-detail');
+                          }
                         }}
                         className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1 transition"
                         title="Xem & cập nhật tiến độ chuẩn bị / thực hiện LSX"
