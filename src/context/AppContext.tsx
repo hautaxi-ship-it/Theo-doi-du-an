@@ -19,6 +19,11 @@ import {
   SystemMigrationRecord,
   MOPreparationProgress,
   MOExecutionProgress,
+  MOMilestoneKey,
+  MO_MILESTONE_LABELS,
+  MOAttachment,
+  MOMilestoneMeta,
+  MOProgressHistoryEntry,
 } from '@/types';
 import {
   INITIAL_ORDERS,
@@ -52,6 +57,7 @@ import {
   sanitizeForFirestore,
 } from '@/lib/firestore-service';
 import { Firestore, doc, writeBatch } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 
 interface AppContextType {
   orders: CustomerOrder[];
@@ -100,9 +106,22 @@ interface AppContextType {
   updateMODetailedProgress: (
     moId: string,
     updates: {
+      milestoneKey?: MOMilestoneKey;
+      note?: string;
       preparationProgress?: Partial<MOPreparationProgress>;
       executionProgress?: Partial<MOExecutionProgress>;
     }
+  ) => Promise<{ success: boolean; error?: string }>;
+  uploadMOMilestoneAttachment: (
+    moId: string,
+    milestoneKey: MOMilestoneKey,
+    file: File,
+    note?: string
+  ) => Promise<{ success: boolean; error?: string; attachment?: MOAttachment }>;
+  removeMOMilestoneAttachment: (
+    moId: string,
+    milestoneKey: MOMilestoneKey,
+    attachmentId: string
   ) => Promise<{ success: boolean; error?: string }>;
   deleteManufacturingOrder: (id: string) => Promise<void>;
 
@@ -784,6 +803,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateMODetailedProgress = async (
     moId: string,
     updates: {
+      milestoneKey?: MOMilestoneKey;
+      note?: string;
       preparationProgress?: Partial<MOPreparationProgress>;
       executionProgress?: Partial<MOExecutionProgress>;
     }
@@ -796,6 +817,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const perms = getMOProgressPermissions(existing, internalOrders, userProfile);
     if (perms.roleDeniedReason) {
       return { success: false, error: perms.roleDeniedReason };
+    }
+
+    if (updates.note !== undefined && updates.note.length > 500) {
+      return { success: false, error: 'Ghi chú cho mốc tiến độ không được vượt quá 500 ký tự.' };
     }
 
     const currentSnapshot = getMOProgressSnapshot(existing);
@@ -854,16 +879,78 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       nextStatus = 'CHUA_BAT_DAU';
     }
 
+    // Xác định mốc đang cập nhật để lưu note + lịch sử cập nhật chi tiết
+    const resolvedMilestoneKey: MOMilestoneKey =
+      updates.milestoneKey ||
+      (updates.preparationProgress?.technicalDocsProgress !== undefined
+        ? 'technicalDocsProgress'
+        : updates.preparationProgress?.materialFeedbackProgress !== undefined
+        ? 'materialFeedbackProgress'
+        : updates.executionProgress?.materialArrivalProgress !== undefined
+        ? 'materialArrivalProgress'
+        : updates.executionProgress?.productionStartProgress !== undefined
+        ? 'productionStartProgress'
+        : 'productionProgress');
+
+    const getOldVal = (key: MOMilestoneKey): number => {
+      if (key === 'technicalDocsProgress') return currentSnapshot.preparationProgress.technicalDocsProgress;
+      if (key === 'materialFeedbackProgress') return currentSnapshot.preparationProgress.materialFeedbackProgress;
+      if (key === 'materialArrivalProgress') return currentSnapshot.executionProgress.materialArrivalProgress;
+      if (key === 'productionStartProgress') return currentSnapshot.executionProgress.productionStartProgress;
+      return currentSnapshot.executionProgress.productionProgress;
+    };
+
+    const getNewVal = (key: MOMilestoneKey): number => {
+      if (key === 'technicalDocsProgress') return nextPrep.technicalDocsProgress;
+      if (key === 'materialFeedbackProgress') return nextPrep.materialFeedbackProgress;
+      if (key === 'materialArrivalProgress') return nextExec.materialArrivalProgress;
+      if (key === 'productionStartProgress') return nextExec.productionStartProgress;
+      return nextExec.productionProgress;
+    };
+
+    const oldMilestoneVal = getOldVal(resolvedMilestoneKey);
+    const newMilestoneVal = getNewVal(resolvedMilestoneKey);
+    const cleanNote = updates.note !== undefined ? updates.note.trim().slice(0, 500) : undefined;
+
+    const existingDetails = existing.milestoneDetails || {};
+    const prevMeta: MOMilestoneMeta = existingDetails[resolvedMilestoneKey] || {};
+    const nextMilestoneDetails: Partial<Record<MOMilestoneKey, MOMilestoneMeta>> = {
+      ...existingDetails,
+      [resolvedMilestoneKey]: {
+        ...prevMeta,
+        note: cleanNote !== undefined ? cleanNote : prevMeta.note,
+      },
+    };
+
+    const now = new Date().toISOString();
+    const historyEntry: MOProgressHistoryEntry = {
+      id: `mph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      milestoneKey: resolvedMilestoneKey,
+      milestoneLabel: MO_MILESTONE_LABELS[resolvedMilestoneKey],
+      oldValue: oldMilestoneVal,
+      newValue: newMilestoneVal,
+      note: cleanNote !== undefined ? cleanNote : prevMeta.note,
+      actionType: 'PROGRESS_UPDATE',
+      updatedByUid: currentUser?.uid || 'local-user',
+      updatedByName: currentUser?.displayName || currentUser?.email || 'Người dùng',
+      updatedByRole: userProfile?.role || currentRole,
+      updatedAt: now,
+    };
+
+    const nextHistory = [historyEntry, ...(existing.progressHistory || [])];
+
     const normalizedUpdates: Partial<ManufacturingOrder> = {
       preparationProgress: nextPrep,
       executionProgress: nextExec,
+      milestoneDetails: nextMilestoneDetails,
+      progressHistory: nextHistory,
       overallProgress: nextOverall,
       progressPercent: roundedOverall,
       status: nextStatus,
     };
 
     const nextMOs = manufacturingOrders.map((m) =>
-      m.id === moId ? { ...m, ...normalizedUpdates, updatedAt: new Date().toISOString() } : m
+      m.id === moId ? { ...m, ...normalizedUpdates, updatedAt: now } : m
     );
 
     if (firestoreDb && isFirebaseActive) {
@@ -893,11 +980,289 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     await addAuditLog(
       poId,
-      `Cập nhật tiến độ chi tiết LSX ${existing.moCode}`,
-      'overallProgress',
-      `${currentSnapshot.overallProgress}%`,
-      `${nextOverall}%`
+      `Cập nhật ${MO_MILESTONE_LABELS[resolvedMilestoneKey]} LSX ${existing.moCode}${
+        cleanNote ? ` (Ghi chú: ${cleanNote})` : ''
+      }`,
+      resolvedMilestoneKey,
+      `${oldMilestoneVal}%`,
+      `${newMilestoneVal}%`
     );
+
+    return { success: true };
+  };
+
+  const canEditSpecificMilestone = (
+    mo: ManufacturingOrder,
+    milestoneKey: MOMilestoneKey
+  ): { allowed: boolean; reason?: string } => {
+    const perms = getMOProgressPermissions(mo, internalOrders, userProfile);
+    if (milestoneKey === 'technicalDocsProgress') {
+      return perms.canEditTechDocs
+        ? { allowed: true }
+        : { allowed: false, reason: perms.roleDeniedReason || 'Không có quyền cập nhật mốc này.' };
+    }
+    if (milestoneKey === 'materialFeedbackProgress') {
+      return perms.canEditMaterialFeedback
+        ? { allowed: true }
+        : { allowed: false, reason: perms.roleDeniedReason || 'Không có quyền cập nhật mốc này.' };
+    }
+    return perms.canEditExecution
+      ? { allowed: true }
+      : { allowed: false, reason: perms.executionBlockedReason || 'Chưa đủ điều kiện cập nhật mốc thực hiện.' };
+  };
+
+  const readFileAsDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+      reader.onerror = () => reject(new Error('Không thể đọc tệp đính kèm.'));
+      reader.readAsDataURL(file);
+    });
+
+  const uploadMOMilestoneAttachment = async (
+    moId: string,
+    milestoneKey: MOMilestoneKey,
+    file: File,
+    note?: string
+  ): Promise<{ success: boolean; error?: string; attachment?: MOAttachment }> => {
+    const existing = manufacturingOrders.find((m) => m.id === moId);
+    if (!existing) {
+      return { success: false, error: 'Không tìm thấy Lệnh sản xuất.' };
+    }
+
+    const permCheck = canEditSpecificMilestone(existing, milestoneKey);
+    if (!permCheck.allowed) {
+      return { success: false, error: permCheck.reason || 'Bạn không có quyền đính kèm file cho mốc này.' };
+    }
+
+    const allowedExtensions = ['.pdf', '.xls', '.xlsx', '.csv', '.png', '.jpg', '.jpeg', '.webp', '.gif'];
+    const lowerName = file.name.toLowerCase();
+    const isValidExt = allowedExtensions.some((ext) => lowerName.endsWith(ext));
+    if (!isValidExt) {
+      return {
+        success: false,
+        error: 'Chỉ hỗ trợ đính kèm file PDF, Excel (.xls, .xlsx, .csv) hoặc hình ảnh (.png, .jpg, .webp).',
+      };
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+      return { success: false, error: 'Kích thước file tối đa là 15MB.' };
+    }
+
+    const now = new Date().toISOString();
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const storagePath = `mo-progress/${moId}/${milestoneKey}/${Date.now()}_${safeName}`;
+    let fileUrl = '';
+
+    const { storage } = getFirebaseServices();
+    if (storage && firestoreDb && isFirebaseActive) {
+      try {
+        const storageRef = ref(storage, storagePath);
+        await uploadBytes(storageRef, file, { contentType: file.type || undefined });
+        fileUrl = await getDownloadURL(storageRef);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi tải file lên Firebase Storage';
+        setError(`Không thể upload file lên Firebase Storage: ${msg}`);
+        return { success: false, error: msg };
+      }
+    } else {
+      try {
+        fileUrl = file.size <= 1.5 * 1024 * 1024 ? await readFileAsDataUrl(file) : URL.createObjectURL(file);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi đọc file đính kèm';
+        return { success: false, error: msg };
+      }
+    }
+
+    const attachment: MOAttachment = {
+      id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      fileName: file.name,
+      url: fileUrl,
+      storagePath: storage && isFirebaseActive ? storagePath : undefined,
+      fileType: file.type || undefined,
+      fileSize: file.size,
+      uploadedByUid: currentUser?.uid || 'local-user',
+      uploadedByName: currentUser?.displayName || currentUser?.email || 'Người dùng',
+      uploadedAt: now,
+    };
+
+    const existingDetails = existing.milestoneDetails || {};
+    const prevMeta: MOMilestoneMeta = existingDetails[milestoneKey] || {};
+    const cleanNote = note !== undefined ? note.trim().slice(0, 500) : prevMeta.note;
+
+    const nextMilestoneDetails: Partial<Record<MOMilestoneKey, MOMilestoneMeta>> = {
+      ...existingDetails,
+      [milestoneKey]: {
+        note: cleanNote,
+        attachments: [attachment, ...(prevMeta.attachments || [])],
+      },
+    };
+
+    const snapshot = getMOProgressSnapshot(existing);
+    const currentVal =
+      milestoneKey === 'technicalDocsProgress'
+        ? snapshot.preparationProgress.technicalDocsProgress
+        : milestoneKey === 'materialFeedbackProgress'
+        ? snapshot.preparationProgress.materialFeedbackProgress
+        : milestoneKey === 'materialArrivalProgress'
+        ? snapshot.executionProgress.materialArrivalProgress
+        : milestoneKey === 'productionStartProgress'
+        ? snapshot.executionProgress.productionStartProgress
+        : snapshot.executionProgress.productionProgress;
+
+    const historyEntry: MOProgressHistoryEntry = {
+      id: `mph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      milestoneKey,
+      milestoneLabel: MO_MILESTONE_LABELS[milestoneKey],
+      oldValue: currentVal,
+      newValue: currentVal,
+      note: cleanNote,
+      actionType: 'ATTACHMENT_ADDED',
+      attachmentName: file.name,
+      updatedByUid: currentUser?.uid || 'local-user',
+      updatedByName: currentUser?.displayName || currentUser?.email || 'Người dùng',
+      updatedByRole: userProfile?.role || currentRole,
+      updatedAt: now,
+    };
+
+    const nextHistory = [historyEntry, ...(existing.progressHistory || [])];
+    const updatesPayload: Partial<ManufacturingOrder> = {
+      milestoneDetails: nextMilestoneDetails,
+      progressHistory: nextHistory,
+    };
+
+    const nextMOs = manufacturingOrders.map((m) =>
+      m.id === moId ? { ...m, ...updatesPayload, updatedAt: now } : m
+    );
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(
+          firestoreDb,
+          COLLECTIONS.MANUFACTURING_ORDERS,
+          moId,
+          updatesPayload as Record<string, unknown>
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu thông tin file lên Firestore';
+        setError(`Không thể lưu thông tin đính kèm lên Firestore: ${msg}`);
+        return { success: false, error: msg };
+      }
+    } else {
+      setManufacturingOrders(() => {
+        persistLocal('mo', nextMOs);
+        return nextMOs;
+      });
+    }
+
+    const poId = existing.poId || existing.orderId;
+    await addAuditLog(
+      poId,
+      `Đính kèm file "${file.name}" vào ${MO_MILESTONE_LABELS[milestoneKey]} (${existing.moCode})`,
+      milestoneKey,
+      '',
+      file.name
+    );
+
+    return { success: true, attachment };
+  };
+
+  const removeMOMilestoneAttachment = async (
+    moId: string,
+    milestoneKey: MOMilestoneKey,
+    attachmentId: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    const existing = manufacturingOrders.find((m) => m.id === moId);
+    if (!existing) {
+      return { success: false, error: 'Không tìm thấy Lệnh sản xuất.' };
+    }
+
+    const permCheck = canEditSpecificMilestone(existing, milestoneKey);
+    if (!permCheck.allowed) {
+      return { success: false, error: permCheck.reason || 'Bạn không có quyền xóa file đính kèm ở mốc này.' };
+    }
+
+    const existingDetails = existing.milestoneDetails || {};
+    const prevMeta: MOMilestoneMeta = existingDetails[milestoneKey] || {};
+    const targetAtt = (prevMeta.attachments || []).find((a) => a.id === attachmentId);
+    if (!targetAtt) {
+      return { success: false, error: 'Không tìm thấy file đính kèm.' };
+    }
+
+    const { storage } = getFirebaseServices();
+    if (storage && targetAtt.storagePath && isFirebaseActive) {
+      try {
+        await deleteObject(ref(storage, targetAtt.storagePath));
+      } catch (err) {
+        console.warn('Không thể xóa file khỏi Firebase Storage (tiếp tục xóa metadata):', err);
+      }
+    }
+
+    const now = new Date().toISOString();
+    const nextMilestoneDetails: Partial<Record<MOMilestoneKey, MOMilestoneMeta>> = {
+      ...existingDetails,
+      [milestoneKey]: {
+        ...prevMeta,
+        attachments: (prevMeta.attachments || []).filter((a) => a.id !== attachmentId),
+      },
+    };
+
+    const snapshot = getMOProgressSnapshot(existing);
+    const currentVal =
+      milestoneKey === 'technicalDocsProgress'
+        ? snapshot.preparationProgress.technicalDocsProgress
+        : milestoneKey === 'materialFeedbackProgress'
+        ? snapshot.preparationProgress.materialFeedbackProgress
+        : milestoneKey === 'materialArrivalProgress'
+        ? snapshot.executionProgress.materialArrivalProgress
+        : milestoneKey === 'productionStartProgress'
+        ? snapshot.executionProgress.productionStartProgress
+        : snapshot.executionProgress.productionProgress;
+
+    const historyEntry: MOProgressHistoryEntry = {
+      id: `mph-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      milestoneKey,
+      milestoneLabel: MO_MILESTONE_LABELS[milestoneKey],
+      oldValue: currentVal,
+      newValue: currentVal,
+      note: prevMeta.note,
+      actionType: 'ATTACHMENT_REMOVED',
+      attachmentName: targetAtt.fileName,
+      updatedByUid: currentUser?.uid || 'local-user',
+      updatedByName: currentUser?.displayName || currentUser?.email || 'Người dùng',
+      updatedByRole: userProfile?.role || currentRole,
+      updatedAt: now,
+    };
+
+    const nextHistory = [historyEntry, ...(existing.progressHistory || [])];
+    const updatesPayload: Partial<ManufacturingOrder> = {
+      milestoneDetails: nextMilestoneDetails,
+      progressHistory: nextHistory,
+    };
+
+    const nextMOs = manufacturingOrders.map((m) =>
+      m.id === moId ? { ...m, ...updatesPayload, updatedAt: now } : m
+    );
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await updateFirestoreDocument(
+          firestoreDb,
+          COLLECTIONS.MANUFACTURING_ORDERS,
+          moId,
+          updatesPayload as Record<string, unknown>
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi xóa file đính kèm trên Firestore';
+        setError(`Không thể cập nhật thông tin đính kèm trên Firestore: ${msg}`);
+        return { success: false, error: msg };
+      }
+    } else {
+      setManufacturingOrders(() => {
+        persistLocal('mo', nextMOs);
+        return nextMOs;
+      });
+    }
 
     return { success: true };
   };
@@ -2026,6 +2391,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addManufacturingOrder,
         updateManufacturingOrder,
         updateMODetailedProgress,
+        uploadMOMilestoneAttachment,
+        removeMOMilestoneAttachment,
         deleteManufacturingOrder,
         requestMOAdjustment,
         approveMOAdjustment,

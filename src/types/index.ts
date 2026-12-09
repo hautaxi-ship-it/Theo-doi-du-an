@@ -101,6 +101,53 @@ export interface MOExecutionProgress {
   productionProgress: number; // Tiến độ sản xuất (0-100%)
 }
 
+export type MOMilestoneKey =
+  | 'technicalDocsProgress'
+  | 'materialFeedbackProgress'
+  | 'materialArrivalProgress'
+  | 'productionStartProgress'
+  | 'productionProgress';
+
+export const MO_MILESTONE_LABELS: Record<MOMilestoneKey, string> = {
+  technicalDocsProgress: 'Tiến độ ra hồ sơ sản xuất',
+  materialFeedbackProgress: 'Tiến độ phản hồi vật tư',
+  materialArrivalProgress: 'Tiến độ vật tư về',
+  productionStartProgress: 'Tiến độ triển khai sản xuất',
+  productionProgress: 'Tiến độ sản xuất',
+};
+
+export interface MOAttachment {
+  id: string;
+  fileName: string;
+  url: string;
+  storagePath?: string;
+  fileType?: string;
+  fileSize?: number;
+  uploadedByUid: string;
+  uploadedByName: string;
+  uploadedAt: string;
+}
+
+export interface MOMilestoneMeta {
+  note?: string; // Ghi chú ngắn tối đa 500 ký tự
+  attachments?: MOAttachment[];
+}
+
+export interface MOProgressHistoryEntry {
+  id: string;
+  milestoneKey: MOMilestoneKey;
+  milestoneLabel: string;
+  oldValue: number;
+  newValue: number;
+  note?: string;
+  actionType?: 'PROGRESS_UPDATE' | 'ATTACHMENT_ADDED' | 'ATTACHMENT_REMOVED';
+  attachmentName?: string;
+  updatedByUid: string;
+  updatedByName: string;
+  updatedByRole: string;
+  updatedAt: string;
+}
+
 export type MODetailPhaseStatus =
   | 'DANG_CHUAN_BI'
   | 'DU_DIEU_KIEN_SAN_XUAT'
@@ -235,6 +282,8 @@ export interface ManufacturingOrder {
   progressPercent: number;
   preparationProgress?: MOPreparationProgress;
   executionProgress?: MOExecutionProgress;
+  milestoneDetails?: Partial<Record<MOMilestoneKey, MOMilestoneMeta>>;
+  progressHistory?: MOProgressHistoryEntry[];
   overallProgress?: number; // = (technicalDocsProgress * 0.15) + (materialFeedbackProgress * 0.25) + (productionProgress * 0.60)
   status: MOStatus;
   leadEngineer: string;

@@ -1,6 +1,7 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
 import { getFirestore, Firestore } from 'firebase/firestore';
+import { getStorage, FirebaseStorage } from 'firebase/storage';
 
 export interface FirebaseConfig {
   apiKey: string;
@@ -154,6 +155,7 @@ export function isFirebaseConfigured(): boolean {
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
+let cachedStorage: FirebaseStorage | null = null;
 
 /**
  * Khởi tạo và trả về toàn bộ dịch vụ Firebase (modular SDK v9+).
@@ -163,15 +165,16 @@ export function getFirebaseServices(): {
   app: FirebaseApp | null;
   auth: Auth | null;
   db: Firestore | null;
+  storage: FirebaseStorage | null;
   isConfigured: boolean;
 } {
   if (typeof window === 'undefined') {
-    return { app: null, auth: null, db: null, isConfigured: false };
+    return { app: null, auth: null, db: null, storage: null, isConfigured: false };
   }
 
   const config = getStoredFirebaseConfig();
   if (!isValidConfigValues(config)) {
-    return { app: null, auth: null, db: null, isConfigured: false };
+    return { app: null, auth: null, db: null, storage: null, isConfigured: false };
   }
 
   try {
@@ -179,11 +182,18 @@ export function getFirebaseServices(): {
       cachedApp = getApps().length > 0 ? getApp() : initializeApp(config);
       cachedAuth = getAuth(cachedApp);
       cachedDb = getFirestore(cachedApp);
+      cachedStorage = getStorage(cachedApp);
     }
-    return { app: cachedApp, auth: cachedAuth, db: cachedDb, isConfigured: true };
+    return {
+      app: cachedApp,
+      auth: cachedAuth,
+      db: cachedDb,
+      storage: cachedStorage,
+      isConfigured: true,
+    };
   } catch (err) {
     console.error('Lỗi khởi tạo Firebase Services:', err);
-    return { app: null, auth: null, db: null, isConfigured: false };
+    return { app: null, auth: null, db: null, storage: null, isConfigured: false };
   }
 }
 
@@ -197,6 +207,10 @@ export function getFirebaseAuth(): Auth | null {
 
 export function getFirebaseDb(): Firestore | null {
   return getFirebaseServices().db;
+}
+
+export function getFirebaseStorage(): FirebaseStorage | null {
+  return getFirebaseServices().storage;
 }
 
 export { cachedApp as app, cachedAuth as auth, cachedDb as db };

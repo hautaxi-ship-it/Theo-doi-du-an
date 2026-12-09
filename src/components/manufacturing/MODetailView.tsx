@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -8,6 +8,8 @@ import {
   MO_TYPE_LABELS,
   MOType,
   ManufacturingOrder,
+  MOAttachment,
+  MOMilestoneKey,
   PRODUCT_LINE_LABELS,
   ProductLineCode,
 } from '@/types';
@@ -30,6 +32,13 @@ import {
   PlayCircle,
   Cog,
   Save,
+  Paperclip,
+  Download,
+  Trash2,
+  FileSpreadsheet,
+  Image as ImageIcon,
+  History,
+  MessageSquareText,
 } from 'lucide-react';
 
 interface MODetailViewProps {
@@ -37,16 +46,42 @@ interface MODetailViewProps {
   onOpenCreateIO: (poId: string, moId: string) => void;
 }
 
+function formatFileSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function renderAttachmentIcon(att: MOAttachment) {
+  const lower = att.fileName.toLowerCase();
+  if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.webp') || lower.endsWith('.gif')) {
+    return <ImageIcon className="w-3.5 h-3.5 text-sky-600 shrink-0" />;
+  }
+  if (lower.endsWith('.xls') || lower.endsWith('.xlsx') || lower.endsWith('.csv')) {
+    return <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 shrink-0" />;
+  }
+  return <FileText className="w-3.5 h-3.5 text-rose-600 shrink-0" />;
+}
+
 interface MilestoneRowProps {
+  milestoneKey: MOMilestoneKey;
   label: string;
   subtitle: string;
   weightLabel?: string;
   value: number;
   draftValue: number;
   onDraftChange: (val: number) => void;
+  savedNote: string;
+  draftNote: string;
+  onNoteChange: (val: string) => void;
+  attachments: MOAttachment[];
+  onUploadFile: (file: File) => Promise<void>;
+  onRemoveAttachment: (attachmentId: string) => Promise<void>;
   onSave: () => Promise<void>;
   canEdit: boolean;
   isSaving: boolean;
+  isUploading: boolean;
   barColorClass: string;
   icon: React.ReactNode;
 }
@@ -58,13 +93,28 @@ const MilestoneProgressRow: React.FC<MilestoneRowProps> = ({
   value,
   draftValue,
   onDraftChange,
+  savedNote,
+  draftNote,
+  onNoteChange,
+  attachments,
+  onUploadFile,
+  onRemoveAttachment,
   onSave,
   canEdit,
   isSaving,
+  isUploading,
   barColorClass,
   icon,
 }) => {
-  const isDirty = draftValue !== value;
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const isDirty = draftValue !== value || draftNote.trim() !== savedNote.trim();
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await onUploadFile(file);
+  };
 
   return (
     <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
@@ -99,9 +149,35 @@ const MilestoneProgressRow: React.FC<MilestoneRowProps> = ({
         />
       </div>
 
-      {/* Điều khiển cập nhật từng mốc theo quyền */}
+      {/* Ô nhập ghi chú ngắn (tối đa 500 ký tự) */}
+      <div className="space-y-1">
+        <div className="flex items-center justify-between text-[11px]">
+          <span className="font-semibold text-slate-600 flex items-center gap-1">
+            <MessageSquareText className="w-3 h-3 text-slate-400" />
+            <span>Ghi chú mốc tiến độ</span>
+          </span>
+          <span className={cn('text-[10px]', draftNote.length >= 480 ? 'text-amber-600 font-bold' : 'text-slate-400')}>
+            {draftNote.length}/500 ký tự
+          </span>
+        </div>
+        <textarea
+          rows={2}
+          maxLength={500}
+          disabled={!canEdit || isSaving}
+          value={draftNote}
+          onChange={(e) => onNoteChange(e.target.value.slice(0, 500))}
+          placeholder={
+            canEdit
+              ? 'Nhập ghi chú ngắn về tình trạng hồ sơ, vật tư hoặc tiến độ chuyền (tối đa 500 ký tự)...'
+              : 'Chỉ người có quyền cập nhật mới có thể nhập ghi chú'
+          }
+          className="w-full py-1.5 px-2.5 border border-slate-200 rounded-lg text-xs bg-white disabled:bg-slate-100 disabled:text-slate-500 focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 outline-none resize-none"
+        />
+      </div>
+
+      {/* Điều khiển cập nhật phần trăm + Đính kèm file */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[0, 25, 50, 75, 100].map((preset) => (
             <button
               key={preset}
@@ -119,6 +195,29 @@ const MilestoneProgressRow: React.FC<MilestoneRowProps> = ({
               {preset}%
             </button>
           ))}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.gif,image/*,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="hidden"
+            onChange={(e) => void handleFileChange(e)}
+          />
+          <button
+            type="button"
+            disabled={!canEdit || isUploading}
+            onClick={() => fileInputRef.current?.click()}
+            className={cn(
+              'px-2.5 py-1 rounded text-[11px] font-bold border inline-flex items-center gap-1 transition',
+              canEdit
+                ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200'
+                : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+            )}
+            title="Upload file PDF, Excel (.xls, .xlsx) hoặc hình ảnh"
+          >
+            <Paperclip className="w-3 h-3" />
+            <span>{isUploading ? 'Đang tải...' : 'Đính kèm'}</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -156,6 +255,60 @@ const MilestoneProgressRow: React.FC<MilestoneRowProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Danh sách tệp đính kèm */}
+      {attachments.length > 0 && (
+        <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
+          <div className="text-[11px] font-bold text-slate-600">
+            Tệp đã đính kèm ({attachments.length})
+          </div>
+          <div className="space-y-1.5">
+            {attachments.map((att) => (
+              <div
+                key={att.id}
+                className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px]"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  {renderAttachmentIcon(att)}
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-800 truncate max-w-[240px]">
+                      {att.fileName}
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      {att.uploadedByName} • {new Date(att.uploadedAt).toLocaleString('vi-VN')}
+                      {att.fileSize ? ` • ${formatFileSize(att.fileSize)}` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href={att.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download={att.fileName}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition"
+                    title="Xem hoặc tải file xuống"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>Xem / Tải</span>
+                  </a>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => void onRemoveAttachment(att.id)}
+                      className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                      title="Xóa file đính kèm"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -165,6 +318,8 @@ export const MODetailView: React.FC<MODetailViewProps> = ({ moId, onOpenCreateIO
     manufacturingOrders,
     internalOrders,
     updateMODetailedProgress,
+    uploadMOMilestoneAttachment,
+    removeMOMilestoneAttachment,
     setActiveView,
     setSelectedOrderId,
   } = useApp();
@@ -174,6 +329,7 @@ export const MODetailView: React.FC<MODetailViewProps> = ({ moId, onOpenCreateIO
     manufacturingOrders.find((m) => m.id === moId) || manufacturingOrders[0];
 
   const snapshot = getMOProgressSnapshot(mo);
+  const details = mo?.milestoneDetails || {};
 
   const [techDocsDraft, setTechDocsDraft] = useState<number>(snapshot.preparationProgress.technicalDocsProgress);
   const [matFeedbackDraft, setMatFeedbackDraft] = useState<number>(
@@ -187,7 +343,20 @@ export const MODetailView: React.FC<MODetailViewProps> = ({ moId, onOpenCreateIO
   );
   const [prodDraft, setProdDraft] = useState<number>(snapshot.executionProgress.productionProgress);
 
+  const [techDocsNoteDraft, setTechDocsNoteDraft] = useState<string>(details.technicalDocsProgress?.note || '');
+  const [matFeedbackNoteDraft, setMatFeedbackNoteDraft] = useState<string>(
+    details.materialFeedbackProgress?.note || ''
+  );
+  const [matArrivalNoteDraft, setMatArrivalNoteDraft] = useState<string>(
+    details.materialArrivalProgress?.note || ''
+  );
+  const [prodStartNoteDraft, setProdStartNoteDraft] = useState<string>(
+    details.productionStartProgress?.note || ''
+  );
+  const [prodNoteDraft, setProdNoteDraft] = useState<string>(details.productionProgress?.note || '');
+
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [uploadingKey, setUploadingKey] = useState<MOMilestoneKey | null>(null);
   const [feedbackError, setFeedbackError] = useState<string>('');
   const [feedbackSuccess, setFeedbackSuccess] = useState<string>('');
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState<boolean>(false);
@@ -195,11 +364,17 @@ export const MODetailView: React.FC<MODetailViewProps> = ({ moId, onOpenCreateIO
   useEffect(() => {
     if (!mo) return;
     const snap = getMOProgressSnapshot(mo);
+    const md = mo.milestoneDetails || {};
     setTechDocsDraft(snap.preparationProgress.technicalDocsProgress);
     setMatFeedbackDraft(snap.preparationProgress.materialFeedbackProgress);
     setMatArrivalDraft(snap.executionProgress.materialArrivalProgress);
     setProdStartDraft(snap.executionProgress.productionStartProgress);
     setProdDraft(snap.executionProgress.productionProgress);
+    setTechDocsNoteDraft(md.technicalDocsProgress?.note || '');
+    setMatFeedbackNoteDraft(md.materialFeedbackProgress?.note || '');
+    setMatArrivalNoteDraft(md.materialArrivalProgress?.note || '');
+    setProdStartNoteDraft(md.productionStartProgress?.note || '');
+    setProdNoteDraft(md.productionProgress?.note || '');
   }, [mo]);
 
   if (!mo) {
@@ -243,6 +418,39 @@ export const MODetailView: React.FC<MODetailViewProps> = ({ moId, onOpenCreateIO
       setSavingKey(null);
     }
   };
+
+  const handleUploadAttachment = async (
+    milestoneKey: MOMilestoneKey,
+    file: File,
+    noteDraft: string
+  ) => {
+    setFeedbackError('');
+    setFeedbackSuccess('');
+    setUploadingKey(milestoneKey);
+    try {
+      const res = await uploadMOMilestoneAttachment(mo.id, milestoneKey, file, noteDraft);
+      if (!res.success) {
+        setFeedbackError(res.error || 'Không thể tải tệp đính kèm lên.');
+      } else {
+        setFeedbackSuccess(`Đã đính kèm tệp "${file.name}" thành công.`);
+      }
+    } finally {
+      setUploadingKey(null);
+    }
+  };
+
+  const handleRemoveAttachment = async (milestoneKey: MOMilestoneKey, attachmentId: string) => {
+    setFeedbackError('');
+    setFeedbackSuccess('');
+    const res = await removeMOMilestoneAttachment(mo.id, milestoneKey, attachmentId);
+    if (!res.success) {
+      setFeedbackError(res.error || 'Không thể xóa tệp đính kèm.');
+    } else {
+      setFeedbackSuccess('Đã xóa tệp đính kèm.');
+    }
+  };
+
+  const progressHistory = mo.progressHistory || [];
 
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
@@ -499,41 +707,73 @@ export const MODetailView: React.FC<MODetailViewProps> = ({ moId, onOpenCreateIO
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <MilestoneProgressRow
+            milestoneKey="technicalDocsProgress"
             label="Tiến độ ra hồ sơ sản xuất (technicalDocsProgress)"
             subtitle="Bản vẽ thi công, BOM vật tư, quy trình công nghệ"
             weightLabel="Trọng số 15%"
             value={snapshot.preparationProgress.technicalDocsProgress}
             draftValue={techDocsDraft}
             onDraftChange={setTechDocsDraft}
+            savedNote={details.technicalDocsProgress?.note || ''}
+            draftNote={techDocsNoteDraft}
+            onNoteChange={setTechDocsNoteDraft}
+            attachments={details.technicalDocsProgress?.attachments || []}
+            onUploadFile={(file) =>
+              handleUploadAttachment('technicalDocsProgress', file, techDocsNoteDraft)
+            }
+            onRemoveAttachment={(attId) =>
+              handleRemoveAttachment('technicalDocsProgress', attId)
+            }
             onSave={() =>
               handleSaveMilestone(
                 'techDocs',
-                { preparationProgress: { technicalDocsProgress: techDocsDraft } },
+                {
+                  milestoneKey: 'technicalDocsProgress',
+                  note: techDocsNoteDraft,
+                  preparationProgress: { technicalDocsProgress: techDocsDraft },
+                },
                 'Tiến độ ra hồ sơ sản xuất'
               )
             }
             canEdit={perms.canEditTechDocs}
             isSaving={savingKey === 'techDocs'}
+            isUploading={uploadingKey === 'technicalDocsProgress'}
             barColorClass="bg-blue-600"
             icon={<FileText className="w-4 h-4 text-blue-600" />}
           />
 
           <MilestoneProgressRow
+            milestoneKey="materialFeedbackProgress"
             label="Tiến độ phản hồi vật tư (materialFeedbackProgress)"
             subtitle="Kiểm tra tồn kho, xác nhận đặt hàng & tiến độ cấp VT"
             weightLabel="Trọng số 25%"
             value={snapshot.preparationProgress.materialFeedbackProgress}
             draftValue={matFeedbackDraft}
             onDraftChange={setMatFeedbackDraft}
+            savedNote={details.materialFeedbackProgress?.note || ''}
+            draftNote={matFeedbackNoteDraft}
+            onNoteChange={setMatFeedbackNoteDraft}
+            attachments={details.materialFeedbackProgress?.attachments || []}
+            onUploadFile={(file) =>
+              handleUploadAttachment('materialFeedbackProgress', file, matFeedbackNoteDraft)
+            }
+            onRemoveAttachment={(attId) =>
+              handleRemoveAttachment('materialFeedbackProgress', attId)
+            }
             onSave={() =>
               handleSaveMilestone(
                 'matFeedback',
-                { preparationProgress: { materialFeedbackProgress: matFeedbackDraft } },
+                {
+                  milestoneKey: 'materialFeedbackProgress',
+                  note: matFeedbackNoteDraft,
+                  preparationProgress: { materialFeedbackProgress: matFeedbackDraft },
+                },
                 'Tiến độ phản hồi vật tư'
               )
             }
             canEdit={perms.canEditMaterialFeedback}
             isSaving={savingKey === 'matFeedback'}
+            isUploading={uploadingKey === 'materialFeedbackProgress'}
             barColorClass="bg-indigo-600"
             icon={<PackageCheck className="w-4 h-4 text-indigo-600" />}
           />
@@ -568,63 +808,181 @@ export const MODetailView: React.FC<MODetailViewProps> = ({ moId, onOpenCreateIO
 
         <div className="grid grid-cols-1 gap-4">
           <MilestoneProgressRow
+            milestoneKey="materialArrivalProgress"
             label="Tiến độ vật tư về (materialArrivalProgress)"
             subtitle="Vật tư chính, phôi thép & phụ kiện đã tập kết tại xưởng"
             value={snapshot.executionProgress.materialArrivalProgress}
             draftValue={matArrivalDraft}
             onDraftChange={setMatArrivalDraft}
+            savedNote={details.materialArrivalProgress?.note || ''}
+            draftNote={matArrivalNoteDraft}
+            onNoteChange={setMatArrivalNoteDraft}
+            attachments={details.materialArrivalProgress?.attachments || []}
+            onUploadFile={(file) =>
+              handleUploadAttachment('materialArrivalProgress', file, matArrivalNoteDraft)
+            }
+            onRemoveAttachment={(attId) =>
+              handleRemoveAttachment('materialArrivalProgress', attId)
+            }
             onSave={() =>
               handleSaveMilestone(
                 'matArrival',
-                { executionProgress: { materialArrivalProgress: matArrivalDraft } },
+                {
+                  milestoneKey: 'materialArrivalProgress',
+                  note: matArrivalNoteDraft,
+                  executionProgress: { materialArrivalProgress: matArrivalDraft },
+                },
                 'Tiến độ vật tư về'
               )
             }
             canEdit={perms.canEditExecution}
             isSaving={savingKey === 'matArrival'}
+            isUploading={uploadingKey === 'materialArrivalProgress'}
             barColorClass="bg-cyan-600"
             icon={<Truck className="w-4 h-4 text-cyan-600" />}
           />
 
           <MilestoneProgressRow
+            milestoneKey="productionStartProgress"
             label="Tiến độ triển khai sản xuất (productionStartProgress)"
             subtitle="Lên khuôn gá, lập trình CNC, bàn giao chuyền sản xuất"
             value={snapshot.executionProgress.productionStartProgress}
             draftValue={prodStartDraft}
             onDraftChange={setProdStartDraft}
+            savedNote={details.productionStartProgress?.note || ''}
+            draftNote={prodStartNoteDraft}
+            onNoteChange={setProdStartNoteDraft}
+            attachments={details.productionStartProgress?.attachments || []}
+            onUploadFile={(file) =>
+              handleUploadAttachment('productionStartProgress', file, prodStartNoteDraft)
+            }
+            onRemoveAttachment={(attId) =>
+              handleRemoveAttachment('productionStartProgress', attId)
+            }
             onSave={() =>
               handleSaveMilestone(
                 'prodStart',
-                { executionProgress: { productionStartProgress: prodStartDraft } },
+                {
+                  milestoneKey: 'productionStartProgress',
+                  note: prodStartNoteDraft,
+                  executionProgress: { productionStartProgress: prodStartDraft },
+                },
                 'Tiến độ triển khai sản xuất'
               )
             }
             canEdit={perms.canEditExecution}
             isSaving={savingKey === 'prodStart'}
+            isUploading={uploadingKey === 'productionStartProgress'}
             barColorClass="bg-amber-500"
             icon={<PlayCircle className="w-4 h-4 text-amber-600" />}
           />
 
           <MilestoneProgressRow
+            milestoneKey="productionProgress"
             label="Tiến độ sản xuất (productionProgress)"
             subtitle="Gia công, hàn tổ hợp, sơn hoàn thiện và KCS xuất xưởng"
             weightLabel="Trọng số 60%"
             value={snapshot.executionProgress.productionProgress}
             draftValue={prodDraft}
             onDraftChange={setProdDraft}
+            savedNote={details.productionProgress?.note || ''}
+            draftNote={prodNoteDraft}
+            onNoteChange={setProdNoteDraft}
+            attachments={details.productionProgress?.attachments || []}
+            onUploadFile={(file) =>
+              handleUploadAttachment('productionProgress', file, prodNoteDraft)
+            }
+            onRemoveAttachment={(attId) =>
+              handleRemoveAttachment('productionProgress', attId)
+            }
             onSave={() =>
               handleSaveMilestone(
                 'prodProgress',
-                { executionProgress: { productionProgress: prodDraft } },
+                {
+                  milestoneKey: 'productionProgress',
+                  note: prodNoteDraft,
+                  executionProgress: { productionProgress: prodDraft },
+                },
                 'Tiến độ sản xuất'
               )
             }
             canEdit={perms.canEditExecution}
             isSaving={savingKey === 'prodProgress'}
+            isUploading={uploadingKey === 'productionProgress'}
             barColorClass="bg-emerald-600"
             icon={<Cog className="w-4 h-4 text-emerald-600" />}
           />
         </div>
+      </div>
+
+      {/* Section 3: Lịch sử cập nhật mốc tiến độ */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <History className="w-4 h-4 text-slate-600" />
+            <h2 className="text-sm font-bold text-slate-900">
+              3. Lịch Sử Cập Nhật Tiến Độ, Ghi Chú &amp; Đính Kèm ({progressHistory.length})
+            </h2>
+          </div>
+        </div>
+
+        {progressHistory.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-400">
+            Chưa có lịch sử cập nhật chi tiết nào cho Lệnh sản xuất này.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-100/80 text-slate-600 font-bold border-b border-slate-200 text-[11px] uppercase">
+                  <th className="py-3 px-4">Thời gian</th>
+                  <th className="py-3 px-4">Người cập nhật</th>
+                  <th className="py-3 px-4">Mốc tiến độ</th>
+                  <th className="py-3 px-4">Thay đổi</th>
+                  <th className="py-3 px-4">Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {progressHistory.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50">
+                    <td className="py-3 px-4 whitespace-nowrap text-[11px] font-mono text-slate-500">
+                      {new Date(item.updatedAt).toLocaleString('vi-VN')}
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <div className="font-semibold text-slate-800">{item.updatedByName}</div>
+                      <div className="text-[10px] text-slate-400">{item.updatedByRole}</div>
+                    </td>
+                    <td className="py-3 px-4 font-semibold text-slate-800">
+                      {item.milestoneLabel}
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      {item.actionType === 'ATTACHMENT_ADDED' ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold text-[11px]">
+                          <Paperclip className="w-3 h-3" />
+                          Đính kèm: {item.attachmentName}
+                        </span>
+                      ) : item.actionType === 'ATTACHMENT_REMOVED' ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-[11px]">
+                          <Trash2 className="w-3 h-3" />
+                          Xóa file: {item.attachmentName}
+                        </span>
+                      ) : (
+                        <span className="font-bold">
+                          <span className="text-slate-400">{item.oldValue}%</span>{' '}
+                          <span className="text-slate-400">➔</span>{' '}
+                          <span className="text-emerald-700">{item.newValue}%</span>
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-[11px] text-slate-600 max-w-sm">
+                      {item.note ? item.note : <span className="text-slate-400">—</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <RequestMOAdjustmentModal
