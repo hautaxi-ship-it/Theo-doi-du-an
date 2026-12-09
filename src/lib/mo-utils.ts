@@ -303,6 +303,80 @@ export function getMOProgressPermissions(
   };
 }
 
+export interface ProgressWarningMeta {
+  level: 'danger' | 'warning' | 'success';
+  label: string;
+  badgeClass: string;
+  barClass: string;
+  textClass: string;
+  hexBg: string;
+  hexProgress: string;
+}
+
+/**
+ * Màu cảnh báo tiến độ LSX:
+ * - Đỏ: < 50%
+ * - Vàng: 50% - 80%
+ * - Xanh: > 80%
+ */
+export function getProgressWarningMeta(percent: number): ProgressWarningMeta {
+  const val = Number(percent) || 0;
+  if (val < 50) {
+    return {
+      level: 'danger',
+      label: 'Cảnh báo chậm (<50%)',
+      badgeClass: 'bg-rose-100 text-rose-800 border-rose-300',
+      barClass: 'bg-rose-500',
+      textClass: 'text-rose-700',
+      hexBg: '#fecdd3',
+      hexProgress: '#e11d48',
+    };
+  }
+  if (val <= 80) {
+    return {
+      level: 'warning',
+      label: 'Đang theo dõi (50-80%)',
+      badgeClass: 'bg-amber-100 text-amber-800 border-amber-300',
+      barClass: 'bg-amber-500',
+      textClass: 'text-amber-700',
+      hexBg: '#fde68a',
+      hexProgress: '#d97706',
+    };
+  }
+  return {
+    level: 'success',
+    label: 'Tốt (>80%)',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+    barClass: 'bg-emerald-500',
+    textClass: 'text-emerald-700',
+    hexBg: '#a7f3d0',
+    hexProgress: '#059669',
+  };
+}
+
+/**
+ * Chỉ hiển thị trên Dashboard Tiến độ các LSX:
+ * - Chưa hoàn thành, HOẶC
+ * - Hoàn thành trong vòng 30 ngày gần nhất
+ */
+export function isMOVisibleInProgressDashboard(
+  mo: ManufacturingOrder,
+  referenceNow: Date = new Date()
+): boolean {
+  const snapshot = getMOProgressSnapshot(mo);
+  const isCompleted = mo.status === 'HOAN_THANH' || snapshot.phaseStatus === 'HOAN_THANH';
+  if (!isCompleted) return true;
+
+  const refDateStr = mo.actualEndDate || mo.updatedAt || mo.targetEndDate || mo.createdAt;
+  if (!refDateStr) return true;
+
+  const refTime = new Date(refDateStr).getTime();
+  if (Number.isNaN(refTime)) return true;
+
+  const diffDays = (referenceNow.getTime() - refTime) / (1000 * 60 * 60 * 24);
+  return diffDays <= 30;
+}
+
 /**
  * Gợi ý mã dòng sản phẩm mặc định dựa trên thông tin PO cha
  */

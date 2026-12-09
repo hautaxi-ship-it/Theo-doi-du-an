@@ -17,6 +17,7 @@ import {
   Building2,
   Users,
   LogOut,
+  BarChart3,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -205,6 +206,42 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenFirebaseConfig }) => {
             </button>
           );
         })}
+
+        {/* Link tới Dashboard Tiến độ & Biểu đồ Gantt (/progress-dashboard) */}
+        <button
+          onClick={() => router.push('/progress-dashboard')}
+          className={cn(
+            'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all group text-left',
+            pathname === '/progress-dashboard'
+              ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25 font-semibold'
+              : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+          )}
+        >
+          <div className="flex items-center gap-3">
+            <BarChart3
+              className={cn(
+                'w-4 h-4 transition-transform group-hover:scale-110',
+                pathname === '/progress-dashboard' ? 'text-white' : 'text-sky-400'
+              )}
+            />
+            <div>
+              <span>Dashboard Tiến độ</span>
+              <div className="text-[10px] text-slate-400 font-normal leading-tight">
+                Tổng hợp LSX &amp; Gantt
+              </div>
+            </div>
+          </div>
+          <span
+            className={cn(
+              'text-[10px] px-1.5 py-0.5 rounded font-bold',
+              pathname === '/progress-dashboard'
+                ? 'bg-white/20 text-white'
+                : 'bg-sky-500/20 text-sky-300'
+            )}
+          >
+            GANTT
+          </span>
+        </button>
 
         {/* Menu Quản lý người dùng - CHỈ HIỆN KHI USER LÀ ADMIN HOẶC KẾ HOẠCH KHỐI */}
         {canManageUsers && (
