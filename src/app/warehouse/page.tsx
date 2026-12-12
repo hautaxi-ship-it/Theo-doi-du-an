@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useState, useEffect, useMemo } from 'react';
+import React, { Suspense, useState, useEffect, useMemo, useDeferredValue } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import { useApp } from '@/context/AppContext';
@@ -8,8 +8,8 @@ import {
   WAREHOUSE_SHEET_ID,
   WAREHOUSE_SHEET_NAME,
   exportWarehouseAlertsToExcel,
+  filterWarehouseStockItems,
   getWarehouseThreshold,
-  isWarehouseItemLowStock,
 } from '@/lib/warehouse-utils';
 import { cn } from '@/lib/utils';
 import {
@@ -23,6 +23,11 @@ import {
   Loader2,
   CheckCircle2,
   ExternalLink,
+  Filter,
+  RotateCcw,
+  ChevronUp,
+  ChevronDown,
+  X,
 } from 'lucide-react';
 
 const PAGE_SIZE = 50;
@@ -43,11 +48,21 @@ function WarehousePageContent() {
     updateWarehouseThresholds,
   } = useApp();
 
-  const [search, setSearch] = useState(initialSearch);
-  const [filterWarehouse, setFilterWarehouse] = useState('ALL');
+  // Bộ lọc 6 cột hoạt động đồng thời (AND) trên dữ liệu đã tải về
+  const [filterCode, setFilterCode] = useState(initialSearch);
+  const [filterName, setFilterName] = useState('');
   const [filterGrade, setFilterGrade] = useState('ALL');
+  const [thicknessMin, setThicknessMin] = useState('');
+  const [thicknessMax, setThicknessMax] = useState('');
+  const [filterWarehouse, setFilterWarehouse] = useState('ALL');
   const [onlyAlerts, setOnlyAlerts] = useState(initialAlertOnly);
+  const [filtersExpanded, setFiltersExpanded] = useState(true);
   const [page, setPage] = useState(1);
+
+  const deferredCode = useDeferredValue(filterCode);
+  const deferredName = useDeferredValue(filterName);
+  const deferredThicknessMin = useDeferredValue(thicknessMin);
+  const deferredThicknessMax = useDeferredValue(thicknessMax);
 
   // Cấu hình ngưỡng tối thiểu mặc định & theo từng mã vật tư
   const [defaultMinInput, setDefaultMinInput] = useState<number>(
@@ -60,7 +75,7 @@ function WarehousePageContent() {
   }, [warehouseThresholds.defaultMinQty]);
 
   useEffect(() => {
-    if (initialSearch) setSearch(initialSearch);
+    if (initialSearch) setFilterCode(initialSearch);
     if (initialAlertOnly) setOnlyAlerts(true);
   }, [initialSearch, initialAlertOnly]);
 
@@ -80,28 +95,69 @@ function WarehousePageContent() {
     [warehouseStock]
   );
 
-  const filteredItems = useMemo(() => {
-    return warehouseStock.filter((item) => {
-      if (filterWarehouse !== 'ALL' && item.warehouse !== filterWarehouse) return false;
-      if (filterGrade !== 'ALL' && item.materialGrade !== filterGrade) return false;
-      if (onlyAlerts && !isWarehouseItemLowStock(item, warehouseThresholds)) return false;
+  const filteredItems = useMemo(
+    () =>
+      filterWarehouseStockItems(
+        warehouseStock,
+        {
+          materialCode: deferredCode,
+          materialName: deferredName,
+          materialGrade: filterGrade,
+          thicknessMin: deferredThicknessMin,
+          thicknessMax: deferredThicknessMax,
+          warehouse: filterWarehouse,
+          onlyAlerts,
+        },
+        warehouseThresholds
+      ),
+    [
+      warehouseStock,
+      deferredCode,
+      deferredName,
+      filterGrade,
+      deferredThicknessMin,
+      deferredThicknessMax,
+      filterWarehouse,
+      onlyAlerts,
+      warehouseThresholds,
+    ]
+  );
 
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        const match =
-          item.materialCode.toLowerCase().includes(q) ||
-          item.materialName.toLowerCase().includes(q) ||
-          item.materialGrade.toLowerCase().includes(q) ||
-          item.warehouse.toLowerCase().includes(q);
-        if (!match) return false;
-      }
-      return true;
-    });
-  }, [warehouseStock, filterWarehouse, filterGrade, onlyAlerts, search, warehouseThresholds]);
+  const activeFilterCount = useMemo(
+    () =>
+      [
+        filterCode.trim() !== '',
+        filterName.trim() !== '',
+        filterGrade !== 'ALL',
+        thicknessMin.trim() !== '' || thicknessMax.trim() !== '',
+        filterWarehouse !== 'ALL',
+        onlyAlerts,
+      ].filter(Boolean).length,
+    [filterCode, filterName, filterGrade, thicknessMin, thicknessMax, filterWarehouse, onlyAlerts]
+  );
+
+  const handleResetFilters = () => {
+    setFilterCode('');
+    setFilterName('');
+    setFilterGrade('ALL');
+    setThicknessMin('');
+    setThicknessMax('');
+    setFilterWarehouse('ALL');
+    setOnlyAlerts(false);
+    setPage(1);
+  };
 
   useEffect(() => {
     setPage(1);
-  }, [filterWarehouse, filterGrade, onlyAlerts, search]);
+  }, [
+    deferredCode,
+    deferredName,
+    filterGrade,
+    deferredThicknessMin,
+    deferredThicknessMax,
+    filterWarehouse,
+    onlyAlerts,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
   const pagedItems = filteredItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -308,56 +364,205 @@ function WarehousePageContent() {
         </button>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={filterWarehouse}
-            onChange={(e) => setFilterWarehouse(e.target.value)}
-            className="py-1.5 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium outline-none"
-          >
-            <option value="ALL">Tất cả kho ({warehouseOptions.length})</option>
-            {warehouseOptions.map((w) => (
-              <option key={w} value={w}>
-                Kho: {w}
-              </option>
-            ))}
-          </select>
+      {/* Collapsible Multi-Column Filters (AND) */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
+              <Filter className="w-3.5 h-3.5 text-blue-600" />
+              <span>Bộ lọc nhiều cột</span>
+            </span>
+            {activeFilterCount > 0 ? (
+              <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">
+                Đang áp dụng {activeFilterCount} điều kiện (AND)
+              </span>
+            ) : (
+              <span className="text-[11px] text-slate-400">Hiển thị toàn bộ dữ liệu đã tải</span>
+            )}
+            <span className="text-[11px] text-slate-500">
+              • Kết quả: <b>{filteredItems.length}</b> / {warehouseStock.length} dòng
+            </span>
+          </div>
 
-          <select
-            value={filterGrade}
-            onChange={(e) => setFilterGrade(e.target.value)}
-            className="py-1.5 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium outline-none"
-          >
-            <option value="ALL">Tất cả vật liệu ({gradeOptions.length})</option>
-            {gradeOptions.map((g) => (
-              <option key={g} value={g}>
-                Vật liệu: {g}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={activeFilterCount === 0}
+              onClick={handleResetFilters}
+              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed transition"
+              title="Đặt lại tất cả bộ lọc về mặc định"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Xóa bộ lọc</span>
+            </button>
 
-          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 text-xs font-bold text-rose-800 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={onlyAlerts}
-              onChange={(e) => setOnlyAlerts(e.target.checked)}
-              className="rounded border-rose-300 text-rose-600"
-            />
-            <span>Chỉ hiện vật tư cảnh báo ({warehouseAlertCount})</span>
-          </label>
+            <button
+              type="button"
+              onClick={() => setFiltersExpanded((prev) => !prev)}
+              aria-expanded={filtersExpanded}
+              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1 transition"
+            >
+              {filtersExpanded ? (
+                <>
+                  <ChevronUp className="w-3.5 h-3.5" />
+                  <span>Thu gọn</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                  <span>Mở bộ lọc</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Tìm mã VT, tên, vật liệu, kho..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs w-64 focus:ring-2 focus:ring-blue-500/20 outline-none"
-          />
-        </div>
+        {filtersExpanded && (
+          <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:flex xl:flex-nowrap xl:items-end gap-2.5">
+            {/* 1. Mã vật tư (tìm kiếm gần đúng) */}
+            <div className="xl:w-[155px] xl:shrink-0 space-y-1">
+              <label className="block text-[11px] font-bold text-slate-600">
+                Mã vật tư (B)
+              </label>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Tìm gần đúng mã..."
+                  value={filterCode}
+                  onChange={(e) => setFilterCode(e.target.value)}
+                  className="w-full h-[34px] pl-8 pr-7 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-blue-500/20 outline-none"
+                />
+                {filterCode && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterCode('')}
+                    aria-label="Xóa lọc mã vật tư"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* 2. Tên vật tư (tìm kiếm gần đúng) */}
+            <div className="xl:flex-1 xl:min-w-[155px] space-y-1">
+              <label className="block text-[11px] font-bold text-slate-600">
+                Tên vật tư (C)
+              </label>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Tìm gần đúng tên VT..."
+                  value={filterName}
+                  onChange={(e) => setFilterName(e.target.value)}
+                  className="w-full h-[34px] pl-8 pr-7 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-blue-500/20 outline-none"
+                />
+                {filterName && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterName('')}
+                    aria-label="Xóa lọc tên vật tư"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* 3. Vật liệu (dropdown) */}
+            <div className="xl:w-[155px] xl:shrink-0 space-y-1">
+              <label className="block text-[11px] font-bold text-slate-600">
+                Vật liệu (D)
+              </label>
+              <select
+                value={filterGrade}
+                onChange={(e) => setFilterGrade(e.target.value)}
+                className="w-full h-[34px] px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium outline-none"
+              >
+                <option value="ALL">Tất cả ({gradeOptions.length})</option>
+                {gradeOptions.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 4. Dày (khoảng từ - đến) */}
+            <div className="xl:w-[156px] xl:shrink-0 space-y-1">
+              <label className="block text-[11px] font-bold text-slate-600">
+                Dày (G) từ - đến
+              </label>
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  step="any"
+                  min={0}
+                  placeholder="Từ"
+                  value={thicknessMin}
+                  onChange={(e) => setThicknessMin(e.target.value)}
+                  className="w-full h-[34px] px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-center focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  aria-label="Độ dày tối thiểu"
+                />
+                <span className="text-slate-400 text-xs font-bold shrink-0">-</span>
+                <input
+                  type="number"
+                  step="any"
+                  min={0}
+                  placeholder="Đến"
+                  value={thicknessMax}
+                  onChange={(e) => setThicknessMax(e.target.value)}
+                  className="w-full h-[34px] px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-center focus:ring-2 focus:ring-blue-500/20 outline-none"
+                  aria-label="Độ dày tối đa"
+                />
+              </div>
+            </div>
+
+            {/* 5. Kho (dropdown) */}
+            <div className="xl:w-[155px] xl:shrink-0 space-y-1">
+              <label className="block text-[11px] font-bold text-slate-600">Kho (R)</label>
+              <select
+                value={filterWarehouse}
+                onChange={(e) => setFilterWarehouse(e.target.value)}
+                className="w-full h-[34px] px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium outline-none"
+              >
+                <option value="ALL">Tất cả ({warehouseOptions.length})</option>
+                {warehouseOptions.map((w) => (
+                  <option key={w} value={w}>
+                    {w}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 6. Cảnh báo (checkbox) */}
+            <div className="xl:shrink-0 space-y-1">
+              <span className="hidden xl:block text-[11px] font-bold text-slate-600 select-none">
+                Cảnh báo
+              </span>
+              <label
+                className={cn(
+                  'h-[34px] inline-flex items-center gap-2 px-2.5 rounded-lg border text-xs font-bold cursor-pointer select-none whitespace-nowrap w-full xl:w-auto transition',
+                  onlyAlerts
+                    ? 'border-rose-400 bg-rose-100/80 text-rose-900'
+                    : 'border-rose-200 bg-rose-50/70 text-rose-800 hover:bg-rose-100/60'
+                )}
+              >
+                <input
+                  type="checkbox"
+                  checked={onlyAlerts}
+                  onChange={(e) => setOnlyAlerts(e.target.checked)}
+                  className="rounded border-rose-300 text-rose-600"
+                />
+                <span>Chỉ hiện vật tư dưới ngưỡng ({warehouseAlertCount})</span>
+              </label>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Table */}
@@ -463,9 +668,21 @@ function WarehousePageContent() {
               {pagedItems.length === 0 && !warehouseLoading && (
                 <tr>
                   <td colSpan={9} className="py-10 text-center text-xs text-slate-400">
-                    {warehouseStock.length === 0
-                      ? 'Chưa có dữ liệu tồn kho.'
-                      : 'Không tìm thấy vật tư nào khớp bộ lọc.'}
+                    <div>
+                      {warehouseStock.length === 0
+                        ? 'Chưa có dữ liệu tồn kho.'
+                        : 'Không tìm thấy vật tư nào khớp bộ lọc.'}
+                    </div>
+                    {warehouseStock.length > 0 && activeFilterCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleResetFilters}
+                        className="mt-2.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Xóa bộ lọc</span>
+                      </button>
+                    )}
                   </td>
                 </tr>
               )}

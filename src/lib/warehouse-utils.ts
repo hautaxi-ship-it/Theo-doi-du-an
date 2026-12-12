@@ -409,3 +409,87 @@ export async function parseMOFeedbackImportExcel(
 
   return results;
 }
+
+export interface WarehouseFilterCriteria {
+  materialCode: string;
+  materialName: string;
+  materialGrade: string;
+  thicknessMin: string;
+  thicknessMax: string;
+  warehouse: string;
+  onlyAlerts: boolean;
+}
+
+/** Chuẩn hóa chuỗi tiếng Việt không dấu, chữ thường để tìm kiếm gần đúng. */
+export function normalizeWarehouseSearchText(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function buildSearchTokens(query: string): string[] {
+  const norm = normalizeWarehouseSearchText(query);
+  return norm ? norm.split(/\s+/).filter(Boolean) : [];
+}
+
+function matchesSearchTokens(target: string, tokens: string[]): boolean {
+  if (tokens.length === 0) return true;
+  const normTarget = normalizeWarehouseSearchText(target);
+  const compactTarget = normTarget.replace(/[\s\-_./,]+/g, '');
+  return tokens.every((tk) => {
+    if (normTarget.includes(tk)) return true;
+    const compactTk = tk.replace(/[\s\-_./,]+/g, '');
+    return compactTk.length > 0 && compactTarget.includes(compactTk);
+  });
+}
+
+/** Kiểm tra tìm kiếm gần đúng (không dấu, đa từ khóa, bỏ qua dấu gạch/khoảng trắng ở mã). */
+export function fuzzyMatchWarehouseText(target: string, query: string): boolean {
+  return matchesSearchTokens(target, buildSearchTokens(query));
+}
+
+export function parseOptionalFilterNumber(value: string): number | null {
+  const trimmed = value.trim().replace(',', '.');
+  if (!trimmed) return null;
+  const num = Number(trimmed);
+  return Number.isFinite(num) ? num : null;
+}
+
+/**
+ * Lọc danh sách tồn kho cục bộ theo nhiều cột đồng thời (AND),
+ * hoàn toàn trên dữ liệu đã tải về.
+ */
+export function filterWarehouseStockItems(
+  items: WarehouseStockItem[],
+  criteria: WarehouseFilterCriteria,
+  thresholds?: WarehouseThresholdConfig | null
+): WarehouseStockItem[] {
+  const codeTokens = buildSearchTokens(criteria.materialCode);
+  const nameTokens = buildSearchTokens(criteria.materialName);
+  const minThickness = parseOptionalFilterNumber(criteria.thicknessMin);
+  const maxThickness = parseOptionalFilterNumber(criteria.thicknessMax);
+  const hasThicknessRange = minThickness !== null || maxThickness !== null;
+
+  return items.filter((item) => {
+    if (criteria.warehouse !== 'ALL' && item.warehouse !== criteria.warehouse) return false;
+    if (criteria.materialGrade !== 'ALL' && item.materialGrade !== criteria.materialGrade) {
+      return false;
+    }
+    if (criteria.onlyAlerts && !isWarehouseItemLowStock(item, thresholds)) return false;
+
+    if (hasThicknessRange) {
+      const thickness = item.thicknessNum ?? parseThicknessNumber(item.thicknessRaw);
+      if (thickness === null) return false;
+      if (minThickness !== null && thickness < minThickness) return false;
+      if (maxThickness !== null && thickness > maxThickness) return false;
+    }
+
+    if (codeTokens.length > 0 && !matchesSearchTokens(item.materialCode, codeTokens)) return false;
+    if (nameTokens.length > 0 && !matchesSearchTokens(item.materialName, nameTokens)) return false;
+
+    return true;
+  });
+}
