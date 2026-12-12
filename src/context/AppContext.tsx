@@ -174,6 +174,10 @@ interface AppContextType {
   saveMaterialFeedbackItem: (
     item: Partial<MOMaterialFeedbackItem> & { moId: string }
   ) => Promise<{ success: boolean; error?: string }>;
+  saveMaterialFeedbackBatch: (
+    moId: string,
+    items: Array<Partial<MOMaterialFeedbackItem>>
+  ) => Promise<{ success: boolean; savedCount: number; error?: string }>;
   deleteMaterialFeedbackItem: (id: string) => Promise<void>;
   importMaterialFeedbackConfirmations: (
     moId: string,
@@ -2230,34 +2234,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
-  const saveMaterialFeedbackItem = async (
-    itemData: Partial<MOMaterialFeedbackItem> & { moId: string }
-  ): Promise<{ success: boolean; error?: string }> => {
-    const targetMO = manufacturingOrders.find((m) => m.id === itemData.moId);
-    if (!targetMO) {
-      return { success: false, error: 'Không tìm thấy Lệnh sản xuất.' };
-    }
+  const buildMaterialFeedbackPayload = (
+    targetMO: ManufacturingOrder,
+    itemData: Partial<MOMaterialFeedbackItem>,
+    existing: MOMaterialFeedbackItem | undefined,
+    now: string,
+    idxOffset = 0
+  ): MOMaterialFeedbackItem => {
+    const id = existing
+      ? existing.id
+      : firestoreDb && isFirebaseActive
+      ? generateFirestoreId(firestoreDb, COLLECTIONS.MATERIAL_FEEDBACKS)
+      : `fb-${Date.now()}-${idxOffset}-${Math.random().toString(36).slice(2, 5)}`;
 
-    const perms = getMOProgressPermissions(targetMO, internalOrders, userProfile);
-    if (!perms.canEditMaterialFeedback) {
-      return {
-        success: false,
-        error: perms.roleDeniedReason || 'Bạn không có quyền cập nhật Phản hồi vật tư cho LSX này.',
-      };
-    }
-
-    const now = new Date().toISOString();
-    const isUpdate = Boolean(itemData.id && materialFeedbacks.some((f) => f.id === itemData.id));
-    const existing = isUpdate ? materialFeedbacks.find((f) => f.id === itemData.id) : undefined;
-
-    const id =
-      isUpdate && itemData.id
-        ? itemData.id
-        : firestoreDb && isFirebaseActive
-        ? generateFirestoreId(firestoreDb, COLLECTIONS.MATERIAL_FEEDBACKS)
-        : `fb-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-
-    const payload: MOMaterialFeedbackItem = {
+    return {
       id,
       moId: targetMO.id,
       moCode: targetMO.moCode,
@@ -2285,9 +2275,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updatedAt: now,
       createdAt: existing?.createdAt || now,
     };
+  };
 
-    const nextList = isUpdate
-      ? materialFeedbacks.map((f) => (f.id === id ? payload : f))
+  const saveMaterialFeedbackItem = async (
+    itemData: Partial<MOMaterialFeedbackItem> & { moId: string }
+  ): Promise<{ success: boolean; error?: string }> => {
+    const targetMO = manufacturingOrders.find((m) => m.id === itemData.moId);
+    if (!targetMO) {
+      return { success: false, error: 'Không tìm thấy Lệnh sản xuất.' };
+    }
+
+    const perms = getMOProgressPermissions(targetMO, internalOrders, userProfile);
+    if (!perms.canEditMaterialFeedback) {
+      return {
+        success: false,
+        error: perms.roleDeniedReason || 'Bạn không có quyền cập nhật Phản hồi vật tư cho LSX này.',
+      };
+    }
+
+    const now = new Date().toISOString();
+    const existing = itemData.id ? materialFeedbacks.find((f) => f.id === itemData.id) : undefined;
+    const payload = buildMaterialFeedbackPayload(targetMO, itemData, existing, now);
+
+    const nextList = existing
+      ? materialFeedbacks.map((f) => (f.id === payload.id ? payload : f))
       : [payload, ...materialFeedbacks];
 
     if (firestoreDb && isFirebaseActive) {
@@ -2307,6 +2318,70 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     await syncMaterialFeedbackProgressForMO(targetMO.id, nextList);
     return { success: true };
+  };
+
+  const saveMaterialFeedbackBatch = async (
+    moId: string,
+    itemsToSave: Array<Partial<MOMaterialFeedbackItem>>
+  ): Promise<{ success: boolean; savedCount: number; error?: string }> => {
+    if (itemsToSave.length === 0) return { success: true, savedCount: 0 };
+
+    const targetMO = manufacturingOrders.find((m) => m.id === moId);
+    if (!targetMO) {
+      return { success: false, savedCount: 0, error: 'Không tìm thấy Lệnh sản xuất.' };
+    }
+
+    const perms = getMOProgressPermissions(targetMO, internalOrders, userProfile);
+    if (!perms.canEditMaterialFeedback) {
+      return {
+        success: false,
+        savedCount: 0,
+        error: perms.roleDeniedReason || 'Bạn không có quyền cập nhật Phản hồi vật tư cho LSX này.',
+      };
+    }
+
+    const now = new Date().toISOString();
+    let workingList = [...materialFeedbacks];
+    const payloads: MOMaterialFeedbackItem[] = [];
+
+    itemsToSave.forEach((itemData, idx) => {
+      const codeUpper = (itemData.materialCode || '').trim().toUpperCase();
+      const existing = workingList.find(
+        (f) =>
+          f.moId === moId &&
+          ((itemData.id && f.id === itemData.id) ||
+            (codeUpper && f.materialCode.trim().toUpperCase() === codeUpper))
+      );
+
+      const payload = buildMaterialFeedbackPayload(targetMO, itemData, existing, now, idx);
+      payloads.push(payload);
+
+      if (existing) {
+        workingList = workingList.map((f) => (f.id === payload.id ? payload : f));
+      } else {
+        workingList = [payload, ...workingList];
+      }
+    });
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await Promise.all(
+          payloads.map((payload) => saveDocument(firestoreDb, COLLECTIONS.MATERIAL_FEEDBACKS, payload))
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu danh sách BOM vào Firestore';
+        setError(`Không thể lưu danh sách Phản hồi vật tư lên Firestore: ${msg}`);
+        return { success: false, savedCount: 0, error: msg };
+      }
+    } else {
+      setMaterialFeedbacks(() => {
+        persistLocal('mo_material_feedbacks', workingList);
+        return workingList;
+      });
+    }
+
+    await syncMaterialFeedbackProgressForMO(targetMO.id, workingList);
+    return { success: true, savedCount: payloads.length };
   };
 
   const deleteMaterialFeedbackItem = async (id: string) => {
@@ -2735,6 +2810,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addMaterialItem,
         updateMaterialItem,
         saveMaterialFeedbackItem,
+        saveMaterialFeedbackBatch,
         deleteMaterialFeedbackItem,
         importMaterialFeedbackConfirmations,
         refreshWarehouseStock,

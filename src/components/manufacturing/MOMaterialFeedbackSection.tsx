@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
 import {
+  BOMAnalyzedItem,
+  BOMImportRow,
+  BOMUserDecisionStatus,
   MOMaterialFeedbackItem,
   MaterialFeedbackStatus,
   MaterialSubstituteProposal,
@@ -16,7 +19,12 @@ import {
   exportMOFeedbackToExcel,
   parseMOFeedbackImportExcel,
   calculateMaterialFeedbackPercent,
+  parseBOMImportExcel,
+  exportBOMSampleTemplate,
+  analyzeBOMAgainstWarehouse,
+  exportBOMAnalysisToExcel,
 } from '@/lib/warehouse-utils';
+import { BOMAIImportPanel } from './BOMAIImportPanel';
 import { cn } from '@/lib/utils';
 import {
   PackageCheck,
@@ -30,6 +38,8 @@ import {
   XCircle,
   Trash2,
   RefreshCw,
+  FileSpreadsheet,
+  FileUp,
 } from 'lucide-react';
 
 interface MOMaterialFeedbackSectionProps {
@@ -62,16 +72,32 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
     warehouseThresholds,
     refreshWarehouseStock,
     saveMaterialFeedbackItem,
+    saveMaterialFeedbackBatch,
     deleteMaterialFeedbackItem,
     importMaterialFeedbackConfirmations,
   } = useApp();
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const bomInputRef = useRef<HTMLInputElement | null>(null);
 
   const items = useMemo(
     () => materialFeedbacks.filter((f) => f.moId === mo.id),
     [materialFeedbacks, mo.id]
   );
+
+  // State Import BOM & AI phân tích đề xuất (chỉ đề xuất, không tự động chấp thuận)
+  const [rawBomRows, setRawBomRows] = useState<BOMImportRow[]>([]);
+  const [bomFileName, setBomFileName] = useState<string>('');
+  const [bomAnalyzedItems, setBomAnalyzedItems] = useState<BOMAnalyzedItem[]>([]);
+  const [pendingReanalyze, setPendingReanalyze] = useState(false);
+  const [savingBomBatch, setSavingBomBatch] = useState(false);
+
+  useEffect(() => {
+    if (pendingReanalyze && !warehouseLoading && rawBomRows.length > 0) {
+      setBomAnalyzedItems(analyzeBOMAgainstWarehouse(rawBomRows, warehouseStock));
+      setPendingReanalyze(false);
+    }
+  }, [pendingReanalyze, warehouseLoading, rawBomRows, warehouseStock]);
 
   // Form thêm dòng vật tư phản hồi mới
   const [showAddForm, setShowAddForm] = useState(false);
@@ -183,6 +209,135 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
     }
   };
 
+  const handleImportBOMExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setMsg(null);
+    try {
+      const parsedRows = await parseBOMImportExcel(file);
+      if (parsedRows.length === 0) {
+        setMsg({
+          type: 'error',
+          text: 'File BOM không có dòng vật tư hợp lệ (cần có ít nhất Mã vật tư hoặc Tên vật tư).',
+        });
+        return;
+      }
+      setRawBomRows(parsedRows);
+      setBomFileName(file.name);
+      const analyzed = analyzeBOMAgainstWarehouse(parsedRows, warehouseStock);
+      setBomAnalyzedItems(analyzed);
+
+      setMsg({
+        type: 'success',
+        text:
+          warehouseStock.length > 0
+            ? `AI đã phân tích ${analyzed.length} dòng BOM từ "${file.name}" theo tồn kho Google Sheet. Vui lòng rà soát và chọn phương án trước khi lưu.`
+            : `Đã đọc ${analyzed.length} dòng BOM từ "${file.name}". Chưa có dữ liệu tồn kho — hãy bấm "Tải kho & phân tích" trong bảng BOM.`,
+      });
+    } catch (err) {
+      setMsg({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Lỗi đọc file Excel BOM.',
+      });
+    }
+  };
+
+  const handleSelectBOMCandidate = (
+    itemId: string,
+    candidate: MaterialSubstituteProposal
+  ) => {
+    setBomAnalyzedItems((prev) =>
+      prev.map((row) => (row.id === itemId ? { ...row, selectedSubstitute: candidate } : row))
+    );
+  };
+
+  const handleChangeBOMDecision = (
+    itemId: string,
+    decision: BOMUserDecisionStatus,
+    substitute?: MaterialSubstituteProposal
+  ) => {
+    setBomAnalyzedItems((prev) =>
+      prev.map((row) =>
+        row.id === itemId
+          ? {
+              ...row,
+              userDecision: decision,
+              selectedSubstitute: substitute ?? row.selectedSubstitute,
+            }
+          : row
+      )
+    );
+  };
+
+  const handleReanalyzeBOM = () => {
+    if (rawBomRows.length === 0) return;
+    setBomAnalyzedItems(analyzeBOMAgainstWarehouse(rawBomRows, warehouseStock));
+  };
+
+  const handleRefreshWarehouseAndReanalyze = async () => {
+    setPendingReanalyze(true);
+    await refreshWarehouseStock();
+  };
+
+  const handleSaveBomDecidedToMO = async () => {
+    const decidedRows = bomAnalyzedItems.filter((r) => r.userDecision !== 'CHUA_DUYET');
+    if (decidedRows.length === 0) {
+      setMsg({
+        type: 'error',
+        text: 'Chưa có dòng nào được người dùng chọn phương án. AI chỉ đề xuất, bạn cần chọn phương án trước khi lưu.',
+      });
+      return;
+    }
+
+    setSavingBomBatch(true);
+    setMsg(null);
+    const payloads: Array<Partial<MOMaterialFeedbackItem>> = decidedRows.map((row) => {
+      const status: MaterialFeedbackStatus =
+        row.userDecision === 'CHAP_NHAN_CO_SAN'
+          ? 'DU'
+          : row.userDecision === 'CHAP_NHAN_TUONG_DUONG'
+          ? 'DE_XUAT_THAY_THE'
+          : 'CHO_MUA';
+
+      return {
+        materialCode: row.materialCode,
+        materialName: row.materialName,
+        specification: row.specification,
+        materialGrade: row.materialGrade,
+        thickness: row.thickness,
+        unit: row.unit,
+        requiredQty: row.requiredQty,
+        status,
+        proposedSubstitute:
+          row.userDecision === 'CHAP_NHAN_TUONG_DUONG' ? row.selectedSubstitute : undefined,
+        confirmationStatus: row.confirmationStatus || 'CHO_XAC_NHAN',
+        confirmedBy: row.confirmedBy,
+        confirmationNote: row.confirmationNote,
+        note: row.note || row.aiReason,
+      };
+    });
+
+    const res = await saveMaterialFeedbackBatch(mo.id, payloads);
+    setSavingBomBatch(false);
+
+    if (!res.success) {
+      setMsg({ type: 'error', text: res.error || 'Không thể lưu danh sách BOM vào LSX.' });
+      return;
+    }
+
+    const savedIds = new Set(decidedRows.map((d) => d.id));
+    const remaining = bomAnalyzedItems.filter((r) => !savedIds.has(r.id));
+    setBomAnalyzedItems(remaining);
+
+    setMsg({
+      type: 'success',
+      text: `Đã lưu ${res.savedCount} dòng vật tư từ BOM vào Phản hồi VT LSX và đồng bộ tiến độ.${
+        remaining.length > 0 ? ` Còn ${remaining.length} dòng chưa chọn phương án.` : ''
+      }`,
+    });
+  };
+
   const handleImportConfirmExcel = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -197,10 +352,37 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
         });
         return;
       }
+
+      // 1. Cập nhật trên bảng BOM AI (nếu đang mở)
+      let bomUpdatedCount = 0;
+      if (bomAnalyzedItems.length > 0) {
+        setBomAnalyzedItems((prev) =>
+          prev.map((row) => {
+            const matched = parsedRows.find(
+              (r) =>
+                (r.rowId && r.rowId === row.id) ||
+                (r.materialCode &&
+                  r.materialCode.trim().toUpperCase() === row.materialCode.trim().toUpperCase())
+            );
+            if (!matched) return row;
+            bomUpdatedCount += 1;
+            return {
+              ...row,
+              confirmationStatus: matched.confirmationStatus,
+              confirmedBy: matched.confirmedBy ?? row.confirmedBy,
+              confirmationNote: matched.confirmationNote ?? row.confirmationNote,
+            };
+          })
+        );
+      }
+
+      // 2. Cập nhật trên danh sách đã lưu trong LSX
       const { updatedCount } = await importMaterialFeedbackConfirmations(mo.id, parsedRows);
       setMsg({
         type: 'success',
-        text: `Đã import kết quả xác nhận cho ${updatedCount} dòng vật tư và cập nhật tiến độ.`,
+        text: `Đã import kết quả xác nhận (cập nhật ${updatedCount} dòng đã lưu${
+          bomUpdatedCount > 0 ? ` và ${bomUpdatedCount} dòng trên bảng BOM` : ''
+        }).`,
       });
     } catch (err) {
       setMsg({
@@ -238,6 +420,16 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
 
           <button
             type="button"
+            onClick={() => exportBOMSampleTemplate(mo.moCode)}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 transition"
+            title="Tải file Excel BOM mẫu"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Tải BOM mẫu</span>
+          </button>
+
+          <button
+            type="button"
             disabled={items.length === 0}
             onClick={() =>
               exportMOFeedbackToExcel(mo.moCode, items, warehouseStock, warehouseThresholds)
@@ -250,6 +442,23 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
 
           {canEdit && (
             <>
+              <input
+                ref={bomInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => void handleImportBOMExcel(e)}
+              />
+              <button
+                type="button"
+                onClick={() => bomInputRef.current?.click()}
+                className="px-2.5 py-1.5 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-bold inline-flex items-center gap-1 transition"
+                title="Import BOM Excel để AI phân tích tồn kho & đề xuất thay thế"
+              >
+                <FileUp className="w-3.5 h-3.5" />
+                <span>Import BOM (AI)</span>
+              </button>
+
               <input
                 ref={importInputRef}
                 type="file"
@@ -310,6 +519,34 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
         >
           {msg.text}
         </div>
+      )}
+
+      {/* Bảng AI phân tích BOM khi import Excel */}
+      {bomAnalyzedItems.length > 0 && (
+        <BOMAIImportPanel
+          moCode={mo.moCode}
+          fileName={bomFileName}
+          items={bomAnalyzedItems}
+          canEdit={canEdit}
+          warehouseLoading={warehouseLoading}
+          warehouseCount={warehouseStock.length}
+          savingBatch={savingBomBatch}
+          onChangeDecision={handleChangeBOMDecision}
+          onSelectCandidate={handleSelectBOMCandidate}
+          onReanalyze={handleReanalyzeBOM}
+          onRefreshWarehouseAndReanalyze={() => void handleRefreshWarehouseAndReanalyze()}
+          onExportProposalExcel={() => exportBOMAnalysisToExcel(mo.moCode, bomAnalyzedItems)}
+          onTriggerImportConfirm={() => importInputRef.current?.click()}
+          onSaveDecidedToMO={() => void handleSaveBomDecidedToMO()}
+          onViewWarehouseCode={(code) =>
+            router.push(`/warehouse?search=${encodeURIComponent(code)}`)
+          }
+          onClose={() => {
+            setBomAnalyzedItems([]);
+            setRawBomRows([]);
+            setBomFileName('');
+          }}
+        />
       )}
 
       {/* Add Form */}

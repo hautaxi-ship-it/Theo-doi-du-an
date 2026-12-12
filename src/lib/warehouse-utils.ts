@@ -1,5 +1,7 @@
 import * as XLSX from 'xlsx';
 import {
+  BOMAnalyzedItem,
+  BOMImportRow,
   MOMaterialFeedbackItem,
   MaterialFeedbackConfirmStatus,
   MaterialSubstituteProposal,
@@ -136,8 +138,38 @@ const SHAPE_KEYWORDS = [
   'khuôn',
 ];
 
+function extractDimensionsFromText(text: string): number[] {
+  const normalized = text.replace(/,/g, '.');
+  const m = normalized.match(
+    /(\d+(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:\.\d+)?)(?:\s*[xX×*]\s*(\d+(?:\.\d+)?))?/
+  );
+  if (!m) return [];
+  const nums = [m[1], m[2], m[3]]
+    .filter((v): v is string => Boolean(v))
+    .map((v) => Number(v))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  return nums;
+}
+
+function getPlaneDimensions(dims: number[], knownThickness: number | null): [number, number] | null {
+  if (dims.length >= 3) {
+    // Thường dạng Dày x Rộng x Dài -> lấy 2 chiều lớn
+    const sorted = [...dims].sort((a, b) => a - b);
+    return [sorted[1], sorted[2]];
+  }
+  if (dims.length === 2) {
+    // Nếu 1 chiều trùng độ dày thì bỏ qua nếu là mặt cắt, ngược lại coi là Rộng x Dài
+    if (knownThickness !== null && (dims[0] === knownThickness || dims[1] === knownThickness)) {
+      return null;
+    }
+    const sorted = [...dims].sort((a, b) => a - b);
+    return [sorted[0], sorted[1]];
+  }
+  return null;
+}
+
 /**
- * AI đề xuất vật tư thay thế dựa trên quy cách, mác vật liệu, độ dày và tồn kho hiện tại.
+ * AI đề xuất vật tư thay thế dựa trên quy cách, mác vật liệu, độ dày, kích thước và tồn kho hiện tại.
  * CHỈ ĐỀ XUẤT, KHÔNG TỰ ĐỘNG QUYẾT ĐỊNH THAY THẾ.
  */
 export function suggestSubstituteMaterials(
@@ -153,10 +185,13 @@ export function suggestSubstituteMaterials(
 ): MaterialSubstituteProposal[] {
   const reqText = `${target.materialName} ${target.specification} ${target.materialGrade || ''}`;
   const reqGroup = findGradeGroup(reqText);
+  const reqDims = extractDimensionsFromText(`${target.specification} ${target.materialName}`);
   const reqThickness =
-    typeof target.thickness === 'number'
+    typeof target.thickness === 'number' && Number.isFinite(target.thickness)
       ? target.thickness
-      : parseThicknessNumber(target.specification);
+      : parseThicknessNumber(target.specification) ??
+        (reqDims.length >= 3 ? Math.min(...reqDims) : parseThicknessNumber(target.materialName));
+  const reqPlane = getPlaneDimensions(reqDims, reqThickness);
   const targetCodeUpper = target.materialCode.trim().toUpperCase();
   const reqLower = reqText.toLowerCase();
 
@@ -164,13 +199,16 @@ export function suggestSubstituteMaterials(
 
   for (const item of stockItems) {
     if (item.closingQty <= 0) continue;
-    if (item.materialCode.trim().toUpperCase() === targetCodeUpper) continue;
+    if (targetCodeUpper && item.materialCode.trim().toUpperCase() === targetCodeUpper) continue;
 
     let score = 0;
     const reasons: string[] = [];
 
     const candText = `${item.materialName} ${item.materialGrade} ${item.thicknessRaw}`;
     const candGroup = findGradeGroup(candText);
+    const candDims = extractDimensionsFromText(`${item.materialName} ${item.thicknessRaw}`);
+    const candThickness = item.thicknessNum ?? parseThicknessNumber(item.thicknessRaw);
+    const candPlane = getPlaneDimensions(candDims, candThickness);
 
     // 1. Khớp mác vật liệu hoặc nhóm mác tương đương
     if (
@@ -178,43 +216,59 @@ export function suggestSubstituteMaterials(
       item.materialGrade &&
       item.materialGrade.trim().toUpperCase() === target.materialGrade.trim().toUpperCase()
     ) {
-      score += 45;
+      score += 40;
       reasons.push(`Cùng mác vật liệu ${item.materialGrade}`);
     } else if (reqGroup !== -1 && candGroup === reqGroup) {
-      score += 38;
+      score += 34;
       reasons.push(`Mác tương đương (${item.materialGrade || 'cùng nhóm cơ tính'})`);
     }
 
     // 2. Độ dày (bằng hoặc dày hơn tối đa +50%)
-    if (reqThickness !== null && item.thicknessNum !== null) {
-      if (item.thicknessNum === reqThickness) {
-        score += 30;
-        reasons.push(`Đúng độ dày ${item.thicknessNum}mm`);
-      } else if (item.thicknessNum > reqThickness && item.thicknessNum <= reqThickness * 1.5) {
-        score += 20;
-        reasons.push(`Dày hơn (${item.thicknessNum}mm vs ${reqThickness}mm, đảm bảo chịu lực)`);
-      } else if (item.thicknessNum >= reqThickness * 0.85 && item.thicknessNum < reqThickness) {
+    if (reqThickness !== null && candThickness !== null) {
+      if (candThickness === reqThickness) {
+        score += 28;
+        reasons.push(`Đúng độ dày ${candThickness}mm`);
+      } else if (candThickness > reqThickness && candThickness <= reqThickness * 1.5) {
+        score += 18;
+        reasons.push(`Dày hơn (${candThickness}mm vs ${reqThickness}mm, đảm bảo chịu lực)`);
+      } else if (candThickness >= reqThickness * 0.85 && candThickness < reqThickness) {
         score += 8;
-        reasons.push(`Độ dày tiệm cận (${item.thicknessNum}mm, cần KT thẩm định)`);
+        reasons.push(`Độ dày tiệm cận (${candThickness}mm, cần KT thẩm định)`);
       }
     }
 
-    // 3. Khớp chủng loại / hình dạng (tấm, ống, hộp, hình...)
+    // 3. Kích thước quy cách (dài x rộng)
+    if (reqPlane && candPlane) {
+      if (candPlane[0] === reqPlane[0] && candPlane[1] === reqPlane[1]) {
+        score += 16;
+        reasons.push(`Cùng kích thước ${candPlane[0]}x${candPlane[1]}`);
+      } else if (candPlane[0] >= reqPlane[0] && candPlane[1] >= reqPlane[1]) {
+        score += 10;
+        reasons.push(
+          `Kích thước ${candPlane[0]}x${candPlane[1]} (đủ cắt từ ${reqPlane[0]}x${reqPlane[1]})`
+        );
+      } else if (candPlane[0] >= reqPlane[0] * 0.85 && candPlane[1] >= reqPlane[1] * 0.85) {
+        score += 5;
+        reasons.push(`Kích thước gần đúng ${candPlane[0]}x${candPlane[1]}`);
+      }
+    }
+
+    // 4. Khớp chủng loại / hình dạng (tấm, ống, hộp, hình...)
     const candLower = candText.toLowerCase();
     const matchedShape = SHAPE_KEYWORDS.find(
       (kw) => reqLower.includes(kw) && candLower.includes(kw)
     );
     if (matchedShape) {
-      score += 12;
+      score += 10;
       reasons.push(`Cùng dạng "${matchedShape}"`);
     }
 
-    // 4. Đáp ứng số lượng tồn kho
+    // 5. Đáp ứng số lượng tồn kho
     if (item.closingQty >= target.requiredQty) {
-      score += 15;
+      score += 14;
       reasons.push(`Đủ tồn kho (${item.closingQty} tại ${item.warehouse || 'Kho'})`);
     } else {
-      score += 5;
+      score += 4;
       reasons.push(`Còn ${item.closingQty} tại ${item.warehouse || 'Kho'}`);
     }
 
@@ -227,7 +281,7 @@ export function suggestSubstituteMaterials(
             item.thicknessRaw ? ` - Dày ${item.thicknessRaw}` : ''
           }`,
           materialGrade: item.materialGrade,
-          thickness: item.thicknessNum,
+          thickness: candThickness,
           warehouse: item.warehouse,
           availableQty: item.closingQty,
           availableWeight: item.closingWeight,
@@ -492,4 +546,353 @@ export function filterWarehouseStockItems(
 
     return true;
   });
+}
+
+function normalizeHeaderKey(key: string): string {
+  return normalizeWarehouseSearchText(key).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function pickColumnValue(row: Record<string, unknown>, aliases: string[]): unknown {
+  const entries = Object.entries(row);
+  for (const alias of aliases) {
+    const found = entries.find(([k]) => normalizeHeaderKey(k) === alias);
+    if (found && String(found[1] ?? '').trim() !== '') return found[1];
+  }
+  for (const alias of aliases) {
+    const found = entries.find(([k]) => normalizeHeaderKey(k).includes(alias));
+    if (found && String(found[1] ?? '').trim() !== '') return found[1];
+  }
+  return '';
+}
+
+/**
+ * Đọc file BOM (Excel / CSV) của Lệnh sản xuất, hỗ trợ tiêu đề tiếng Việt có dấu / không dấu / tiếng Anh.
+ */
+export async function parseBOMImportExcel(file: File): Promise<BOMImportRow[]> {
+  const buffer = await file.arrayBuffer();
+  const wb = XLSX.read(buffer, { type: 'array' });
+  const firstSheet = wb.Sheets[wb.SheetNames[0]];
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, {
+    header: 1,
+    defval: '',
+  });
+
+  // Tự tìm dòng tiêu đề trong 10 dòng đầu tiên nếu có dòng tiêu đề phụ phía trên
+  let headerRowIdx = 0;
+  for (let i = 0; i < Math.min(10, matrix.length); i++) {
+    const cells = (matrix[i] || []).map((c) => normalizeHeaderKey(String(c ?? '')));
+    const hasCodeOrName = cells.some(
+      (c) =>
+        c.includes('ma_vt') ||
+        c.includes('ma_vat_tu') ||
+        c.includes('ten_vat_tu') ||
+        c.includes('material_code') ||
+        c.includes('material_name')
+    );
+    if (hasCodeOrName) {
+      headerRowIdx = i;
+      break;
+    }
+  }
+
+  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, {
+    range: headerRowIdx,
+    defval: '',
+  });
+
+  const rows: BOMImportRow[] = [];
+
+  rawRows.forEach((r, idx) => {
+    const materialCode = String(
+      pickColumnValue(r, [
+        'ma_vt',
+        'ma_vat_tu',
+        'material_code',
+        'materialcode',
+        'code',
+        'ma_hang',
+        'part_code',
+      ])
+    ).trim();
+
+    const materialName = String(
+      pickColumnValue(r, [
+        'ten_vat_tu',
+        'ten_vt',
+        'ten_hang',
+        'ten_chi_tiet',
+        'material_name',
+        'materialname',
+        'name',
+        'description',
+      ])
+    ).trim();
+
+    const specification = String(
+      pickColumnValue(r, [
+        'quy_cach',
+        'kich_thuoc',
+        'thong_so',
+        'spec',
+        'specification',
+        'size',
+        'dimension',
+      ])
+    ).trim();
+
+    const materialGrade = String(
+      pickColumnValue(r, [
+        'vat_lieu',
+        'mac',
+        'mac_thep',
+        'chat_lieu',
+        'material_grade',
+        'materialgrade',
+        'grade',
+      ])
+    ).trim();
+
+    const thicknessRaw = pickColumnValue(r, ['day', 'do_day', 'day_mm', 'thickness']);
+    const parsedThickness =
+      parseThicknessNumber(thicknessRaw) ??
+      parseThicknessNumber(specification) ??
+      parseThicknessNumber(materialName);
+
+    const unit =
+      String(pickColumnValue(r, ['dvt', 'don_vi', 'don_vi_tinh', 'unit', 'uom'])).trim() || 'Tấm';
+
+    const qtyRaw = pickColumnValue(r, [
+      'sl_can',
+      'so_luong_can',
+      'so_luong',
+      'sl',
+      'dinh_muc',
+      'required_qty',
+      'requiredqty',
+      'quantity',
+      'qty',
+    ]);
+    const requiredQty = Math.max(0, parseNumberSafe(qtyRaw));
+    const note = String(pickColumnValue(r, ['ghi_chu', 'note', 'notes'])).trim();
+
+    if (!materialCode && !materialName) return;
+
+    rows.push({
+      rowIndex: idx + 1,
+      materialCode: materialCode || `BOM-${idx + 1}`,
+      materialName: materialName || materialCode || `Vật tư dòng ${idx + 1}`,
+      specification,
+      materialGrade,
+      thickness: parsedThickness,
+      unit,
+      requiredQty: requiredQty > 0 ? requiredQty : 1,
+      note: note || undefined,
+    });
+  });
+
+  return rows;
+}
+
+/**
+ * Xuất file Excel BOM mẫu để người dùng điền và import nhanh vào LSX.
+ */
+export function exportBOMSampleTemplate(moCode: string) {
+  const sampleRows = [
+    {
+      MA_VT: 'TH-SS400-10',
+      TEN_VAT_TU: 'Thép tấm cán nóng SS400 10x1500x6000',
+      QUY_CACH: '10x1500x6000',
+      VAT_LIEU: 'SS400',
+      DAY: 10,
+      DVT: 'Tấm',
+      SL_CAN: 12,
+      GHI_CHU: 'Gia công khung gầm chính',
+    },
+    {
+      MA_VT: 'TH-Q355-8',
+      TEN_VAT_TU: 'Thép tấm chịu lực Q355 8x1500x6000',
+      QUY_CACH: '8x1500x6000',
+      VAT_LIEU: 'Q355',
+      DAY: 8,
+      DVT: 'Tấm',
+      SL_CAN: 20,
+      GHI_CHU: 'Cần kiểm tra vật tư thay thế nếu thiếu',
+    },
+    {
+      MA_VT: 'PK-DACBIET-01',
+      TEN_VAT_TU: 'Xy lanh thủy lực chuyên dụng P250',
+      QUY_CACH: 'D120x850',
+      VAT_LIEU: 'Thép hợp kim',
+      DAY: '',
+      DVT: 'Bộ',
+      SL_CAN: 4,
+      GHI_CHU: 'Hàng đặt ngoài nếu kho không có',
+    },
+  ];
+
+  const ws = XLSX.utils.json_to_sheet(sampleRows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'BOM_Mau');
+  XLSX.writeFile(wb, `BOM_Mau_${moCode}.xlsx`);
+}
+
+function findDirectWarehouseMatches(
+  materialCode: string,
+  stockItems: WarehouseStockItem[]
+): WarehouseStockItem[] {
+  const rawUpper = materialCode.trim().toUpperCase();
+  if (!rawUpper) return [];
+  const exact = stockItems.filter((s) => s.materialCode.trim().toUpperCase() === rawUpper);
+  if (exact.length > 0) return exact;
+
+  const compactCode = rawUpper.replace(/[\s\-_./]+/g, '');
+  if (compactCode.length < 3) return [];
+  return stockItems.filter(
+    (s) => s.materialCode.trim().toUpperCase().replace(/[\s\-_./]+/g, '') === compactCode
+  );
+}
+
+/**
+ * AI phân tích từng dòng BOM đối chiếu với tồn kho Google Sheet.
+ * Đưa ra 1 trong 3 đề xuất: CO_SAN | DE_XUAT_TUONG_DUONG | CHO_MUA.
+ * AI CHỈ ĐỀ XUẤT — userDecision luôn mặc định là 'CHUA_DUYET'.
+ */
+export function analyzeBOMAgainstWarehouse(
+  bomRows: BOMImportRow[],
+  stockItems: WarehouseStockItem[]
+): BOMAnalyzedItem[] {
+  return bomRows.map((row, idx) => {
+    const directMatches = findDirectWarehouseMatches(row.materialCode, stockItems);
+    const directStockQty =
+      Math.round(directMatches.reduce((sum, m) => sum + (m.closingQty || 0), 0) * 100) / 100;
+    const directStockWeight =
+      Math.round(directMatches.reduce((sum, m) => sum + (m.closingWeight || 0), 0) * 100) / 100;
+    const directWarehouses = Array.from(
+      new Set(directMatches.map((m) => m.warehouse).filter(Boolean))
+    );
+
+    const hasSufficientDirectStock = directMatches.length > 0 && directStockQty >= row.requiredQty;
+
+    if (hasSufficientDirectStock) {
+      return {
+        ...row,
+        id: `bom-ai-${row.rowIndex}-${idx}`,
+        aiRecommendation: 'CO_SAN',
+        aiReason: `Đủ tồn kho trực tiếp (${directStockQty} ${row.unit} >= ${row.requiredQty} ${row.unit} tại ${
+          directWarehouses.join(', ') || 'Kho'
+        }).`,
+        directStockQty,
+        directStockWeight,
+        directWarehouses,
+        directStockMatches: directMatches,
+        substituteCandidates: [],
+        selectedSubstitute: undefined,
+        userDecision: 'CHUA_DUYET',
+        confirmationStatus: 'CHO_XAC_NHAN',
+      };
+    }
+
+    const substituteCandidates = suggestSubstituteMaterials(
+      {
+        materialCode: row.materialCode,
+        materialName: row.materialName,
+        specification: row.specification,
+        materialGrade: row.materialGrade,
+        thickness: row.thickness,
+        requiredQty: row.requiredQty,
+      },
+      stockItems
+    );
+
+    if (substituteCandidates.length > 0) {
+      const top = substituteCandidates[0];
+      const prefix =
+        directStockQty > 0
+          ? `Mã gốc chỉ còn ${directStockQty}/${row.requiredQty} ${row.unit}. `
+          : 'Không đủ tồn kho mã gốc. ';
+      return {
+        ...row,
+        id: `bom-ai-${row.rowIndex}-${idx}`,
+        aiRecommendation: 'DE_XUAT_TUONG_DUONG',
+        aiReason: `${prefix}AI tìm thấy ${substituteCandidates.length} vật tư quy cách tương đương (ưu tiên ${top.materialCode} - phù hợp ${top.aiConfidence ?? 0}%).`,
+        directStockQty,
+        directStockWeight,
+        directWarehouses,
+        directStockMatches: directMatches,
+        substituteCandidates,
+        selectedSubstitute: top,
+        userDecision: 'CHUA_DUYET',
+        confirmationStatus: 'CHO_XAC_NHAN',
+      };
+    }
+
+    const shortage = Math.max(0, Math.round((row.requiredQty - directStockQty) * 100) / 100);
+    return {
+      ...row,
+      id: `bom-ai-${row.rowIndex}-${idx}`,
+      aiRecommendation: 'CHO_MUA',
+      aiReason:
+        stockItems.length === 0
+          ? 'Chưa tải được dữ liệu tồn kho Google Sheet; đề xuất Chờ mua hoặc làm mới kho để phân tích lại.'
+          : directStockQty > 0
+          ? `Kho hiện còn ${directStockQty} ${row.unit} (thiếu ${shortage} ${row.unit}) và không có vật tư tương đương phù hợp -> Đề xuất Chờ mua.`
+          : 'Không có sẵn trong kho và không tìm thấy vật tư quy cách tương đương phù hợp -> Đề xuất Chờ mua.',
+      directStockQty,
+      directStockWeight,
+      directWarehouses,
+      directStockMatches: directMatches,
+      substituteCandidates: [],
+      selectedSubstitute: undefined,
+      userDecision: 'CHUA_DUYET',
+      confirmationStatus: 'CHO_XAC_NHAN',
+    };
+  });
+}
+
+const BOM_RECOMMENDATION_LABELS: Record<BOMAnalyzedItem['aiRecommendation'], string> = {
+  CO_SAN: 'Có sẵn tồn kho',
+  DE_XUAT_TUONG_DUONG: 'Đề xuất tương đương',
+  CHO_MUA: 'Chờ mua',
+};
+
+const BOM_DECISION_LABELS: Record<BOMAnalyzedItem['userDecision'], string> = {
+  CHUA_DUYET: 'Chưa chọn (AI chỉ đề xuất)',
+  CHAP_NHAN_CO_SAN: 'Dùng tồn kho',
+  CHAP_NHAN_TUONG_DUONG: 'Chấp nhận tương đương',
+  CHUYEN_CHO_MUA: 'Chờ mua',
+};
+
+/**
+ * Xuất kết quả phân tích BOM & đề xuất AI ra file Excel để gửi Kỹ thuật / Khách hàng xác nhận.
+ */
+export function exportBOMAnalysisToExcel(moCode: string, items: BOMAnalyzedItem[]) {
+  const rows = items.map((item, idx) => ({
+    STT: idx + 1,
+    ID_DONG: item.id,
+    MA_LSX: moCode,
+    MA_VT: item.materialCode,
+    TEN_VAT_TU: item.materialName,
+    QUY_CACH: item.specification,
+    VAT_LIEU: item.materialGrade,
+    DAY_MM: item.thickness ?? '',
+    DVT: item.unit,
+    SL_CAN: item.requiredQty,
+    TON_KHO_MA_GOC: item.directStockQty,
+    KHO_CHUA_MA_GOC: item.directWarehouses.join(', '),
+    AI_DE_XUAT: BOM_RECOMMENDATION_LABELS[item.aiRecommendation],
+    QUYET_DINH_NGUOI_DUNG: BOM_DECISION_LABELS[item.userDecision],
+    MA_VT_DE_XUAT_THAY_THE: item.selectedSubstitute?.materialCode || '',
+    TEN_VT_DE_XUAT: item.selectedSubstitute?.materialName || '',
+    TON_KHO_VT_DE_XUAT: item.selectedSubstitute?.availableQty ?? '',
+    KHO_VT_DE_XUAT: item.selectedSubstitute?.warehouse || '',
+    LY_DO_DE_XUAT: item.selectedSubstitute?.reason || item.aiReason,
+    KET_QUA_XAC_NHAN: item.confirmationStatus || 'CHO_XAC_NHAN',
+    NGUOI_XAC_NHAN: item.confirmedBy || '',
+    GHI_CHU_XAC_NHAN: item.confirmationNote || '',
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'AI_DeXuat_BOM');
+  XLSX.writeFile(wb, `AI_DeXuat_BOM_${moCode}.xlsx`);
 }

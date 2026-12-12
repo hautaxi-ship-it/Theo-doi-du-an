@@ -665,3 +665,39 @@ export interface WarehouseThresholdConfig {
   updatedBy?: string;
   updatedAt?: string;
 }
+
+export type BOMAIRecommendationType = 'CO_SAN' | 'DE_XUAT_TUONG_DUONG' | 'CHO_MUA';
+
+export type BOMUserDecisionStatus =
+  | 'CHUA_DUYET'
+  | 'CHAP_NHAN_CO_SAN'
+  | 'CHAP_NHAN_TUONG_DUONG'
+  | 'CHUYEN_CHO_MUA';
+
+export interface BOMImportRow {
+  rowIndex: number;
+  materialCode: string;
+  materialName: string;
+  specification: string;
+  materialGrade: string;
+  thickness: number | null;
+  unit: string;
+  requiredQty: number;
+  note?: string;
+}
+
+export interface BOMAnalyzedItem extends BOMImportRow {
+  id: string;
+  aiRecommendation: BOMAIRecommendationType;
+  aiReason: string;
+  directStockQty: number;
+  directStockWeight: number;
+  directWarehouses: string[];
+  directStockMatches: WarehouseStockItem[];
+  substituteCandidates: MaterialSubstituteProposal[];
+  selectedSubstitute?: MaterialSubstituteProposal;
+  userDecision: BOMUserDecisionStatus;
+  confirmationStatus: MaterialFeedbackConfirmStatus;
+  confirmedBy?: string;
+  confirmationNote?: string;
+}
