@@ -155,5 +155,19 @@ service cloud.firestore {
       allow create, update: if isSignedIn() && canManageUsers();
       allow delete: if isAdmin();
     }
+
+    // Phản hồi vật tư theo LSX
+    match /materialFeedbacks/{fbId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create, update: if isSignedIn() && canWriteProductionData();
+      allow delete: if isSignedIn() && canManageUsers();
+    }
+
+    // Cấu hình ngưỡng tồn kho tối thiểu
+    match /warehouseSettings/{settingId} {
+      allow read: if isSignedIn() && isActiveUser();
+      allow create, update: if isSignedIn() && canWriteProductionData();
+      allow delete: if isAdmin();
+    }
   }
 }

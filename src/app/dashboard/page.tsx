@@ -28,6 +28,7 @@ import {
   Boxes,
   ArrowRight,
   ClipboardCheck,
+  Warehouse,
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -39,6 +40,8 @@ export default function DashboardPage() {
     materials,
     issues,
     moAdjustments,
+    warehouseAlertCount,
+    warehouseStock,
     setSelectedOrderId,
     setSelectedMOId,
     setActiveView,
@@ -217,8 +220,20 @@ export default function DashboardPage() {
       });
     });
 
+    if (warehouseAlertCount > 0) {
+      items.push({
+        id: 'wh-low-stock',
+        severity: 'red',
+        category: 'Tồn kho thấp',
+        title: `${warehouseAlertCount} vật tư dưới ngưỡng tối thiểu`,
+        detail: `Phát hiện trên tổng ${warehouseStock.length} mã vật tư đồng bộ từ Google Sheet TỒN CHI TIẾT`,
+        actionLabel: 'Xem kho',
+        onClick: () => router.push('/warehouse?filter=alert'),
+      });
+    }
+
     return items;
-  }, [metrics, router, setActiveView, setSelectedMOId, setSelectedOrderId]);
+  }, [metrics, warehouseAlertCount, warehouseStock.length, router, setActiveView, setSelectedMOId, setSelectedOrderId]);
 
   const avgWarn = getProgressWarningMeta(metrics.avgCompletion);
 
@@ -338,18 +353,20 @@ export default function DashboardPage() {
 
           <button
             type="button"
-            onClick={() => router.push('/materials')}
+            onClick={() => router.push('/warehouse?filter=alert')}
             className="text-left bg-white rounded-2xl p-4 border border-slate-200 shadow-xs hover:border-rose-400 transition group"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">Cảnh báo trễ hạn</span>
+              <span className="text-xs font-semibold text-slate-500">Cảnh báo trễ &amp; Tồn kho</span>
               <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
-                <Clock className="w-4 h-4" />
+                <Warehouse className="w-4 h-4" />
               </div>
             </div>
-            <div className="mt-2 text-2xl font-black text-amber-600">{metrics.totalDelayAlerts}</div>
+            <div className="mt-2 text-2xl font-black text-amber-600">
+              {metrics.totalDelayAlerts + warehouseAlertCount}
+            </div>
             <div className="mt-1 text-[11px] text-slate-500">
-              PO: <b>{metrics.delayedPOs.length}</b> • LSX: <b>{metrics.delayedMOs.length}</b> • VT thiếu: <b>{metrics.missingMaterials.length}</b>
+              Kho dưới ngưỡng: <b className="text-rose-600">{warehouseAlertCount}</b> • Trễ PO/LSX: <b>{metrics.delayedPOs.length + metrics.delayedMOs.length}</b>
             </div>
           </button>
         </div>

@@ -602,3 +602,66 @@ export interface SystemMigrationRecord {
   createdAt?: string;
   updatedAt?: string;
 }
+
+export type MaterialFeedbackStatus = 'DU' | 'THIEU' | 'DE_XUAT_THAY_THE' | 'CHO_MUA';
+
+export type MaterialFeedbackConfirmStatus = 'CHO_XAC_NHAN' | 'DA_XAC_NHAN' | 'TU_CHOI';
+
+export interface MaterialSubstituteProposal {
+  materialCode: string;
+  materialName: string;
+  materialGrade?: string;
+  thickness?: number | null;
+  warehouse?: string;
+  availableQty?: number;
+  availableWeight?: number;
+  reason: string;
+  aiConfidence?: number;
+  isAISuggested?: boolean;
+}
+
+export interface MOMaterialFeedbackItem {
+  id: string;
+  moId: string;
+  moCode: string;
+  poId: string;
+  orderCode: string;
+  materialCode: string;
+  materialName: string;
+  specification: string;
+  materialGrade?: string;
+  thickness?: number | null;
+  unit: string;
+  requiredQty: number;
+  status: MaterialFeedbackStatus;
+  proposedSubstitute?: MaterialSubstituteProposal;
+  confirmationStatus?: MaterialFeedbackConfirmStatus;
+  confirmedBy?: string;
+  confirmedAt?: string;
+  confirmationNote?: string;
+  note?: string;
+  updatedByName?: string;
+  updatedAt?: string;
+  createdAt?: string;
+}
+
+export interface WarehouseStockItem {
+  id: string;
+  rowNumber: number;
+  materialCode: string; // Cột B
+  materialName: string; // Cột C
+  materialGrade: string; // Cột D
+  thicknessRaw: string; // Cột G
+  thicknessNum: number | null;
+  closingQty: number; // Cột P
+  closingWeight: number; // Cột Q
+  warehouse: string; // Cột R
+}
+
+export interface WarehouseThresholdConfig {
+  id: string;
+  defaultMinQty: number;
+  perMaterialMinQty: Record<string, number>;
+  updatedBy?: string;
+  updatedAt?: string;
+}

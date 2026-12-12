@@ -24,6 +24,9 @@ import {
   MOAttachment,
   MOMilestoneMeta,
   MOProgressHistoryEntry,
+  MOMaterialFeedbackItem,
+  WarehouseStockItem,
+  WarehouseThresholdConfig,
 } from '@/types';
 import {
   INITIAL_ORDERS,
@@ -36,6 +39,7 @@ import {
   INITIAL_COMMUNICATIONS,
   INITIAL_DELIVERY_BATCHES,
   INITIAL_AUDIT_LOGS,
+  INITIAL_MATERIAL_FEEDBACKS,
 } from '@/lib/mock-data';
 import { COLLECTIONS, getFirebaseServices } from '@/lib/firebase';
 import { useAuth } from '@/context/AuthContext';
@@ -47,6 +51,12 @@ import {
   clampProgressValue,
   calculateOverallMOProgress,
 } from '@/lib/mo-utils';
+import {
+  DEFAULT_THRESHOLD_CONFIG,
+  ImportedConfirmationRow,
+  calculateMaterialFeedbackPercent,
+  isWarehouseItemLowStock,
+} from '@/lib/warehouse-utils';
 import {
   subscribeCollection,
   saveDocument,
@@ -72,6 +82,13 @@ interface AppContextType {
   auditLogs: AuditLogEntry[];
   moAdjustments: MOAdjustmentRequest[];
   moCodeMigrationRecord: SystemMigrationRecord | null;
+  materialFeedbacks: MOMaterialFeedbackItem[];
+  warehouseStock: WarehouseStockItem[];
+  warehouseLoading: boolean;
+  warehouseError: string | null;
+  warehouseLastSync: string | null;
+  warehouseThresholds: WarehouseThresholdConfig;
+  warehouseAlertCount: number;
   currentRole: UserRole;
   setCurrentRole: (role: UserRole) => void;
   selectedOrderId: string | null;
@@ -154,6 +171,18 @@ interface AppContextType {
   addMaterialItem: (item: Partial<MaterialItem>) => Promise<void>;
   updateMaterialItem: (id: string, updates: Partial<MaterialItem>) => Promise<void>;
 
+  saveMaterialFeedbackItem: (
+    item: Partial<MOMaterialFeedbackItem> & { moId: string }
+  ) => Promise<{ success: boolean; error?: string }>;
+  deleteMaterialFeedbackItem: (id: string) => Promise<void>;
+  importMaterialFeedbackConfirmations: (
+    moId: string,
+    rows: ImportedConfirmationRow[]
+  ) => Promise<{ updatedCount: number }>;
+
+  refreshWarehouseStock: () => Promise<void>;
+  updateWarehouseThresholds: (updates: Partial<WarehouseThresholdConfig>) => Promise<void>;
+
   addPurchaseRequest: (pr: Partial<PurchaseRequest>) => Promise<void>;
   updatePurchaseRequest: (id: string, updates: Partial<PurchaseRequest>) => Promise<void>;
 
@@ -202,6 +231,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
   const [moAdjustments, setMoAdjustments] = useState<MOAdjustmentRequest[]>([]);
   const [moCodeMigrationRecord, setMoCodeMigrationRecord] = useState<SystemMigrationRecord | null>(null);
+  const [materialFeedbacks, setMaterialFeedbacks] = useState<MOMaterialFeedbackItem[]>(INITIAL_MATERIAL_FEEDBACKS);
+  const [warehouseStock, setWarehouseStock] = useState<WarehouseStockItem[]>([]);
+  const [warehouseLoading, setWarehouseLoading] = useState<boolean>(false);
+  const [warehouseError, setWarehouseError] = useState<string | null>(null);
+  const [warehouseLastSync, setWarehouseLastSync] = useState<string | null>(null);
+  const [warehouseThresholds, setWarehouseThresholds] = useState<WarehouseThresholdConfig>(DEFAULT_THRESHOLD_CONFIG);
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -264,6 +299,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const storedMig = localStorage.getItem(STORAGE_PREFIX + 'mo_migration_v2');
       if (storedMig) setMoCodeMigrationRecord(JSON.parse(storedMig));
+
+      const storedFeedbacks = localStorage.getItem(STORAGE_PREFIX + 'mo_material_feedbacks');
+      if (storedFeedbacks) setMaterialFeedbacks(JSON.parse(storedFeedbacks));
+
+      const storedThresholds = localStorage.getItem(STORAGE_PREFIX + 'warehouse_thresholds');
+      if (storedThresholds) setWarehouseThresholds(JSON.parse(storedThresholds));
+
+      const storedWarehouseCache = localStorage.getItem(STORAGE_PREFIX + 'warehouse_cache');
+      if (storedWarehouseCache) {
+        const parsed = JSON.parse(storedWarehouseCache);
+        if (Array.isArray(parsed?.items)) setWarehouseStock(parsed.items);
+        if (parsed?.fetchedAt) setWarehouseLastSync(parsed.fetchedAt);
+      }
     } catch (e) {
       console.error('Lỗi đọc dữ liệu localStorage:', e);
     }
@@ -424,12 +472,93 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
         handleFirestoreError
       ),
+      subscribeCollection<MOMaterialFeedbackItem>(
+        db,
+        COLLECTIONS.MATERIAL_FEEDBACKS,
+        (items) => setMaterialFeedbacks(items),
+        handleFirestoreError
+      ),
+      subscribeCollection<WarehouseThresholdConfig>(
+        db,
+        COLLECTIONS.WAREHOUSE_SETTINGS,
+        (items) => {
+          const cfg = items.find((item) => item.id === 'thresholds');
+          if (cfg) {
+            setWarehouseThresholds({
+              id: 'thresholds',
+              defaultMinQty: typeof cfg.defaultMinQty === 'number' ? cfg.defaultMinQty : 10,
+              perMaterialMinQty: cfg.perMaterialMinQty || {},
+              updatedBy: cfg.updatedBy,
+              updatedAt: cfg.updatedAt,
+            });
+          }
+        },
+        handleFirestoreError
+      ),
     ];
 
     return () => {
       unsubs.forEach((unsub) => unsub());
     };
   }, [loadLocalMockData, authLoading, currentUser]);
+
+  /**
+   * Đọc dữ liệu tồn kho (chỉ đọc) từ Google Sheet qua /api/warehouse/sheet
+   */
+  const refreshWarehouseStock = useCallback(async () => {
+    setWarehouseLoading(true);
+    setWarehouseError(null);
+    try {
+      const res = await fetch('/api/warehouse/sheet', { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setWarehouseError(data?.error || 'Không thể tải dữ liệu tồn kho từ Google Sheet.');
+        return;
+      }
+      const nextItems = Array.isArray(data.items) ? (data.items as WarehouseStockItem[]) : [];
+      const syncTime = data.fetchedAt || new Date().toISOString();
+      setWarehouseStock(nextItems);
+      setWarehouseLastSync(syncTime);
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(
+            STORAGE_PREFIX + 'warehouse_cache',
+            JSON.stringify({ items: nextItems, fetchedAt: syncTime })
+          );
+        } catch {
+          // ignore quota error
+        }
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Lỗi kết nối API kho';
+      setWarehouseError(`Không kết nối được Google Sheet: ${msg}`);
+    } finally {
+      setWarehouseLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authLoading || !currentUser) return;
+    // Khôi phục cache trước nếu có và đồng bộ dữ liệu Google Sheet nền
+    if (typeof window !== 'undefined' && warehouseStock.length === 0) {
+      try {
+        const cached = localStorage.getItem(STORAGE_PREFIX + 'warehouse_cache');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed?.items)) setWarehouseStock(parsed.items);
+          if (parsed?.fetchedAt) setWarehouseLastSync(parsed.fetchedAt);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    void refreshWarehouseStock();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, currentUser]);
+
+  const warehouseAlertCount = warehouseStock.filter((item) =>
+    isWarehouseItemLowStock(item, warehouseThresholds)
+  ).length;
 
   /**
    * Nạp toàn bộ bộ dữ liệu mẫu (Mock Data) lên các collection Firestore
@@ -450,6 +579,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         { name: COLLECTIONS.COMMUNICATIONS, items: INITIAL_COMMUNICATIONS as unknown as Array<{ id: string; [key: string]: unknown }> },
         { name: COLLECTIONS.DELIVERY_BATCHES, items: INITIAL_DELIVERY_BATCHES as unknown as Array<{ id: string; [key: string]: unknown }> },
         { name: COLLECTIONS.AUDIT_LOGS, items: INITIAL_AUDIT_LOGS as unknown as Array<{ id: string; [key: string]: unknown }> },
+        { name: COLLECTIONS.MATERIAL_FEEDBACKS, items: INITIAL_MATERIAL_FEEDBACKS as unknown as Array<{ id: string; [key: string]: unknown }> },
       ]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Không thể nạp dữ liệu mẫu lên Firestore';
@@ -2086,6 +2216,196 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // ==================== MO MATERIAL FEEDBACK & WAREHOUSE THRESHOLDS ====================
+  const syncMaterialFeedbackProgressForMO = async (
+    moId: string,
+    nextFeedbackList: MOMaterialFeedbackItem[]
+  ) => {
+    const moItems = nextFeedbackList.filter((f) => f.moId === moId);
+    const percent = calculateMaterialFeedbackPercent(moItems);
+    await updateMODetailedProgress(moId, {
+      milestoneKey: 'materialFeedbackProgress',
+      preparationProgress: { materialFeedbackProgress: percent },
+      note: `Tự động đồng bộ từ ${moItems.length} dòng Phản hồi vật tư (${percent}%)`,
+    });
+  };
+
+  const saveMaterialFeedbackItem = async (
+    itemData: Partial<MOMaterialFeedbackItem> & { moId: string }
+  ): Promise<{ success: boolean; error?: string }> => {
+    const targetMO = manufacturingOrders.find((m) => m.id === itemData.moId);
+    if (!targetMO) {
+      return { success: false, error: 'Không tìm thấy Lệnh sản xuất.' };
+    }
+
+    const perms = getMOProgressPermissions(targetMO, internalOrders, userProfile);
+    if (!perms.canEditMaterialFeedback) {
+      return {
+        success: false,
+        error: perms.roleDeniedReason || 'Bạn không có quyền cập nhật Phản hồi vật tư cho LSX này.',
+      };
+    }
+
+    const now = new Date().toISOString();
+    const isUpdate = Boolean(itemData.id && materialFeedbacks.some((f) => f.id === itemData.id));
+    const existing = isUpdate ? materialFeedbacks.find((f) => f.id === itemData.id) : undefined;
+
+    const id =
+      isUpdate && itemData.id
+        ? itemData.id
+        : firestoreDb && isFirebaseActive
+        ? generateFirestoreId(firestoreDb, COLLECTIONS.MATERIAL_FEEDBACKS)
+        : `fb-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+
+    const payload: MOMaterialFeedbackItem = {
+      id,
+      moId: targetMO.id,
+      moCode: targetMO.moCode,
+      poId: targetMO.poId || targetMO.orderId,
+      orderCode: targetMO.orderCode,
+      materialCode: (itemData.materialCode ?? existing?.materialCode ?? '').trim(),
+      materialName: (itemData.materialName ?? existing?.materialName ?? '').trim(),
+      specification: (itemData.specification ?? existing?.specification ?? '').trim(),
+      materialGrade: itemData.materialGrade ?? existing?.materialGrade ?? '',
+      thickness: itemData.thickness !== undefined ? itemData.thickness : existing?.thickness ?? null,
+      unit: (itemData.unit ?? existing?.unit ?? 'Tấm').trim(),
+      requiredQty: Number(itemData.requiredQty ?? existing?.requiredQty ?? 1),
+      status: itemData.status ?? existing?.status ?? 'THIEU',
+      proposedSubstitute:
+        itemData.proposedSubstitute !== undefined
+          ? itemData.proposedSubstitute
+          : existing?.proposedSubstitute,
+      confirmationStatus:
+        itemData.confirmationStatus ?? existing?.confirmationStatus ?? 'CHO_XAC_NHAN',
+      confirmedBy: itemData.confirmedBy ?? existing?.confirmedBy,
+      confirmedAt: itemData.confirmedAt ?? existing?.confirmedAt,
+      confirmationNote: itemData.confirmationNote ?? existing?.confirmationNote,
+      note: itemData.note ?? existing?.note ?? '',
+      updatedByName: currentUser?.displayName || currentUser?.email || 'Người dùng',
+      updatedAt: now,
+      createdAt: existing?.createdAt || now,
+    };
+
+    const nextList = isUpdate
+      ? materialFeedbacks.map((f) => (f.id === id ? payload : f))
+      : [payload, ...materialFeedbacks];
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.MATERIAL_FEEDBACKS, payload);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu Phản hồi vật tư';
+        setError(`Không thể lưu Phản hồi vật tư lên Firestore: ${msg}`);
+        return { success: false, error: msg };
+      }
+    } else {
+      setMaterialFeedbacks(() => {
+        persistLocal('mo_material_feedbacks', nextList);
+        return nextList;
+      });
+    }
+
+    await syncMaterialFeedbackProgressForMO(targetMO.id, nextList);
+    return { success: true };
+  };
+
+  const deleteMaterialFeedbackItem = async (id: string) => {
+    const existing = materialFeedbacks.find((f) => f.id === id);
+    if (!existing) return;
+
+    const nextList = materialFeedbacks.filter((f) => f.id !== id);
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await deleteFirestoreDocument(firestoreDb, COLLECTIONS.MATERIAL_FEEDBACKS, id);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi xóa dòng phản hồi';
+        setError(`Không thể xóa dòng Phản hồi vật tư trên Firestore: ${msg}`);
+        return;
+      }
+    } else {
+      setMaterialFeedbacks(() => {
+        persistLocal('mo_material_feedbacks', nextList);
+        return nextList;
+      });
+    }
+
+    await syncMaterialFeedbackProgressForMO(existing.moId, nextList);
+  };
+
+  const importMaterialFeedbackConfirmations = async (
+    moId: string,
+    rows: ImportedConfirmationRow[]
+  ): Promise<{ updatedCount: number }> => {
+    const now = new Date().toISOString();
+    let updatedCount = 0;
+
+    const nextList = materialFeedbacks.map((item) => {
+      if (item.moId !== moId) return item;
+      const matched = rows.find(
+        (r) =>
+          (r.rowId && r.rowId === item.id) ||
+          (r.materialCode && r.materialCode.toUpperCase() === item.materialCode.toUpperCase())
+      );
+      if (!matched) return item;
+      updatedCount += 1;
+      return {
+        ...item,
+        confirmationStatus: matched.confirmationStatus,
+        confirmedBy: matched.confirmedBy || item.confirmedBy || 'Khách hàng / Kỹ thuật',
+        confirmedAt: now,
+        confirmationNote: matched.confirmationNote ?? item.confirmationNote,
+        updatedByName: currentUser?.displayName || currentUser?.email || 'Import Excel',
+        updatedAt: now,
+      };
+    });
+
+    if (updatedCount > 0) {
+      if (firestoreDb && isFirebaseActive) {
+        const modifiedItems = nextList.filter(
+          (item, idx) => item.moId === moId && item !== materialFeedbacks[idx]
+        );
+        for (const mod of modifiedItems) {
+          await saveDocument(firestoreDb, COLLECTIONS.MATERIAL_FEEDBACKS, mod);
+        }
+      } else {
+        setMaterialFeedbacks(() => {
+          persistLocal('mo_material_feedbacks', nextList);
+          return nextList;
+        });
+      }
+      await syncMaterialFeedbackProgressForMO(moId, nextList);
+    }
+
+    return { updatedCount };
+  };
+
+  const updateWarehouseThresholds = async (updates: Partial<WarehouseThresholdConfig>) => {
+    const now = new Date().toISOString();
+    const nextConfig: WarehouseThresholdConfig = {
+      id: 'thresholds',
+      defaultMinQty:
+        typeof updates.defaultMinQty === 'number'
+          ? Math.max(0, updates.defaultMinQty)
+          : warehouseThresholds.defaultMinQty,
+      perMaterialMinQty: updates.perMaterialMinQty ?? warehouseThresholds.perMaterialMinQty,
+      updatedBy: currentUser?.displayName || currentUser?.email || 'Người dùng',
+      updatedAt: now,
+    };
+
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.WAREHOUSE_SETTINGS, nextConfig);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu ngưỡng tồn kho';
+        setError(`Không thể lưu ngưỡng tồn kho lên Firestore: ${msg}`);
+        return;
+      }
+    } else {
+      setWarehouseThresholds(nextConfig);
+      persistLocal('warehouse_thresholds', nextConfig);
+    }
+  };
+
   // ==================== PURCHASE REQUESTS (PR) ====================
   const addPurchaseRequest = async (prData: Partial<PurchaseRequest>) => {
     const now = new Date().toISOString();
@@ -2364,6 +2684,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         auditLogs,
         moAdjustments,
         moCodeMigrationRecord,
+        materialFeedbacks,
+        warehouseStock,
+        warehouseLoading,
+        warehouseError,
+        warehouseLastSync,
+        warehouseThresholds,
+        warehouseAlertCount,
         currentRole,
         setCurrentRole,
         selectedOrderId,
@@ -2407,6 +2734,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateTechnicalDoc,
         addMaterialItem,
         updateMaterialItem,
+        saveMaterialFeedbackItem,
+        deleteMaterialFeedbackItem,
+        importMaterialFeedbackConfirmations,
+        refreshWarehouseStock,
+        updateWarehouseThresholds,
         addPurchaseRequest,
         updatePurchaseRequest,
         addIssue,

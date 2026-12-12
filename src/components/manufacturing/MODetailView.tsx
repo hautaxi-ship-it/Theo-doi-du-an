@@ -16,6 +16,7 @@ import {
 import { getMOProgressSnapshot, getMOProgressPermissions } from '@/lib/mo-utils';
 import { formatDateVN, cn } from '@/lib/utils';
 import { RequestMOAdjustmentModal } from './RequestMOAdjustmentModal';
+import { MOMaterialFeedbackSection } from './MOMaterialFeedbackSection';
 import {
   ArrowLeft,
   Factory as FactoryIcon,
@@ -999,6 +1000,9 @@ export const MODetailView: React.FC<MODetailViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Section: Phân hệ Phản hồi vật tư (liên kết Kho & AI Đề xuất thay thế) */}
+      <MOMaterialFeedbackSection mo={mo} canEdit={perms.canEditMaterialFeedback} />
 
       <RequestMOAdjustmentModal
         isOpen={isAdjustModalOpen}

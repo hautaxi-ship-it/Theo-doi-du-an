@@ -19,6 +19,7 @@ import {
   LogOut,
   BarChart3,
   Package,
+  Warehouse,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -48,6 +49,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     issues,
     materials,
     moAdjustments,
+    warehouseAlertCount,
     isFirebaseActive,
     isSeeding,
     resetToDefaultData,
@@ -88,6 +90,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: Boxes,
       badge: materialShortageCount > 0 ? `${materialShortageCount} thiếu` : null,
       badgeClass: 'bg-rose-100 text-rose-700 font-bold animate-pulse',
+    },
+    {
+      href: '/warehouse',
+      label: 'Quản lý kho (Sheet)',
+      subtitle: 'Tồn chi tiết & Cảnh báo',
+      icon: Warehouse,
+      badge: warehouseAlertCount > 0 ? `${warehouseAlertCount} CB` : null,
+      badgeClass: 'bg-rose-500 text-white font-bold',
     },
     {
       href: '/manufacturing-orders',
