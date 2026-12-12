@@ -20,9 +20,9 @@ service cloud.firestore {
       return get(userDocPath()).data;
     }
 
-    // Chỉ tài khoản đang hoạt động (isActive == true) mới được thao tác dữ liệu
+    // Chỉ tài khoản đang hoạt động (isActive == true) mới được đọc & thao tác dữ liệu
     function isActiveUser() {
-      return userExists() && getUserData().isActive == true;
+      return isSignedIn() && userExists() && getUserData().isActive == true;
     }
 
     function hasRole(allowedRoles) {
@@ -33,12 +33,13 @@ service cloud.firestore {
       return hasRole(['ADMIN']);
     }
 
+    // Quyền quản trị kế hoạch khối & hệ thống
     function canManageUsers() {
       return hasRole(['ADMIN', 'KE_HOACH_KHOI', 'KE_HOACH']);
     }
 
-    // Các vai trò có quyền tạo/cập nhật dữ liệu sản xuất (trừ VIEWER chỉ đọc)
-    function canWriteProductionData() {
+    // Quyền ghi các collection sản xuất, kho và phản hồi vật tư
+    function canWriteProductionAndWarehouse() {
       return hasRole([
         'ADMIN',
         'KE_HOACH_KHOI',
@@ -51,14 +52,14 @@ service cloud.firestore {
 
     // ==================== COLLECTION: USERS ====================
     match /users/{userId} {
-      // ADMIN & KE_HOACH_KHOI đọc được toàn bộ; user thường đọc được hồ sơ của chính mình
+      // ADMIN & KE_HOACH_KHOI / KE_HOACH đọc được toàn bộ; user đọc được hồ sơ của chính mình
       allow read: if isSignedIn() && (
         request.auth.uid == userId ||
         canManageUsers() ||
         (resource != null && request.auth.token.email != null && resource.data.email == request.auth.token.email)
       );
 
-      // ADMIN & KE_HOACH_KHOI có thể tạo hồ sơ user mới; hoặc user mới đăng nhập tự khởi tạo hồ sơ của chính mình
+      // ADMIN / KE_HOACH_KHOI tạo hồ sơ user mới; hoặc user lần đầu đăng nhập tự tạo hồ sơ của chính mình
       allow create: if isSignedIn() && (
         canManageUsers() ||
         (request.auth.uid == userId &&
@@ -66,7 +67,7 @@ service cloud.firestore {
          request.resource.data.isActive == true)
       );
 
-      // ADMIN & KE_HOACH_KHOI có quyền sửa role, factory và trạng thái isActive
+      // ADMIN / KE_HOACH_KHOI / KE_HOACH có quyền sửa role, factory và trạng thái isActive
       allow update: if isSignedIn() && (
         canManageUsers() ||
         (request.auth.uid == userId &&
@@ -77,97 +78,123 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // ==================== CÁC COLLECTION NGHIỆP VỤ ====================
+    // ==================== QUY TRÌNH ĐẶC BIỆT (DUYỆT & MIGRATION) ====================
 
-    match /orders/{orderId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && canManageUsers();
-    }
-
-    match /manufacturingOrders/{moId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && canManageUsers();
-    }
-
-    match /internalOrders/{ioId} {
-      allow read: if isSignedIn() && isActiveUser();
-      // Đảm bảo quy tắc đơn nội bộ phải liên kết PO hoặc MO ở tầng database
-      allow create, update: if isSignedIn() && canWriteProductionData() &&
-        (request.resource.data.customerOrderId != '' || request.resource.data.manufacturingOrderId != '');
-      allow delete: if isSignedIn() && canManageUsers();
-    }
-
-    match /materials/{matId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && canManageUsers();
-    }
-
-    match /issues/{issueId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && canManageUsers();
-    }
-
-    match /technicalDocs/{docId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && canManageUsers();
-    }
-
-    match /purchaseRequests/{prId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && canManageUsers();
-    }
-
-    match /communications/{commId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && canManageUsers();
-    }
-
-    match /deliveryBatches/{batchId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && canManageUsers();
-    }
-
-    match /auditLogs/{logId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create: if isSignedIn() && canWriteProductionData();
-      allow update, delete: if isAdmin();
-    }
-
-    // Yêu cầu điều chỉnh LSX: chuyên viên gửi yêu cầu, chỉ ADMIN hoặc KE_HOACH_KHOI được duyệt/từ chối
+    // Yêu cầu điều chỉnh LSX: chuyên viên gửi yêu cầu, chỉ ADMIN / KE_HOACH_KHOI / KE_HOACH được duyệt/từ chối
     match /moAdjustmentRequests/{reqId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create: if isSignedIn() && canWriteProductionData();
-      allow update: if isSignedIn() && canManageUsers();
+      allow read: if isActiveUser();
+      allow create: if canWriteProductionAndWarehouse();
+      allow update: if canManageUsers();
       allow delete: if isAdmin();
     }
 
     // Bản ghi khóa các lần chuyển đổi dữ liệu chạy 1 lần
     match /systemMigrations/{migId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create, update: if isSignedIn() && canManageUsers();
+      allow read: if isActiveUser();
+      allow create, update: if canManageUsers();
       allow delete: if isAdmin();
+    }
+
+    // ==================== CÁC COLLECTION SẢN XUẤT, VẬT TƯ, KHO & ĐỀ NGHỊ MUA ====================
+
+    match /orders/{orderId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
+    }
+
+    match /manufacturingOrders/{moId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
+    }
+
+    match /internalOrders/{ioId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse() &&
+        (request.resource.data.customerOrderId != '' || request.resource.data.manufacturingOrderId != '');
+      allow delete: if canManageUsers();
+    }
+
+    match /materials/{matId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
     }
 
     // Phản hồi vật tư theo LSX
     match /materialFeedbacks/{fbId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create, update: if isSignedIn() && canWriteProductionData();
-      allow delete: if isSignedIn() && canManageUsers();
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
     }
 
-    // Cấu hình ngưỡng tồn kho tối thiểu
+    // Đề nghị mua vật tư (PR)
+    match /purchaseRequests/{prId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
+    }
+
+    // Quản lý kho & cấu hình ngưỡng cảnh báo tồn kho
     match /warehouseSettings/{settingId} {
-      allow read: if isSignedIn() && isActiveUser();
-      allow create, update: if isSignedIn() && canWriteProductionData();
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
       allow delete: if isAdmin();
+    }
+
+    match /warehouse/{docId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if canManageUsers();
+    }
+
+    match /warehouseAlerts/{alertId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if canManageUsers();
+    }
+
+    match /warehouseThresholds/{thresholdId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if canManageUsers();
+    }
+
+    match /issues/{issueId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
+    }
+
+    match /technicalDocs/{docId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
+    }
+
+    match /communications/{commId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
+    }
+
+    match /deliveryBatches/{batchId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isActiveUser();
+      allow create: if canWriteProductionAndWarehouse();
+      allow update, delete: if isAdmin();
+    }
+
+    // ==================== QUY TẮC DỰ PHÒNG CHO CÁC COLLECTION MỚI ====================
+    // User đã đăng nhập và isActive == true được phép đọc tất cả dữ liệu;
+    // User có role ADMIN, KE_HOACH_KHOI, KE_HOACH (hoặc vai trò ghi SX) được phép ghi các collection mới (trừ users/duyệt/migration đã khóa riêng ở trên).
+    match /{collectionName}/{docPath=**} {
+      allow read: if isActiveUser() && !(collectionName in ['users', 'moAdjustmentRequests', 'systemMigrations']);
+      allow create, update: if canWriteProductionAndWarehouse() && !(collectionName in ['users', 'moAdjustmentRequests', 'systemMigrations']);
+      allow delete: if canManageUsers() && !(collectionName in ['users', 'moAdjustmentRequests', 'systemMigrations']);
     }
   }
 }
