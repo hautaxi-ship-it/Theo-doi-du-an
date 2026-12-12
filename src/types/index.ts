@@ -676,13 +676,17 @@ export type BOMUserDecisionStatus =
 
 export interface BOMImportRow {
   rowIndex: number;
+  excelRowIndex?: number; // 0-based row index trong sheet gốc để ghi ngược cột PHVT
   materialCode: string;
   materialName: string;
   specification: string;
   materialGrade: string;
+  length?: number | null;
+  width?: number | null;
   thickness: number | null;
   unit: string;
   requiredQty: number;
+  phvtExisting?: string;
   note?: string;
 }
 
@@ -697,6 +701,7 @@ export interface BOMAnalyzedItem extends BOMImportRow {
   substituteCandidates: MaterialSubstituteProposal[];
   selectedSubstitute?: MaterialSubstituteProposal;
   userDecision: BOMUserDecisionStatus;
+  phvtText?: string; // Nội dung sẽ ghi vào cột PHVT của file Excel gốc
   confirmationStatus: MaterialFeedbackConfirmStatus;
   confirmedBy?: string;
   confirmationNote?: string;

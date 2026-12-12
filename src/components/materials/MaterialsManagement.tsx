@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { formatDateVN, formatVND, cn } from '@/lib/utils';
-import { Boxes, ShoppingCart, AlertTriangle, CheckCircle2, Search, ExternalLink, Clock, Factory as FactoryIcon } from 'lucide-react';
+import { BOMWritebackWorkspace } from './BOMWritebackWorkspace';
+import { Boxes, ShoppingCart, AlertTriangle, CheckCircle2, Search, ExternalLink, Clock, Factory as FactoryIcon, FileSpreadsheet } from 'lucide-react';
 
 interface MaterialsManagementProps {
   onNavigatePO?: (poId: string) => void;
@@ -25,7 +26,7 @@ export const MaterialsManagement: React.FC<MaterialsManagementProps> = ({
     setActiveView,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'materials' | 'pr'>('materials');
+  const [activeTab, setActiveTab] = useState<'materials' | 'pr' | 'bom-phvt'>('materials');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [filterMO, setFilterMO] = useState<string>('ALL');
   const [onlyDelayed, setOnlyDelayed] = useState<boolean>(false);
@@ -112,6 +113,18 @@ export const MaterialsManagement: React.FC<MaterialsManagementProps> = ({
             >
               Đề Nghị Mua PR ({purchaseRequests.length})
             </button>
+            <button
+              onClick={() => setActiveTab('bom-phvt')}
+              className={cn(
+                'px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5',
+                activeTab === 'bom-phvt'
+                  ? 'bg-indigo-600 text-white shadow-2xs font-bold'
+                  : 'text-slate-600 hover:text-slate-900'
+              )}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Import BOM &amp; Ghi PHVT</span>
+            </button>
           </div>
         </div>
       </div>
@@ -195,7 +208,9 @@ export const MaterialsManagement: React.FC<MaterialsManagementProps> = ({
       </div>
 
       {/* Content based on Active Tab */}
-      {activeTab === 'materials' ? (
+      {activeTab === 'bom-phvt' ? (
+        <BOMWritebackWorkspace />
+      ) : activeTab === 'materials' ? (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">

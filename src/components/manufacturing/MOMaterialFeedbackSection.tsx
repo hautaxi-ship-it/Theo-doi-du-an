@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/context/AppContext';
+import { useBOMWritebackSession } from '@/hooks/useBOMWritebackSession';
+import { exportTBNN81910SampleTemplate } from '@/lib/bom-excel-writeback';
 import {
-  BOMAnalyzedItem,
-  BOMImportRow,
-  BOMUserDecisionStatus,
   MOMaterialFeedbackItem,
   MaterialFeedbackStatus,
   MaterialSubstituteProposal,
@@ -19,9 +18,6 @@ import {
   exportMOFeedbackToExcel,
   parseMOFeedbackImportExcel,
   calculateMaterialFeedbackPercent,
-  parseBOMImportExcel,
-  exportBOMSampleTemplate,
-  analyzeBOMAgainstWarehouse,
   exportBOMAnalysisToExcel,
 } from '@/lib/warehouse-utils';
 import { BOMAIImportPanel } from './BOMAIImportPanel';
@@ -85,19 +81,13 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
     [materialFeedbacks, mo.id]
   );
 
-  // State Import BOM & AI phân tích đề xuất (chỉ đề xuất, không tự động chấp thuận)
-  const [rawBomRows, setRawBomRows] = useState<BOMImportRow[]>([]);
-  const [bomFileName, setBomFileName] = useState<string>('');
-  const [bomAnalyzedItems, setBomAnalyzedItems] = useState<BOMAnalyzedItem[]>([]);
-  const [pendingReanalyze, setPendingReanalyze] = useState(false);
+  // State Import BOM & AI phân tích đề xuất (chỉ đề xuất, không tự động chấp thuận) + ghi cột PHVT
+  const bomSession = useBOMWritebackSession({
+    warehouseStock,
+    warehouseLoading,
+    refreshWarehouseStock,
+  });
   const [savingBomBatch, setSavingBomBatch] = useState(false);
-
-  useEffect(() => {
-    if (pendingReanalyze && !warehouseLoading && rawBomRows.length > 0) {
-      setBomAnalyzedItems(analyzeBOMAgainstWarehouse(rawBomRows, warehouseStock));
-      setPendingReanalyze(false);
-    }
-  }, [pendingReanalyze, warehouseLoading, rawBomRows, warehouseStock]);
 
   // Form thêm dòng vật tư phản hồi mới
   const [showAddForm, setShowAddForm] = useState(false);
@@ -214,74 +204,11 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
     e.target.value = '';
     if (!file) return;
     setMsg(null);
-    try {
-      const parsedRows = await parseBOMImportExcel(file);
-      if (parsedRows.length === 0) {
-        setMsg({
-          type: 'error',
-          text: 'File BOM không có dòng vật tư hợp lệ (cần có ít nhất Mã vật tư hoặc Tên vật tư).',
-        });
-        return;
-      }
-      setRawBomRows(parsedRows);
-      setBomFileName(file.name);
-      const analyzed = analyzeBOMAgainstWarehouse(parsedRows, warehouseStock);
-      setBomAnalyzedItems(analyzed);
-
-      setMsg({
-        type: 'success',
-        text:
-          warehouseStock.length > 0
-            ? `AI đã phân tích ${analyzed.length} dòng BOM từ "${file.name}" theo tồn kho Google Sheet. Vui lòng rà soát và chọn phương án trước khi lưu.`
-            : `Đã đọc ${analyzed.length} dòng BOM từ "${file.name}". Chưa có dữ liệu tồn kho — hãy bấm "Tải kho & phân tích" trong bảng BOM.`,
-      });
-    } catch (err) {
-      setMsg({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Lỗi đọc file Excel BOM.',
-      });
-    }
-  };
-
-  const handleSelectBOMCandidate = (
-    itemId: string,
-    candidate: MaterialSubstituteProposal
-  ) => {
-    setBomAnalyzedItems((prev) =>
-      prev.map((row) => (row.id === itemId ? { ...row, selectedSubstitute: candidate } : row))
-    );
-  };
-
-  const handleChangeBOMDecision = (
-    itemId: string,
-    decision: BOMUserDecisionStatus,
-    substitute?: MaterialSubstituteProposal
-  ) => {
-    setBomAnalyzedItems((prev) =>
-      prev.map((row) =>
-        row.id === itemId
-          ? {
-              ...row,
-              userDecision: decision,
-              selectedSubstitute: substitute ?? row.selectedSubstitute,
-            }
-          : row
-      )
-    );
-  };
-
-  const handleReanalyzeBOM = () => {
-    if (rawBomRows.length === 0) return;
-    setBomAnalyzedItems(analyzeBOMAgainstWarehouse(rawBomRows, warehouseStock));
-  };
-
-  const handleRefreshWarehouseAndReanalyze = async () => {
-    setPendingReanalyze(true);
-    await refreshWarehouseStock();
+    await bomSession.loadWorkbookFile(file, null);
   };
 
   const handleSaveBomDecidedToMO = async () => {
-    const decidedRows = bomAnalyzedItems.filter((r) => r.userDecision !== 'CHUA_DUYET');
+    const decidedRows = bomSession.bomAnalyzedItems.filter((r) => r.userDecision !== 'CHUA_DUYET');
     if (decidedRows.length === 0) {
       setMsg({
         type: 'error',
@@ -314,7 +241,7 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
         confirmationStatus: row.confirmationStatus || 'CHO_XAC_NHAN',
         confirmedBy: row.confirmedBy,
         confirmationNote: row.confirmationNote,
-        note: row.note || row.aiReason,
+        note: row.phvtText || row.note || row.aiReason,
       };
     });
 
@@ -327,8 +254,8 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
     }
 
     const savedIds = new Set(decidedRows.map((d) => d.id));
-    const remaining = bomAnalyzedItems.filter((r) => !savedIds.has(r.id));
-    setBomAnalyzedItems(remaining);
+    const remaining = bomSession.bomAnalyzedItems.filter((r) => !savedIds.has(r.id));
+    bomSession.setBomAnalyzedItems(remaining);
 
     setMsg({
       type: 'success',
@@ -355,8 +282,8 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
 
       // 1. Cập nhật trên bảng BOM AI (nếu đang mở)
       let bomUpdatedCount = 0;
-      if (bomAnalyzedItems.length > 0) {
-        setBomAnalyzedItems((prev) =>
+      if (bomSession.bomAnalyzedItems.length > 0) {
+        bomSession.setBomAnalyzedItems((prev) =>
           prev.map((row) => {
             const matched = parsedRows.find(
               (r) =>
@@ -420,9 +347,9 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
 
           <button
             type="button"
-            onClick={() => exportBOMSampleTemplate(mo.moCode)}
+            onClick={() => exportTBNN81910SampleTemplate()}
             className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 transition"
-            title="Tải file Excel BOM mẫu"
+            title="Tải file Excel BOM mẫu TBNN.819-10"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
             <span>Tải BOM mẫu</span>
@@ -451,12 +378,16 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
               />
               <button
                 type="button"
-                onClick={() => bomInputRef.current?.click()}
+                onClick={() =>
+                  bomSession.directWriteSupported
+                    ? void bomSession.pickDirectBOMFile()
+                    : bomInputRef.current?.click()
+                }
                 className="px-2.5 py-1.5 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 text-xs font-bold inline-flex items-center gap-1 transition"
-                title="Import BOM Excel để AI phân tích tồn kho & đề xuất thay thế"
+                title="Import BOM Excel (TBNN.819-10) để AI phân tích tồn kho & ghi cột PHVT vào file gốc"
               >
                 <FileUp className="w-3.5 h-3.5" />
-                <span>Import BOM (AI)</span>
+                <span>Import BOM (AI &amp; PHVT)</span>
               </button>
 
               <input
@@ -508,44 +439,51 @@ export const MOMaterialFeedbackSection: React.FC<MOMaterialFeedbackSectionProps>
         </div>
       )}
 
-      {msg && (
+      {(msg || bomSession.notice) && (
         <div
           className={cn(
             'p-3 rounded-xl text-xs font-semibold border',
-            msg.type === 'error'
+            (bomSession.notice || msg)?.type === 'error'
               ? 'bg-rose-50 border-rose-200 text-rose-800'
               : 'bg-emerald-50 border-emerald-200 text-emerald-800'
           )}
         >
-          {msg.text}
+          {(bomSession.notice || msg)?.text}
         </div>
       )}
 
-      {/* Bảng AI phân tích BOM khi import Excel */}
-      {bomAnalyzedItems.length > 0 && (
+      {/* Bảng AI phân tích BOM & ghi cột PHVT khi import Excel */}
+      {bomSession.bomAnalyzedItems.length > 0 && (
         <BOMAIImportPanel
           moCode={mo.moCode}
-          fileName={bomFileName}
-          items={bomAnalyzedItems}
+          fileName={bomSession.bomFileName}
+          items={bomSession.bomAnalyzedItems}
           canEdit={canEdit}
           warehouseLoading={warehouseLoading}
           warehouseCount={warehouseStock.length}
           savingBatch={savingBomBatch}
-          onChangeDecision={handleChangeBOMDecision}
-          onSelectCandidate={handleSelectBOMCandidate}
-          onReanalyze={handleReanalyzeBOM}
-          onRefreshWarehouseAndReanalyze={() => void handleRefreshWarehouseAndReanalyze()}
-          onExportProposalExcel={() => exportBOMAnalysisToExcel(mo.moCode, bomAnalyzedItems)}
+          workbookContext={bomSession.workbookContext}
+          createBackup={bomSession.createBackup}
+          onToggleCreateBackup={bomSession.setCreateBackup}
+          onChangePhvtText={bomSession.changePhvtText}
+          onConfirmAllAI={bomSession.confirmAllAI}
+          onWriteToOriginalFile={() => void bomSession.writeToOriginalFile()}
+          writingFile={bomSession.writingFile}
+          writeResult={bomSession.writeResult}
+          onDownloadFallback={bomSession.downloadFallback}
+          onChangeDecision={bomSession.changeDecision}
+          onSelectCandidate={bomSession.selectCandidate}
+          onReanalyze={bomSession.reanalyze}
+          onRefreshWarehouseAndReanalyze={() => void bomSession.refreshWarehouseAndReanalyze()}
+          onExportProposalExcel={() =>
+            exportBOMAnalysisToExcel(mo.moCode, bomSession.bomAnalyzedItems)
+          }
           onTriggerImportConfirm={() => importInputRef.current?.click()}
           onSaveDecidedToMO={() => void handleSaveBomDecidedToMO()}
           onViewWarehouseCode={(code) =>
             router.push(`/warehouse?search=${encodeURIComponent(code)}`)
           }
-          onClose={() => {
-            setBomAnalyzedItems([]);
-            setRawBomRows([]);
-            setBomFileName('');
-          }}
+          onClose={bomSession.resetSession}
         />
       )}
 

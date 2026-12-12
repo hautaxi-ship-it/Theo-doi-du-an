@@ -101,12 +101,15 @@ export function findWarehouseStockForMaterial(
 }
 
 const EQUIVALENT_GRADE_GROUPS: string[][] = [
-  ['SS400', 'CT3', 'A36', 'Q235', 'S235', 'SPHC'],
-  ['Q345', 'Q355', 'SM490', 'S355', 'A572', 'SS490'],
-  ['SUS304', '304', 'INOX304', 'INOX 304', 'AISI304'],
-  ['SUS316', '316', '316L', 'INOX316', 'INOX 316'],
-  ['5083', 'AL5083', 'NHOM 5083', 'AA5083'],
-  ['C45', 'S45C', '1045'],
+  ['SS400', 'CT3', 'A36', 'Q235', 'Q235B', 'S235', 'SPHC', 'SPHC PO', 'SAPH440', 'ST37', 'ST3.7'],
+  ['Q345', 'Q345B', 'Q345D', 'Q355', 'Q355B', 'SM490', 'S355', 'S355J2', 'A572', 'SS490'],
+  ['SPCC', 'DC04', 'DC-04', 'DC03', 'DC-03', 'SECC', 'SGCC', 'Z80', 'AZ100', 'AZ150'],
+  ['API5L', 'API 5L', 'A106', 'GRB', 'STKM11A', 'STKM12C', 'STKM13B'],
+  ['SUS304', '304', 'INOX304', 'INOX 304', 'AISI304', 'SUS 304'],
+  ['SUS316', '316', '316L', 'INOX316', 'INOX 316', 'SUS 316'],
+  ['SUS430', '430', 'INOX430', 'INOX 430'],
+  ['5083', 'AL5083', 'A5052', 'AL5052', 'A6061', 'AL6061', 'NHOM 5083', 'AA5083'],
+  ['C45', 'S45C', 'S50C', '1045'],
   ['SKD11', 'D2', 'CR12MOV'],
 ];
 
@@ -168,6 +171,46 @@ function getPlaneDimensions(dims: number[], knownThickness: number | null): [num
   return null;
 }
 
+export interface SubstituteSearchOptions {
+  maxThicknessDiffMm?: number;
+  requireMaterialMatchWhenSpecified?: boolean;
+  maxResults?: number;
+}
+
+type MaterialShapeCategory = 'FLAT' | 'HOLLOW' | 'PROFILE';
+
+function detectShapeCategory(text: string): MaterialShapeCategory | null {
+  const lower = text.toLowerCase();
+  if (/(ống|hộp|tròn|láp|dn\d|ø\d)/.test(lower)) return 'HOLLOW';
+  if (/(chữ\s*[uihv]|h-beam|\bu\d|\bv\d|\bi\d|thanh\s*[uv]|thép hình)/.test(lower)) return 'PROFILE';
+  if (/(tấm|lá|cuộn|bản mã|phẳng)/.test(lower)) return 'FLAT';
+  return null;
+}
+
+function isMaterialGradeCompatible(
+  reqGrade: string | undefined,
+  reqGroup: number,
+  candGrade: string | undefined,
+  candGroup: number
+): boolean {
+  const reqNorm = (reqGrade || '').trim().toUpperCase();
+  const candNorm = (candGrade || '').trim().toUpperCase();
+  if (reqNorm && candNorm && reqNorm === candNorm) return true;
+  if (reqGroup !== -1 && candGroup === reqGroup) return true;
+  if (reqNorm && candNorm) {
+    const reqToken = reqNorm.replace(/[^A-Z0-9]/g, '');
+    const candToken = candNorm.replace(/[^A-Z0-9]/g, '');
+    if (
+      reqToken.length >= 3 &&
+      candToken.length >= 3 &&
+      (candToken.includes(reqToken) || reqToken.includes(candToken))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * AI đề xuất vật tư thay thế dựa trên quy cách, mác vật liệu, độ dày, kích thước và tồn kho hiện tại.
  * CHỈ ĐỀ XUẤT, KHÔNG TỰ ĐỘNG QUYẾT ĐỊNH THAY THẾ.
@@ -179,21 +222,40 @@ export function suggestSubstituteMaterials(
     specification: string;
     materialGrade?: string;
     thickness?: number | null;
+    length?: number | null;
+    width?: number | null;
+    profile?: string;
     requiredQty: number;
   },
-  stockItems: WarehouseStockItem[]
+  stockItems: WarehouseStockItem[],
+  options?: SubstituteSearchOptions
 ): MaterialSubstituteProposal[] {
-  const reqText = `${target.materialName} ${target.specification} ${target.materialGrade || ''}`;
+  const reqText = `${target.materialName} ${target.specification} ${target.materialGrade || ''} ${target.profile || ''}`;
   const reqGroup = findGradeGroup(reqText);
+  const reqShape = detectShapeCategory(reqText);
   const reqDims = extractDimensionsFromText(`${target.specification} ${target.materialName}`);
   const reqThickness =
     typeof target.thickness === 'number' && Number.isFinite(target.thickness)
       ? target.thickness
       : parseThicknessNumber(target.specification) ??
         (reqDims.length >= 3 ? Math.min(...reqDims) : parseThicknessNumber(target.materialName));
-  const reqPlane = getPlaneDimensions(reqDims, reqThickness);
+
+  let reqPlane = getPlaneDimensions(reqDims, reqThickness);
+  if (
+    !reqPlane &&
+    typeof target.length === 'number' &&
+    target.length > 0 &&
+    typeof target.width === 'number' &&
+    target.width > 0
+  ) {
+    reqPlane = [Math.min(target.length, target.width), Math.max(target.length, target.width)];
+  }
+
   const targetCodeUpper = target.materialCode.trim().toUpperCase();
   const reqLower = reqText.toLowerCase();
+  const maxDiff = options?.maxThicknessDiffMm;
+  const requireGradeMatch = Boolean(options?.requireMaterialMatchWhenSpecified);
+  const maxResults = options?.maxResults ?? 5;
 
   const scored: Array<{ score: number; proposal: MaterialSubstituteProposal }> = [];
 
@@ -206,25 +268,56 @@ export function suggestSubstituteMaterials(
 
     const candText = `${item.materialName} ${item.materialGrade} ${item.thicknessRaw}`;
     const candGroup = findGradeGroup(candText);
+    const candShape = detectShapeCategory(candText);
     const candDims = extractDimensionsFromText(`${item.materialName} ${item.thicknessRaw}`);
     const candThickness = item.thicknessNum ?? parseThicknessNumber(item.thicknessRaw);
     const candPlane = getPlaneDimensions(candDims, candThickness);
 
+    // Không đề xuất tấm phẳng thay cho ống/hộp hoặc ngược lại khi xác định rõ chủng loại
+    if (reqShape && candShape && reqShape !== candShape) {
+      continue;
+    }
+
     // 1. Khớp mác vật liệu hoặc nhóm mác tương đương
-    if (
-      target.materialGrade &&
-      item.materialGrade &&
-      item.materialGrade.trim().toUpperCase() === target.materialGrade.trim().toUpperCase()
-    ) {
+    const hasExactGrade =
+      Boolean(target.materialGrade && item.materialGrade) &&
+      target.materialGrade!.trim().toUpperCase() === item.materialGrade.trim().toUpperCase();
+    const isGradeCompatible = isMaterialGradeCompatible(
+      target.materialGrade,
+      reqGroup,
+      item.materialGrade,
+      candGroup
+    );
+
+    if (requireGradeMatch && (target.materialGrade?.trim() || reqGroup !== -1) && !isGradeCompatible) {
+      continue;
+    }
+
+    if (hasExactGrade) {
       score += 40;
       reasons.push(`Cùng mác vật liệu ${item.materialGrade}`);
     } else if (reqGroup !== -1 && candGroup === reqGroup) {
       score += 34;
       reasons.push(`Mác tương đương (${item.materialGrade || 'cùng nhóm cơ tính'})`);
+    } else if (isGradeCompatible) {
+      score += 30;
+      reasons.push(`Mác phù hợp (${item.materialGrade || target.materialGrade})`);
     }
 
-    // 2. Độ dày (bằng hoặc dày hơn tối đa +50%)
-    if (reqThickness !== null && candThickness !== null) {
+    // 2. Độ dày: kiểm tra giới hạn chênh lệch (ví dụ <= 0.5mm cho đối chiếu BOM)
+    if (maxDiff !== undefined && reqThickness !== null) {
+      if (candThickness === null) continue;
+      const diff = Math.round(Math.abs(candThickness - reqThickness) * 1000) / 1000;
+      if (diff > maxDiff) continue;
+
+      if (diff === 0) {
+        score += 30;
+        reasons.push(`Đúng độ dày ${candThickness}mm`);
+      } else {
+        score += candThickness > reqThickness ? 22 : 16;
+        reasons.push(`Chênh lệch ${diff}mm (${candThickness}mm vs ${reqThickness}mm)`);
+      }
+    } else if (reqThickness !== null && candThickness !== null) {
       if (candThickness === reqThickness) {
         score += 28;
         reasons.push(`Đúng độ dày ${candThickness}mm`);
@@ -295,7 +388,7 @@ export function suggestSubstituteMaterials(
 
   return scored
     .sort((a, b) => b.score - a.score)
-    .slice(0, 5)
+    .slice(0, maxResults)
     .map((s) => s.proposal);
 }
 
@@ -752,17 +845,134 @@ function findDirectWarehouseMatches(
   );
 }
 
+function findExactSpecWarehouseMatches(
+  row: BOMImportRow,
+  stockItems: WarehouseStockItem[]
+): WarehouseStockItem[] {
+  const reqThickness =
+    typeof row.thickness === 'number' && Number.isFinite(row.thickness)
+      ? row.thickness
+      : parseThicknessNumber(row.specification);
+  const reqGrade = (row.materialGrade || '').trim().toUpperCase();
+  if (!reqGrade && reqThickness === null) return [];
+
+  const reqText = `${row.materialName} ${row.specification} ${row.materialGrade || ''}`;
+  const reqGroup = findGradeGroup(reqText);
+  const reqShape = detectShapeCategory(reqText);
+  const reqDims = extractDimensionsFromText(`${row.specification} ${row.materialName}`);
+  let reqPlane = getPlaneDimensions(reqDims, reqThickness);
+  if (!reqPlane && row.length && row.width) {
+    reqPlane = [Math.min(row.length, row.width), Math.max(row.length, row.width)];
+  }
+
+  return stockItems.filter((item) => {
+    if (item.closingQty <= 0) return false;
+    const candText = `${item.materialName} ${item.materialGrade} ${item.thicknessRaw}`;
+    const candShape = detectShapeCategory(candText);
+    if (reqShape && candShape && reqShape !== candShape) return false;
+
+    const candThickness = item.thicknessNum ?? parseThicknessNumber(item.thicknessRaw);
+    if (reqThickness !== null) {
+      if (candThickness === null || candThickness !== reqThickness) return false;
+    }
+
+    const candGroup = findGradeGroup(candText);
+    if (reqGrade) {
+      const candGrade = (item.materialGrade || '').trim().toUpperCase();
+      if (candGrade !== reqGrade && !(reqGroup !== -1 && candGroup === reqGroup)) {
+        return false;
+      }
+    }
+
+    if (reqPlane) {
+      const candDims = extractDimensionsFromText(`${item.materialName} ${item.thicknessRaw}`);
+      const candPlane = getPlaneDimensions(candDims, candThickness);
+      if (candPlane && (candPlane[0] < reqPlane[0] || candPlane[1] < reqPlane[1])) {
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+/**
+ * Chuẩn hóa chuỗi PHVT ghi vào cột PHVT của file BOM gốc (dùng chung cho preview & writeback).
+ */
+export function formatPHVTPreviewText(
+  item: Pick<
+    BOMAnalyzedItem,
+    | 'aiRecommendation'
+    | 'userDecision'
+    | 'directStockQty'
+    | 'directWarehouses'
+    | 'selectedSubstitute'
+    | 'requiredQty'
+    | 'unit'
+    | 'phvtText'
+  >
+): string {
+  if (item.phvtText && item.phvtText.trim()) {
+    return item.phvtText.trim();
+  }
+
+  if (
+    item.userDecision === 'CHAP_NHAN_CO_SAN' ||
+    (item.userDecision === 'CHUA_DUYET' && item.aiRecommendation === 'CO_SAN')
+  ) {
+    const stockTag =
+      item.directStockQty > 0
+        ? `Tồn ${item.directStockQty} (${item.directWarehouses.join(', ') || 'Kho'})`
+        : item.selectedSubstitute
+        ? `${item.selectedSubstitute.materialCode} - Tồn ${item.selectedSubstitute.availableQty ?? 0}`
+        : 'Đủ tồn kho';
+    return `Có sẵn (${stockTag})`;
+  }
+
+  if (
+    item.userDecision === 'CHAP_NHAN_TUONG_DUONG' ||
+    (item.userDecision === 'CHUA_DUYET' && item.aiRecommendation === 'DE_XUAT_TUONG_DUONG')
+  ) {
+    const sub = item.selectedSubstitute;
+    if (sub) {
+      return `Đề xuất thay thế: ${sub.materialCode}${
+        sub.thickness !== null && sub.thickness !== undefined ? ` (${sub.thickness}mm` : ' ('
+      }${sub.materialGrade ? ` ${sub.materialGrade}` : ''}, Tồn ${sub.availableQty ?? 0} - ${
+        sub.warehouse || 'Kho'
+      })`;
+    }
+    return 'Đề xuất tương đương';
+  }
+
+  const shortage = Math.max(0, Math.round((item.requiredQty - item.directStockQty) * 100) / 100);
+  return item.directStockQty > 0
+    ? `Chờ mua (Kho còn ${item.directStockQty}, thiếu ${shortage})`
+    : `Chờ mua (Cần ${item.requiredQty} ${item.unit}, tồn 0)`;
+}
+
+export interface AnalyzeBOMOptions {
+  maxThicknessDiffMm?: number;
+  maxSubstitutes?: number;
+}
+
 /**
  * AI phân tích từng dòng BOM đối chiếu với tồn kho Google Sheet.
- * Đưa ra 1 trong 3 đề xuất: CO_SAN | DE_XUAT_TUONG_DUONG | CHO_MUA.
+ * Đưa ra 1 trong 3 đề xuất: CO_SAN | DE_XUAT_TUONG_DUONG (<= 0.5mm, tối đa 3 gợi ý) | CHO_MUA.
  * AI CHỈ ĐỀ XUẤT — userDecision luôn mặc định là 'CHUA_DUYET'.
  */
 export function analyzeBOMAgainstWarehouse(
   bomRows: BOMImportRow[],
-  stockItems: WarehouseStockItem[]
+  stockItems: WarehouseStockItem[],
+  options?: AnalyzeBOMOptions
 ): BOMAnalyzedItem[] {
+  const maxThicknessDiffMm = options?.maxThicknessDiffMm ?? 0.5;
+  const maxSubstitutes = options?.maxSubstitutes ?? 3;
+
   return bomRows.map((row, idx) => {
-    const directMatches = findDirectWarehouseMatches(row.materialCode, stockItems);
+    const codeMatches = findDirectWarehouseMatches(row.materialCode, stockItems);
+    const specMatches =
+      codeMatches.length === 0 ? findExactSpecWarehouseMatches(row, stockItems) : [];
+    const directMatches = codeMatches.length > 0 ? codeMatches : specMatches;
+
     const directStockQty =
       Math.round(directMatches.reduce((sum, m) => sum + (m.closingQty || 0), 0) * 100) / 100;
     const directStockWeight =
@@ -774,21 +984,44 @@ export function analyzeBOMAgainstWarehouse(
     const hasSufficientDirectStock = directMatches.length > 0 && directStockQty >= row.requiredQty;
 
     if (hasSufficientDirectStock) {
-      return {
+      const baseItem: BOMAnalyzedItem = {
         ...row,
         id: `bom-ai-${row.rowIndex}-${idx}`,
         aiRecommendation: 'CO_SAN',
-        aiReason: `Đủ tồn kho trực tiếp (${directStockQty} ${row.unit} >= ${row.requiredQty} ${row.unit} tại ${
-          directWarehouses.join(', ') || 'Kho'
-        }).`,
+        aiReason:
+          codeMatches.length > 0
+            ? `Đủ tồn kho theo mã (${directStockQty} ${row.unit} >= ${row.requiredQty} ${row.unit} tại ${
+                directWarehouses.join(', ') || 'Kho'
+              }).`
+            : `Đủ tồn kho đúng mác & độ dày (${directStockQty} >= ${row.requiredQty} với mã kho ${
+                specMatches[0]?.materialCode || ''
+              } tại ${directWarehouses.join(', ') || 'Kho'}).`,
         directStockQty,
         directStockWeight,
         directWarehouses,
         directStockMatches: directMatches,
         substituteCandidates: [],
-        selectedSubstitute: undefined,
+        selectedSubstitute:
+          codeMatches.length === 0 && specMatches[0]
+            ? {
+                materialCode: specMatches[0].materialCode,
+                materialName: specMatches[0].materialName,
+                materialGrade: specMatches[0].materialGrade,
+                thickness: specMatches[0].thicknessNum,
+                warehouse: specMatches[0].warehouse,
+                availableQty: specMatches[0].closingQty,
+                availableWeight: specMatches[0].closingWeight,
+                reason: 'Khớp đúng vật liệu & độ dày trong kho',
+                aiConfidence: 98,
+                isAISuggested: true,
+              }
+            : undefined,
         userDecision: 'CHUA_DUYET',
         confirmationStatus: 'CHO_XAC_NHAN',
+      };
+      return {
+        ...baseItem,
+        phvtText: formatPHVTPreviewText(baseItem),
       };
     }
 
@@ -799,22 +1032,29 @@ export function analyzeBOMAgainstWarehouse(
         specification: row.specification,
         materialGrade: row.materialGrade,
         thickness: row.thickness,
+        length: row.length,
+        width: row.width,
         requiredQty: row.requiredQty,
       },
-      stockItems
+      stockItems,
+      {
+        maxThicknessDiffMm,
+        requireMaterialMatchWhenSpecified: true,
+        maxResults: maxSubstitutes,
+      }
     );
 
     if (substituteCandidates.length > 0) {
       const top = substituteCandidates[0];
       const prefix =
         directStockQty > 0
-          ? `Mã gốc chỉ còn ${directStockQty}/${row.requiredQty} ${row.unit}. `
-          : 'Không đủ tồn kho mã gốc. ';
-      return {
+          ? `Mã/quy cách gốc chỉ còn ${directStockQty}/${row.requiredQty} ${row.unit}. `
+          : 'Không đủ tồn kho trực tiếp. ';
+      const baseItem: BOMAnalyzedItem = {
         ...row,
         id: `bom-ai-${row.rowIndex}-${idx}`,
         aiRecommendation: 'DE_XUAT_TUONG_DUONG',
-        aiReason: `${prefix}AI tìm thấy ${substituteCandidates.length} vật tư quy cách tương đương (ưu tiên ${top.materialCode} - phù hợp ${top.aiConfidence ?? 0}%).`,
+        aiReason: `${prefix}AI tìm thấy ${substituteCandidates.length} gợi ý tương đương (chênh lệch <= ${maxThicknessDiffMm}mm, ưu tiên ${top.materialCode} - ${top.aiConfidence ?? 0}%).`,
         directStockQty,
         directStockWeight,
         directWarehouses,
@@ -824,10 +1064,14 @@ export function analyzeBOMAgainstWarehouse(
         userDecision: 'CHUA_DUYET',
         confirmationStatus: 'CHO_XAC_NHAN',
       };
+      return {
+        ...baseItem,
+        phvtText: formatPHVTPreviewText(baseItem),
+      };
     }
 
     const shortage = Math.max(0, Math.round((row.requiredQty - directStockQty) * 100) / 100);
-    return {
+    const baseItem: BOMAnalyzedItem = {
       ...row,
       id: `bom-ai-${row.rowIndex}-${idx}`,
       aiRecommendation: 'CHO_MUA',
@@ -835,8 +1079,8 @@ export function analyzeBOMAgainstWarehouse(
         stockItems.length === 0
           ? 'Chưa tải được dữ liệu tồn kho Google Sheet; đề xuất Chờ mua hoặc làm mới kho để phân tích lại.'
           : directStockQty > 0
-          ? `Kho hiện còn ${directStockQty} ${row.unit} (thiếu ${shortage} ${row.unit}) và không có vật tư tương đương phù hợp -> Đề xuất Chờ mua.`
-          : 'Không có sẵn trong kho và không tìm thấy vật tư quy cách tương đương phù hợp -> Đề xuất Chờ mua.',
+          ? `Kho hiện còn ${directStockQty} ${row.unit} (thiếu ${shortage} ${row.unit}) và không có vật tư tương đương (<= ${maxThicknessDiffMm}mm) -> Đề xuất Chờ mua.`
+          : `Không có sẵn trong kho và không tìm thấy vật tư tương đương cùng nhóm mác (chênh lệch <= ${maxThicknessDiffMm}mm) -> Đề xuất Chờ mua.`,
       directStockQty,
       directStockWeight,
       directWarehouses,
@@ -845,6 +1089,10 @@ export function analyzeBOMAgainstWarehouse(
       selectedSubstitute: undefined,
       userDecision: 'CHUA_DUYET',
       confirmationStatus: 'CHO_XAC_NHAN',
+    };
+    return {
+      ...baseItem,
+      phvtText: formatPHVTPreviewText(baseItem),
     };
   });
 }
