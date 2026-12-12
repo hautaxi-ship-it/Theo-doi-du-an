@@ -18,10 +18,14 @@ export const ThacoLogo: React.FC<ThacoLogoProps> = ({
 
   return (
     <div className={cn('inline-flex items-center gap-2.5 select-none', className)}>
-      {/* THACO Industries Geometric Emblem */}
-      <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-[#0A3D78] to-[#082f5e] border border-blue-400/30 flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
+      {/* THACO Industries Geometric Emblem with crisp ring for contrast on any theme */}
+      <div
+        className={cn(
+          'relative w-9 h-9 rounded-xl bg-gradient-to-br from-[#0A3D78] to-[#082f5e] flex items-center justify-center shadow-sm shrink-0 overflow-hidden border',
+          isLightText ? 'border-white/40 ring-1 ring-white/20' : 'border-blue-300/60'
+        )}
+      >
         <svg viewBox="0 0 36 36" className="w-7 h-7" fill="none" aria-hidden="true">
-          {/* Corporate Blue Chevron & Red Accent Bar */}
           <path d="M5 10H31V14H20.5V27H15.5V14H5V10Z" fill="#FFFFFF" />
           <path d="M5 25.5H13.5V28H5V25.5Z" fill="#C8102E" />
           <path d="M22.5 25.5H31V28H22.5V25.5Z" fill="#38BDF8" />
@@ -29,7 +33,7 @@ export const ThacoLogo: React.FC<ThacoLogoProps> = ({
       </div>
 
       {!compact && (
-        <div className="leading-tight">
+        <div className="leading-tight text-left">
           <div className="flex items-center gap-1.5">
             <span
               className={cn(
@@ -41,8 +45,10 @@ export const ThacoLogo: React.FC<ThacoLogoProps> = ({
             </span>
             <span
               className={cn(
-                'font-extrabold text-xs tracking-wider uppercase',
-                isLightText ? 'text-sky-300' : 'text-[#C8102E]'
+                'font-extrabold text-xs tracking-wider uppercase px-1.5 py-0.2 rounded',
+                isLightText
+                  ? 'bg-white/15 text-sky-200 border border-white/20'
+                  : 'text-[#C8102E]'
               )}
             >
               INDUSTRIES
@@ -50,8 +56,8 @@ export const ThacoLogo: React.FC<ThacoLogoProps> = ({
           </div>
           <div
             className={cn(
-              'text-[10px] font-semibold tracking-tight',
-              isLightText ? 'text-blue-100/80' : 'text-slate-500'
+              'text-[10px] font-semibold tracking-tight mt-0.5',
+              isLightText ? 'text-white/80' : 'text-slate-600'
             )}
           >
             Ban Kế hoạch • Cơ khí &amp; TBCD

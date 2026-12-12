@@ -145,9 +145,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const sidebarContent = (
-    <aside className="w-64 bg-slate-900 text-slate-100 flex flex-col h-screen border-r border-slate-800 select-none shrink-0 sticky top-0">
+    <aside className="thaco-sidebar w-64 bg-slate-900 text-slate-100 flex flex-col h-screen border-r border-slate-800 select-none shrink-0 sticky top-0">
       {/* Brand & Factory Header */}
-      <div className="p-4 border-b border-slate-800 bg-slate-950/60">
+      <div className="thaco-sidebar-footer p-4 border-b border-slate-800 bg-slate-950/60">
         <div className="flex items-center justify-between gap-2">
           <ThacoLogo variant="light" />
           {onCloseMobile && (
@@ -219,8 +219,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={cn(
                 'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all group text-left',
                 isActive
-                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25 font-semibold'
-                  : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                  ? 'thaco-sidebar-active bg-blue-600 text-white shadow-sm font-semibold'
+                  : 'text-slate-200/85 hover:bg-white/10 hover:text-white'
               )}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -277,8 +277,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={cn(
                 'w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-all group text-left',
                 isActive
-                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25 font-semibold'
-                  : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                  ? 'thaco-sidebar-active bg-blue-600 text-white shadow-sm font-semibold'
+                  : 'text-slate-200/85 hover:bg-white/10 hover:text-white'
               )}
             >
               <div className="flex items-center gap-3">
@@ -317,12 +317,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
               Quản trị hệ thống
             </div>
             <button
-              onClick={() => router.push('/users')}
+              onClick={() => handleNavigate('/users')}
               className={cn(
                 'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all group text-left',
                 pathname === '/users'
-                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25 font-semibold'
-                  : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                  ? 'thaco-sidebar-active bg-blue-600 text-white shadow-sm font-semibold'
+                  : 'text-slate-200/85 hover:bg-white/10 hover:text-white'
               )}
             >
               <div className="flex items-center gap-3">
@@ -393,10 +393,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </nav>
 
       {/* Footer & User Info & Mode Switcher */}
-      <div className="p-3 border-t border-slate-800 bg-slate-950/80 space-y-2">
+      <div className="thaco-sidebar-footer p-3 border-t border-slate-800 bg-slate-950/80 space-y-2">
         {/* Logged-in User Compact Card */}
         {currentUser && (
-          <div className="flex items-center justify-between px-2 py-2 bg-slate-900/90 rounded-lg border border-slate-800">
+          <div className="flex items-center justify-between px-2 py-2 bg-black/25 rounded-lg border border-white/10">
             <div className="min-w-0 pr-2">
               <div className="text-xs font-semibold text-white truncate">
                 {userProfile?.displayName || currentUser.displayName || currentUser.email}
@@ -419,7 +419,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {/* Firebase Status & Fallback Indicator */}
-        <div className="flex items-center justify-between px-2 py-1.5 bg-slate-900 rounded border border-slate-800 text-[11px]">
+        <div className="flex items-center justify-between px-2 py-1.5 bg-black/25 rounded border border-white/10 text-[11px]">
           <div className="flex items-center gap-2">
             <span
               className={cn(

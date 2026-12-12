@@ -7,21 +7,152 @@
   --foreground: #0f172a;
   --surface: #ffffff;
   --border: #e2e8f0;
+  --theme-accent: #2563eb;
+  --theme-accent-hover: #1d4ed8;
+  --theme-sidebar-bg: #0f172a;
+  --theme-sidebar-footer: rgba(2, 6, 23, 0.8);
+  --theme-sidebar-border: #1e293b;
+  --theme-sidebar-active: #2563eb;
+  --theme-header-bg: #ffffff;
+  --theme-header-border: #e2e8f0;
+  --theme-header-text: #0f172a;
   --radius: 0.5rem;
 }
 
+/* 1. Light (Default) */
+html.theme-light {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --border: #e2e8f0;
+  --theme-accent: #2563eb;
+  --theme-accent-hover: #1d4ed8;
+  --theme-sidebar-bg: #0f172a;
+  --theme-sidebar-footer: #060b16;
+  --theme-sidebar-border: #1e293b;
+  --theme-sidebar-active: #2563eb;
+  --theme-header-bg: #ffffff;
+  --theme-header-border: #e2e8f0;
+  --theme-header-text: #0f172a;
+}
+
+/* 2. Dark */
 html.theme-dark {
   --background: #0b1220;
   --foreground: #f1f5f9;
   --surface: #111a2e;
-  --border: #1e293b;
+  --border: #24324f;
+  --theme-accent: #3b82f6;
+  --theme-accent-hover: #2563eb;
+  --theme-sidebar-bg: #090e1a;
+  --theme-sidebar-footer: #050811;
+  --theme-sidebar-border: #1e293b;
+  --theme-sidebar-active: #2563eb;
+  --theme-header-bg: #0f172a;
+  --theme-header-border: #1e293b;
+  --theme-header-text: #f8fafc;
 }
 
+/* 3. THACO Blue */
 html.theme-thaco-blue {
   --background: #eef4fb;
   --foreground: #0a2540;
   --surface: #ffffff;
   --border: #bfdbfe;
+  --theme-accent: #0a3d78;
+  --theme-accent-hover: #082f5e;
+  --theme-sidebar-bg: linear-gradient(180deg, #072b57 0%, #0a3d78 65%, #06254a 100%);
+  --theme-sidebar-footer: rgba(4, 24, 52, 0.85);
+  --theme-sidebar-border: #0e4c94;
+  --theme-sidebar-active: #0284c7;
+  --theme-header-bg: linear-gradient(90deg, #0a3d78 0%, #0d4b94 100%);
+  --theme-header-border: #082f5e;
+  --theme-header-text: #ffffff;
+}
+
+/* 4. Ocean Blue (xanh dương tươi, sáng) */
+html.theme-ocean-blue {
+  --background: #f0f9ff;
+  --foreground: #0c4a6e;
+  --surface: #ffffff;
+  --border: #bae6fd;
+  --theme-accent: #0284c7;
+  --theme-accent-hover: #0369a1;
+  --theme-sidebar-bg: linear-gradient(180deg, #0284c7 0%, #0369a1 65%, #075985 100%);
+  --theme-sidebar-footer: rgba(7, 89, 133, 0.9);
+  --theme-sidebar-border: #0ea5e9;
+  --theme-sidebar-active: #0ea5e9;
+  --theme-header-bg: linear-gradient(90deg, #e0f2fe 0%, #f0f9ff 100%);
+  --theme-header-border: #bae6fd;
+  --theme-header-text: #0c4a6e;
+}
+
+/* 5. Rose Pink (hồng nhạt, nữ tính) */
+html.theme-rose-pink {
+  --background: #fff5f7;
+  --foreground: #4c0519;
+  --surface: #ffffff;
+  --border: #fecdd3;
+  --theme-accent: #e11d48;
+  --theme-accent-hover: #be123c;
+  --theme-sidebar-bg: linear-gradient(180deg, #9f1239 0%, #881337 65%, #4c0519 100%);
+  --theme-sidebar-footer: rgba(76, 5, 25, 0.88);
+  --theme-sidebar-border: #be123c;
+  --theme-sidebar-active: #f43f5e;
+  --theme-header-bg: linear-gradient(90deg, #ffe4e6 0%, #fff1f2 100%);
+  --theme-header-border: #fecdd3;
+  --theme-header-text: #881337;
+}
+
+/* 6. Lavender Purple (tím nhạt) */
+html.theme-lavender-purple {
+  --background: #f5f3ff;
+  --foreground: #2e1065;
+  --surface: #ffffff;
+  --border: #ddd6fe;
+  --theme-accent: #7c3aed;
+  --theme-accent-hover: #6d28d9;
+  --theme-sidebar-bg: linear-gradient(180deg, #5b21b6 0%, #4c1d95 65%, #2e1065 100%);
+  --theme-sidebar-footer: rgba(46, 16, 101, 0.88);
+  --theme-sidebar-border: #6d28d9;
+  --theme-sidebar-active: #8b5cf6;
+  --theme-header-bg: linear-gradient(90deg, #ede9fe 0%, #f5f3ff 100%);
+  --theme-header-border: #ddd6fe;
+  --theme-header-text: #4c1d95;
+}
+
+/* 7. Crimson Red (đỏ đậm, nam tính) */
+html.theme-crimson-red {
+  --background: #fef2f2;
+  --foreground: #450a0a;
+  --surface: #ffffff;
+  --border: #fecaca;
+  --theme-accent: #b91c1c;
+  --theme-accent-hover: #991b1b;
+  --theme-sidebar-bg: linear-gradient(180deg, #7f1d1d 0%, #631313 65%, #3b0808 100%);
+  --theme-sidebar-footer: rgba(59, 8, 8, 0.9);
+  --theme-sidebar-border: #991b1b;
+  --theme-sidebar-active: #dc2626;
+  --theme-header-bg: linear-gradient(90deg, #7f1d1d 0%, #991b1b 100%);
+  --theme-header-border: #7f1d1d;
+  --theme-header-text: #ffffff;
+}
+
+/* 8. Forest Green (xanh lá) */
+html.theme-forest-green {
+  --background: #ecfdf5;
+  --foreground: #064e3b;
+  --surface: #ffffff;
+  --border: #a7f3d0;
+  --theme-accent: #047857;
+  --theme-accent-hover: #065f46;
+  --theme-sidebar-bg: linear-gradient(180deg, #065f46 0%, #064e3b 65%, #022c22 100%);
+  --theme-sidebar-footer: rgba(2, 44, 34, 0.9);
+  --theme-sidebar-border: #047857;
+  --theme-sidebar-active: #10b981;
+  --theme-header-bg: linear-gradient(90deg, #064e3b 0%, #047857 100%);
+  --theme-header-border: #064e3b;
+  --theme-header-text: #ffffff;
 }
 
 body {
@@ -32,17 +163,103 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Dark theme adaptive overrides for standard utility surfaces */
+/* Unified Shell Application */
+main {
+  background-color: var(--background) !important;
+}
+
+aside.thaco-sidebar {
+  background: var(--theme-sidebar-bg) !important;
+  border-color: var(--theme-sidebar-border) !important;
+}
+
+aside.thaco-sidebar .thaco-sidebar-footer {
+  background-color: var(--theme-sidebar-footer) !important;
+  border-color: var(--theme-sidebar-border) !important;
+}
+
+aside.thaco-sidebar .thaco-sidebar-active {
+  background-color: var(--theme-sidebar-active) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+header.thaco-header {
+  background: var(--theme-header-bg) !important;
+  border-color: var(--theme-header-border) !important;
+  color: var(--theme-header-text) !important;
+}
+
+.thaco-btn-primary {
+  background-color: var(--theme-accent) !important;
+  color: #ffffff !important;
+}
+
+.thaco-btn-primary:hover {
+  background-color: var(--theme-accent-hover) !important;
+}
+
+/* Light-colored themed card borders (Ocean, Rose, Lavender, Crimson, Forest, THACO Blue) */
+html:not(.theme-light):not(.theme-dark) .bg-white.border-slate-200 {
+  border-color: var(--border) !important;
+}
+
+/* Popover readability inside dark-header themes */
+html:not(.theme-dark) header.thaco-header .bg-white {
+  color: #0f172a !important;
+}
+
+/* Header controls for dark-background headers (thaco-blue, crimson-red, forest-green, dark) */
+html.theme-thaco-blue header.thaco-header .thaco-header-control,
+html.theme-crimson-red header.thaco-header .thaco-header-control,
+html.theme-forest-green header.thaco-header .thaco-header-control {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  color: #ffffff !important;
+}
+
+html.theme-thaco-blue header.thaco-header input.thaco-search-input,
+html.theme-crimson-red header.thaco-header input.thaco-search-input,
+html.theme-forest-green header.thaco-header input.thaco-search-input {
+  background-color: rgba(255, 255, 255, 0.15) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  color: #ffffff !important;
+}
+
+html.theme-thaco-blue header.thaco-header input.thaco-search-input::placeholder,
+html.theme-crimson-red header.thaco-header input.thaco-search-input::placeholder,
+html.theme-forest-green header.thaco-header input.thaco-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.8) !important;
+}
+
+/* Header controls for pastel-tinted headers (ocean-blue, rose-pink, lavender-purple) */
+html.theme-ocean-blue header.thaco-header .thaco-header-control,
+html.theme-rose-pink header.thaco-header .thaco-header-control,
+html.theme-lavender-purple header.thaco-header .thaco-header-control {
+  background-color: rgba(255, 255, 255, 0.78) !important;
+  border-color: var(--border) !important;
+  color: var(--foreground) !important;
+}
+
+html.theme-ocean-blue header.thaco-header input.thaco-search-input,
+html.theme-rose-pink header.thaco-header input.thaco-search-input,
+html.theme-lavender-purple header.thaco-header input.thaco-search-input {
+  background-color: rgba(255, 255, 255, 0.85) !important;
+  border-color: var(--border) !important;
+  color: var(--foreground) !important;
+}
+
+/* Dark theme full surface adaptation */
 html.theme-dark body,
 html.theme-dark main {
   background-color: #0b1220 !important;
   color: #e2e8f0;
 }
 
-html.theme-dark header {
-  background-color: #0f172a !important;
-  border-color: #1e293b !important;
-  color: #f8fafc;
+html.theme-dark header.thaco-header .thaco-header-control {
+  background-color: #17223b !important;
+  border-color: #24324f !important;
+  color: #f1f5f9 !important;
 }
 
 html.theme-dark .bg-white {
@@ -87,39 +304,6 @@ html.theme-dark textarea {
   background-color: #0f172a !important;
   color: #f1f5f9 !important;
   border-color: #334155 !important;
-}
-
-/* THACO Blue corporate theme */
-html.theme-thaco-blue body,
-html.theme-thaco-blue main {
-  background-color: #eef4fb !important;
-}
-
-html.theme-thaco-blue header {
-  background: linear-gradient(90deg, #0a3d78 0%, #0d4b94 100%) !important;
-  border-color: #082f5e !important;
-  color: #ffffff !important;
-}
-
-html.theme-thaco-blue header .thaco-header-control {
-  background-color: rgba(255, 255, 255, 0.12) !important;
-  border-color: rgba(255, 255, 255, 0.25) !important;
-  color: #ffffff !important;
-}
-
-html.theme-thaco-blue header input.thaco-search-input {
-  background-color: rgba(255, 255, 255, 0.14) !important;
-  border-color: rgba(255, 255, 255, 0.25) !important;
-  color: #ffffff !important;
-}
-
-html.theme-thaco-blue header input.thaco-search-input::placeholder {
-  color: rgba(226, 232, 240, 0.85) !important;
-}
-
-html.theme-thaco-blue aside {
-  background: linear-gradient(180deg, #072b57 0%, #0a3d78 65%, #06254a 100%) !important;
-  border-color: #0c4b91 !important;
 }
 
 /* Custom scrollbars */
