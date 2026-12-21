@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**Always reply to the user in Vietnamese.**
+
 ## Project
 
 Order & production tracking system for THACO Industries (mechanical / special-equipment block), coordinating three factories: **THCK**, **TBCD**, **NMK**. UI text, comments and domain terms are in Vietnamese — keep new UI strings and comments in Vietnamese to match.
