@@ -40,7 +40,9 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, { label: string; color: st
   NGHIEM_THU_DONG_GOI: { label: 'Nghiệm thu / Đóng gói', color: 'purple', badgeClass: 'bg-purple-100 text-purple-800 border-purple-300' },
   DANG_GIAO_HANG: { label: 'Đang giao hàng', color: 'cyan', badgeClass: 'bg-cyan-100 text-cyan-800 border-cyan-300' },
   HOAN_THANH: { label: 'Hoàn thành', color: 'emerald', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
-  TAM_DUNG_TRE_HAN: { label: 'Chậm trễ / Cảnh báo', color: 'rose', badgeClass: 'bg-rose-100 text-rose-800 border-rose-300' },
+  // Mã giữ nguyên để tương thích dữ liệu cũ; chỉ mang nghĩa "Tạm dừng".
+  // Trễ hạn được tính tự động từ hạn giao (xem src/lib/delay-utils.ts), không dựa vào trạng thái này.
+  TAM_DUNG_TRE_HAN: { label: 'Tạm dừng', color: 'slate', badgeClass: 'bg-slate-200 text-slate-800 border-slate-400' },
 };
 
 export type Priority = 'BINH_THUONG' | 'CAO' | 'KHAN_CAP';
@@ -88,6 +90,7 @@ export interface TechnicalDocument {
   updatedAt: string;
 }
 
+// 'TRE_HAN' chỉ còn để đọc dữ liệu cũ; trễ hạn được tính tự động (src/lib/delay-utils.ts)
 export type MOStatus = 'CHUA_BAT_DAU' | 'DANG_GIAO_CONG' | 'KIEM_TRA_KCS' | 'HOAN_THANH' | 'TRE_HAN';
 
 export interface MOPreparationProgress {
@@ -293,6 +296,7 @@ export interface ManufacturingOrder {
   updatedAt?: string;
 }
 
+// 'CHAM_TRE' chỉ còn để đọc dữ liệu cũ; trễ hạn được tính tự động (src/lib/delay-utils.ts)
 export type IOStatus = 'CHO_TIEP_NHAN' | 'DANG_SAN_XUAT' | 'DA_GIAO_SANG_NM' | 'NGHIEM_THU_DAT' | 'CHAM_TRE';
 
 export interface InternalOrder {

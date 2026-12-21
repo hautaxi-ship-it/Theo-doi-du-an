@@ -8,6 +8,18 @@ import { FACTORY_NAMES, Factory, ORDER_STATUS_LABELS } from '@/types';
 import { getMOProgressSnapshot, getProgressWarningMeta } from '@/lib/mo-utils';
 import { formatVND, formatDateVN, cn } from '@/lib/utils';
 import {
+  calculateOnTimeRate,
+  compareByDelay,
+  getIOCommitmentLateDays,
+  getIODelayStatus,
+  getMODelayStatus,
+  getPODelayStatus,
+  getPOProgress,
+  getTodayISO,
+  summarizeFactoryDelays,
+} from '@/lib/delay-utils';
+import { DelayBadge } from '@/components/common/DelayBadge';
+import {
   ResponsiveContainer,
   BarChart,
   Bar,
@@ -47,6 +59,8 @@ export default function DashboardPage() {
     setActiveView,
   } = useApp();
 
+  const today = getTodayISO();
+
   const metrics = useMemo(() => {
     const totalPO = orders.length;
     const activePOValue = orders
@@ -78,12 +92,28 @@ export default function DashboardPage() {
     const openIssues = issues.filter((i) => i.status !== 'DA_KHAC_PHUC' && i.status !== 'DONG');
     const criticalIssues = openIssues.filter((i) => i.severity === 'NGHIEM_TRONG_DUNG_CHUYEN');
 
-    const delayedPOs = orders.filter((o) => o.status === 'TAM_DUNG_TRE_HAN');
-    const delayedMOs = manufacturingOrders.filter((m) => m.status === 'TRE_HAN');
+    // Trễ hạn / nguy cơ trễ tính tự động từ hạn giao và tiến độ
+    const poDelays = orders
+      .map((o) => ({ item: o, status: getPODelayStatus(o, manufacturingOrders, today) }))
+      .sort((a, b) => compareByDelay(a.status, b.status));
+    const moDelays = manufacturingOrders
+      .map((m) => ({ item: m, status: getMODelayStatus(m, today) }))
+      .sort((a, b) => compareByDelay(a.status, b.status));
+    const ioDelays = internalOrders
+      .map((io) => ({ item: io, status: getIODelayStatus(io, today) }))
+      .sort((a, b) => compareByDelay(a.status, b.status));
+
+    const delayedPOs = poDelays.filter((r) => r.status.level === 'TRE');
+    const riskPOs = poDelays.filter((r) => r.status.level === 'NGUY_CO');
+    const delayedMOs = moDelays.filter((r) => r.status.level === 'TRE');
+    const riskMOs = moDelays.filter((r) => r.status.level === 'NGUY_CO');
+    const delayedIOs = ioDelays.filter((r) => r.status.level === 'TRE');
+    const riskIOs = ioDelays.filter((r) => r.status.level === 'NGUY_CO');
     const missingMaterials = materials.filter((m) => m.status === 'CANH_BAO_THIEU');
     const pendingAdjustments = moAdjustments.filter((r) => r.status === 'CHO_DUYET');
 
-    const totalDelayAlerts = delayedPOs.length + delayedMOs.length + missingMaterials.length;
+    const totalDelayAlerts =
+      delayedPOs.length + delayedMOs.length + delayedIOs.length + missingMaterials.length;
 
     return {
       totalPO,
@@ -96,16 +126,23 @@ export default function DashboardPage() {
       criticalIssuesCount: criticalIssues.length,
       totalDelayAlerts,
       delayedPOs,
+      riskPOs,
       delayedMOs,
+      riskMOs,
+      delayedIOs,
+      riskIOs,
+      poDelays,
+      onTime: calculateOnTimeRate(orders),
       missingMaterials,
       openIssues,
       pendingAdjustments,
     };
-  }, [orders, manufacturingOrders, issues, materials, moAdjustments]);
+  }, [orders, manufacturingOrders, internalOrders, issues, materials, moAdjustments, today]);
 
   // Biểu đồ tổng hợp tiến độ theo nhà máy
   const factoryChartData = useMemo(() => {
     const factories: Factory[] = ['THCK', 'TBCD', 'NMK'];
+    const delaySummary = summarizeFactoryDelays(manufacturingOrders, internalOrders, today);
     return factories.map((f) => {
       const mos = manufacturingOrders.filter((m) => m.factory === f);
       const completed = mos.filter(
@@ -132,9 +169,11 @@ export default function DashboardPage() {
         'LSX hoàn thành': completed,
         'Đơn nội bộ (IO)': ioCount,
         totalMO: mos.length,
+        lateCount: delaySummary[f].lateCount,
+        riskCount: delaySummary[f].riskCount,
       };
     });
-  }, [manufacturingOrders, internalOrders]);
+  }, [manufacturingOrders, internalOrders, today]);
 
   // Danh sách cảnh báo ưu tiên (đỏ / vàng)
   const priorityAlerts = useMemo(() => {
@@ -148,13 +187,28 @@ export default function DashboardPage() {
       onClick: () => void;
     }> = [];
 
-    metrics.delayedMOs.forEach((mo) => {
+    metrics.delayedPOs.forEach(({ item: po, status }) => {
+      items.push({
+        id: `po-delay-${po.id}`,
+        severity: 'red',
+        category: `PO trễ ${status.daysLate} ngày`,
+        title: `${po.orderCode} • ${po.customerName}`,
+        detail: `${po.projectName} • Hạn giao: ${formatDateVN(po.deliveryDeadline)} • Tiến độ ${status.progress}%`,
+        actionLabel: 'Mở PO',
+        onClick: () => {
+          setSelectedOrderId(po.id);
+          router.push(`/orders?poId=${po.id}`);
+        },
+      });
+    });
+
+    metrics.delayedMOs.forEach(({ item: mo, status }) => {
       items.push({
         id: `mo-delay-${mo.id}`,
         severity: 'red',
-        category: 'LSX Trễ hạn',
+        category: `LSX trễ ${status.daysLate} ngày`,
         title: `${mo.moCode} (${mo.factory})`,
-        detail: `${mo.productPartName} • Hạn: ${formatDateVN(mo.targetEndDate)}`,
+        detail: `${mo.productPartName} • Hạn: ${formatDateVN(mo.targetEndDate)} • Tiến độ ${status.progress}%`,
         actionLabel: 'Xem LSX',
         onClick: () => {
           setSelectedMOId(mo.id);
@@ -193,17 +247,66 @@ export default function DashboardPage() {
       });
     });
 
-    metrics.delayedPOs.forEach((po) => {
+    metrics.delayedIOs.forEach(({ item: io, status }) => {
       items.push({
-        id: `po-${po.id}`,
+        id: `io-delay-${io.id}`,
+        severity: 'red',
+        category: `IO trễ ${status.daysLate} ngày`,
+        title: `${io.ioCode} (${io.sourceFactory} ➔ ${io.targetFactory})`,
+        detail: `${io.itemDescription} • Hạn cần: ${formatDateVN(io.requiredDate)} • PO ${io.customerOrderCode}`,
+        actionLabel: 'Mở PO',
+        onClick: () => {
+          setSelectedOrderId(io.customerOrderId);
+          router.push(`/orders?poId=${io.customerOrderId}`);
+        },
+      });
+    });
+
+    metrics.riskPOs.forEach(({ item: po, status }) => {
+      items.push({
+        id: `po-risk-${po.id}`,
         severity: 'yellow',
-        category: 'PO Cảnh báo',
+        category: 'PO nguy cơ trễ',
         title: `${po.orderCode} • ${po.customerName}`,
-        detail: `${po.projectName} • Hạn giao: ${formatDateVN(po.deliveryDeadline)}`,
+        detail: status.reasons.join(' • '),
         actionLabel: 'Mở PO',
         onClick: () => {
           setSelectedOrderId(po.id);
           router.push(`/orders?poId=${po.id}`);
+        },
+      });
+    });
+
+    metrics.riskMOs.forEach(({ item: mo, status }) => {
+      items.push({
+        id: `mo-risk-${mo.id}`,
+        severity: 'yellow',
+        category: 'LSX nguy cơ trễ',
+        title: `${mo.moCode} (${mo.factory})`,
+        detail: status.reasons.join(' • '),
+        actionLabel: 'Xem LSX',
+        onClick: () => {
+          setSelectedMOId(mo.id);
+          setActiveView('mo-detail');
+          router.push(`/manufacturing-orders?moId=${mo.id}`);
+        },
+      });
+    });
+
+    metrics.riskIOs.forEach(({ item: io, status }) => {
+      const commitLate = getIOCommitmentLateDays(io);
+      items.push({
+        id: `io-risk-${io.id}`,
+        severity: 'yellow',
+        category: 'IO nguy cơ trễ',
+        title: `${io.ioCode} (${io.sourceFactory} ➔ ${io.targetFactory})`,
+        detail: [...status.reasons, commitLate > 0 ? `Cam kết trễ ${commitLate} ngày` : '']
+          .filter(Boolean)
+          .join(' • '),
+        actionLabel: 'Mở PO',
+        onClick: () => {
+          setSelectedOrderId(io.customerOrderId);
+          router.push(`/orders?poId=${io.customerOrderId}`);
         },
       });
     });
@@ -366,7 +469,18 @@ export default function DashboardPage() {
               {metrics.totalDelayAlerts + warehouseAlertCount}
             </div>
             <div className="mt-1 text-[11px] text-slate-500">
-              Kho dưới ngưỡng: <b className="text-rose-600">{warehouseAlertCount}</b> • Trễ PO/LSX: <b>{metrics.delayedPOs.length + metrics.delayedMOs.length}</b>
+              Kho dưới ngưỡng: <b className="text-rose-600">{warehouseAlertCount}</b> • Trễ PO/LSX/IO:{' '}
+              <b className="text-rose-600">
+                {metrics.delayedPOs.length}/{metrics.delayedMOs.length}/{metrics.delayedIOs.length}
+              </b>
+            </div>
+            <div className="text-[11px] text-slate-500">
+              Nguy cơ trễ:{' '}
+              <b className="text-orange-600">
+                {metrics.riskPOs.length + metrics.riskMOs.length + metrics.riskIOs.length}
+              </b>{' '}
+              • Đúng hạn:{' '}
+              <b className="text-emerald-700">{metrics.onTime.rate === null ? '—' : `${metrics.onTime.rate}%`}</b>
             </div>
           </button>
         </div>
@@ -434,6 +548,15 @@ export default function DashboardPage() {
                     <div className="text-[11px] text-slate-500 mt-1">
                       Tổng {row.totalMO} LSX • {row['Đơn nội bộ (IO)']} IO liên kết
                     </div>
+                    <div className="text-[11px] mt-0.5">
+                      <span className={row.lateCount > 0 ? 'text-rose-600 font-bold' : 'text-slate-400'}>
+                        Trễ: {row.lateCount}
+                      </span>
+                      <span className="text-slate-300"> • </span>
+                      <span className={row.riskCount > 0 ? 'text-orange-600 font-bold' : 'text-slate-400'}>
+                        Nguy cơ: {row.riskCount}
+                      </span>
+                    </div>
                   </button>
                 );
               })}
@@ -449,7 +572,7 @@ export default function DashboardPage() {
                   <span>Danh Sách Cảnh Báo Ưu Tiên ({priorityAlerts.length})</span>
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Đỏ: Trễ hạn / Thiếu VT • Vàng: Chờ xử lý / Duyệt ĐC
+                  Đỏ: Trễ hạn / Thiếu VT • Vàng: Nguy cơ trễ / Duyệt ĐC
                 </p>
               </div>
               {metrics.pendingAdjustments.length > 0 && (
@@ -538,14 +661,15 @@ export default function DashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {orders.slice(0, 6).map((ord) => {
+                {metrics.poDelays.slice(0, 6).map(({ item: ord, status: poDelay }) => {
                   const mos = manufacturingOrders.filter((m) => (m.poId || m.orderId) === ord.id);
                   const batchCount = mos.filter((m) => (m.moType || m.type || 'L') === 'L').length;
                   const ios = internalOrders.filter((io) => io.customerOrderId === ord.id);
                   const shortMats = materials.filter(
                     (m) => m.orderId === ord.id && m.status === 'CANH_BAO_THIEU'
                   ).length;
-                  const warn = getProgressWarningMeta(ord.progressPercent);
+                  const progress = getPOProgress(ord, manufacturingOrders);
+                  const warn = getProgressWarningMeta(progress);
                   const stMeta = ORDER_STATUS_LABELS[ord.status];
 
                   return (
@@ -574,13 +698,16 @@ export default function DashboardPage() {
                       </td>
                       <td className="py-3 px-3 text-center">
                         <span className={cn('px-2 py-0.5 rounded-full text-[11px] font-bold border', warn.badgeClass)}>
-                          {ord.progressPercent}%
+                          {progress}%
                         </span>
                       </td>
                       <td className="py-3 px-3">
-                        <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full border', stMeta.badgeClass)}>
-                          {stMeta.label}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full border', stMeta.badgeClass)}>
+                            {stMeta.label}
+                          </span>
+                          <DelayBadge status={poDelay} />
+                        </div>
                       </td>
                     </tr>
                   );

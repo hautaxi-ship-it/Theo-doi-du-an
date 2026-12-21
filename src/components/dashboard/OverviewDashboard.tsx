@@ -1,9 +1,21 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useApp } from '@/context/AppContext';
 import { FACTORY_NAMES, Factory, ORDER_STATUS_LABELS } from '@/types';
 import { formatVND, formatDateVN, cn } from '@/lib/utils';
+import {
+  calculateOnTimeRate,
+  compareByDelay,
+  getIOCommitmentLateDays,
+  getIODelayStatus,
+  getMODelayStatus,
+  getPODelayStatus,
+  getPOProgress,
+  getTodayISO,
+  summarizeFactoryDelays,
+} from '@/lib/delay-utils';
+import { CommitmentLateBadge, DelayBadge } from '@/components/common/DelayBadge';
 import {
   TrendingUp,
   AlertTriangle,
@@ -19,6 +31,48 @@ import {
   ShieldAlert,
   Flame,
 } from 'lucide-react';
+
+const FACTORY_CARDS: Array<{
+  factory: Factory;
+  shortName: string;
+  description: string;
+  boxClass: string;
+  tagClass: string;
+  nameClass: string;
+  valueClass: string;
+  dividerClass: string;
+}> = [
+  {
+    factory: 'THCK',
+    shortName: 'Tổ hợp Cơ khí',
+    description: 'Gia công kết cấu thép, cắt laser CNC, chấn dập, mạ kẽm & hàn robot.',
+    boxClass: 'bg-amber-50/50 border-amber-200/80',
+    tagClass: 'text-amber-900 bg-amber-200/80',
+    nameClass: 'text-amber-800',
+    valueClass: 'text-amber-900',
+    dividerClass: 'border-amber-200/60',
+  },
+  {
+    factory: 'TBCD',
+    shortName: 'TB Chuyên dụng',
+    description: 'Sơ mi rơ moóc, xe bồn xitec xăng dầu hóa chất, xe môi trường & bồn áp lực.',
+    boxClass: 'bg-cyan-50/50 border-cyan-200/80',
+    tagClass: 'text-cyan-900 bg-cyan-200/80',
+    nameClass: 'text-cyan-800',
+    valueClass: 'text-cyan-900',
+    dividerClass: 'border-cyan-200/60',
+  },
+  {
+    factory: 'NMK',
+    shortName: 'Nhà máy Khuôn',
+    description: 'Khuôn dập kim loại, đồ gá hàn/kiểm tra, gia công phay CNC chính xác 5 trục.',
+    boxClass: 'bg-purple-50/50 border-purple-200/80',
+    tagClass: 'text-purple-900 bg-purple-200/80',
+    nameClass: 'text-purple-800',
+    valueClass: 'text-purple-900',
+    dividerClass: 'border-purple-200/60',
+  },
+];
 
 interface OverviewDashboardProps {
   onOpenCreateOrder: () => void;
@@ -37,9 +91,32 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
     setActiveView,
   } = useApp();
 
+  const today = getTodayISO();
+
+  // Trạng thái trễ hạn tính tự động (không dựa vào trạng thái chọn tay)
+  const delay = useMemo(() => {
+    const poRows = orders
+      .map((o) => ({ item: o, status: getPODelayStatus(o, manufacturingOrders, today) }))
+      .sort((a, b) => compareByDelay(a.status, b.status));
+    const moStatuses = manufacturingOrders.map((m) => getMODelayStatus(m, today));
+    const ioRows = internalOrders
+      .map((io) => ({ item: io, status: getIODelayStatus(io, today) }))
+      .sort((a, b) => compareByDelay(a.status, b.status));
+
+    return {
+      poRows,
+      ioRows,
+      latePOs: poRows.filter((r) => r.status.level === 'TRE'),
+      riskPOCount: poRows.filter((r) => r.status.level === 'NGUY_CO').length,
+      lateMOCount: moStatuses.filter((st) => st.level === 'TRE').length,
+      lateIOCount: ioRows.filter((r) => r.status.level === 'TRE').length,
+      onTime: calculateOnTimeRate(orders),
+      factory: summarizeFactoryDelays(manufacturingOrders, internalOrders, today),
+    };
+  }, [orders, manufacturingOrders, internalOrders, today]);
+
   // Metrics
   const activeOrders = orders.filter((o) => o.status !== 'HOAN_THANH');
-  const delayedOrders = orders.filter((o) => o.status === 'TAM_DUNG_TRE_HAN');
   const pendingPRs = purchaseRequests.filter((pr) => pr.status === 'CHO_DUYET');
   const openIssues = issues.filter((i) => i.status !== 'DA_KHAC_PHUC' && i.status !== 'DONG');
   const criticalIssues = issues.filter(
@@ -57,30 +134,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
     return acc;
   }, {} as Record<string, number>);
 
-  // Workload by Factory
-  const factoryWorkload: Record<Factory, { moTotal: number; moRunning: number; ioRequested: number; ioFulfilling: number }> = {
-    THCK: { moTotal: 0, moRunning: 0, ioRequested: 0, ioFulfilling: 0 },
-    TBCD: { moTotal: 0, moRunning: 0, ioRequested: 0, ioFulfilling: 0 },
-    NMK: { moTotal: 0, moRunning: 0, ioRequested: 0, ioFulfilling: 0 },
-  };
-
-  manufacturingOrders.forEach((mo) => {
-    if (factoryWorkload[mo.factory]) {
-      factoryWorkload[mo.factory].moTotal += 1;
-      if (mo.status === 'DANG_GIAO_CONG' || mo.status === 'TRE_HAN') {
-        factoryWorkload[mo.factory].moRunning += 1;
-      }
-    }
-  });
-
-  internalOrders.forEach((io) => {
-    if (factoryWorkload[io.sourceFactory]) {
-      factoryWorkload[io.sourceFactory].ioRequested += 1;
-    }
-    if (factoryWorkload[io.targetFactory]) {
-      factoryWorkload[io.targetFactory].ioFulfilling += 1;
-    }
-  });
+  const mostLatePO = delay.latePOs[0];
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -147,17 +201,23 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
           className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs hover:border-rose-400 hover:shadow-md transition cursor-pointer group"
         >
           <div className="flex items-center justify-between text-slate-500 mb-2">
-            <span className="text-xs font-semibold">Chậm tiến độ / Cảnh báo</span>
+            <span className="text-xs font-semibold">Đơn hàng trễ hạn</span>
             <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center group-hover:scale-110 transition">
               <Clock className="w-4 h-4" />
             </div>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-rose-600">{delayedOrders.length}</span>
-            <span className="text-[11px] text-rose-500 font-medium">cần xử lý gấp</span>
+            <span className="text-2xl font-black text-rose-600">{delay.latePOs.length}</span>
+            <span className="text-[11px] text-orange-600 font-medium">+{delay.riskPOCount} nguy cơ trễ</span>
           </div>
           <div className="mt-2 text-[11px] text-slate-500 truncate">
-            {delayedOrders.length > 0 ? `${delayedOrders[0].orderCode} trễ hạn giao` : 'Tất cả đúng tiến độ'}
+            {mostLatePO
+              ? `${mostLatePO.item.orderCode} trễ ${mostLatePO.status.daysLate} ngày`
+              : 'Không có PO quá hạn'}
+          </div>
+          <div className="text-[10px] text-slate-400 truncate">
+            LSX trễ: <b className="text-rose-600">{delay.lateMOCount}</b> • IO trễ:{' '}
+            <b className="text-rose-600">{delay.lateIOCount}</b>
           </div>
         </div>
 
@@ -201,7 +261,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
             )}
           </div>
           <div className="mt-2 text-[11px] text-slate-500 truncate">
-            {criticalIssues.length > 0 ? `Bão biển làm chậm tàu nhôm` : 'Không có sự cố nghiêm trọng'}
+            {criticalIssues.length > 0 ? criticalIssues[0].title : 'Không có sự cố nghiêm trọng'}
           </div>
         </div>
 
@@ -248,95 +308,41 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
-            {/* THCK */}
-            <div className="bg-amber-50/50 rounded-xl p-4 border border-amber-200/80 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-amber-900 bg-amber-200/80 px-2 py-0.5 rounded">THCK</span>
-                <span className="text-xs font-bold text-amber-800">Tổ hợp Cơ khí</span>
-              </div>
-              <p className="text-[11px] text-slate-600 leading-tight">
-                Gia công kết cấu thép, cắt laser CNC, chấn dập, mạ kẽm & hàn robot.
-              </p>
+            {FACTORY_CARDS.map((card) => {
+              const summary = delay.factory[card.factory];
+              return (
+                <div key={card.factory} className={cn('rounded-xl p-4 border space-y-3', card.boxClass)}>
+                  <div className="flex items-center justify-between">
+                    <span className={cn('text-xs font-black px-2 py-0.5 rounded', card.tagClass)}>{card.factory}</span>
+                    <span className={cn('text-xs font-bold', card.nameClass)}>{card.shortName}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 leading-tight">{card.description}</p>
 
-              <div className="space-y-1.5 pt-2 border-t border-amber-200/60 text-xs">
-                <div className="flex justify-between text-slate-700">
-                  <span>Lệnh sản xuất đang chạy:</span>
-                  <span className="font-bold text-amber-900">{factoryWorkload.THCK.moRunning} LSX</span>
+                  <div className={cn('space-y-1.5 pt-2 border-t text-xs', card.dividerClass)}>
+                    <div className="flex justify-between text-slate-700">
+                      <span>LSX đang chạy:</span>
+                      <span className={cn('font-bold', card.valueClass)}>{summary.runningMOs} LSX</span>
+                    </div>
+                    <div className="flex justify-between text-slate-700">
+                      <span>IO đang xử lý (NM thực hiện):</span>
+                      <span className={cn('font-bold', card.valueClass)}>{summary.activeIOs} đơn</span>
+                    </div>
+                    <div className="flex justify-between text-slate-700">
+                      <span>Đang trễ hạn (LSX + IO):</span>
+                      <span className={cn('font-bold', summary.lateCount > 0 ? 'text-rose-600' : 'text-slate-500')}>
+                        {summary.lateCount}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-slate-700">
+                      <span>Nguy cơ trễ (LSX + IO):</span>
+                      <span className={cn('font-bold', summary.riskCount > 0 ? 'text-orange-600' : 'text-slate-500')}>
+                        {summary.riskCount}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex justify-between text-slate-700">
-                  <span>Đơn nội bộ đang gia công hộ NM khác:</span>
-                  <span className="font-bold text-amber-900">{factoryWorkload.THCK.ioFulfilling} đơn</span>
-                </div>
-                <div className="flex justify-between text-slate-700">
-                  <span>Tải công suất ước tính:</span>
-                  <span className="font-bold text-amber-600">82%</span>
-                </div>
-              </div>
-
-              <div className="w-full bg-amber-200/60 rounded-full h-2 overflow-hidden">
-                <div className="bg-amber-500 h-2 rounded-full" style={{ width: '82%' }}></div>
-              </div>
-            </div>
-
-            {/* TBCD */}
-            <div className="bg-cyan-50/50 rounded-xl p-4 border border-cyan-200/80 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-cyan-900 bg-cyan-200/80 px-2 py-0.5 rounded">TBCD</span>
-                <span className="text-xs font-bold text-cyan-800">TB Chuyên dụng</span>
-              </div>
-              <p className="text-[11px] text-slate-600 leading-tight">
-                Sơ mi rơ moóc, xe bồn xitec xăng dầu hóa chất, xe môi trường & bồn áp lực.
-              </p>
-
-              <div className="space-y-1.5 pt-2 border-t border-cyan-200/60 text-xs">
-                <div className="flex justify-between text-slate-700">
-                  <span>Lệnh sản xuất đang chạy:</span>
-                  <span className="font-bold text-cyan-900">{factoryWorkload.TBCD.moRunning} LSX</span>
-                </div>
-                <div className="flex justify-between text-slate-700">
-                  <span>Đơn nội bộ đang đặt các NM khác:</span>
-                  <span className="font-bold text-cyan-900">{factoryWorkload.TBCD.ioRequested} đơn</span>
-                </div>
-                <div className="flex justify-between text-slate-700">
-                  <span>Tải công suất ước tính:</span>
-                  <span className="font-bold text-cyan-600">74%</span>
-                </div>
-              </div>
-
-              <div className="w-full bg-cyan-200/60 rounded-full h-2 overflow-hidden">
-                <div className="bg-cyan-600 h-2 rounded-full" style={{ width: '74%' }}></div>
-              </div>
-            </div>
-
-            {/* NMK */}
-            <div className="bg-purple-50/50 rounded-xl p-4 border border-purple-200/80 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-purple-900 bg-purple-200/80 px-2 py-0.5 rounded">NMK</span>
-                <span className="text-xs font-bold text-purple-800">Nhà máy Khuôn</span>
-              </div>
-              <p className="text-[11px] text-slate-600 leading-tight">
-                Khuôn dập kim loại, đồ gá hàn/kiểm tra, gia công phay CNC chính xác 5 trục.
-              </p>
-
-              <div className="space-y-1.5 pt-2 border-t border-purple-200/60 text-xs">
-                <div className="flex justify-between text-slate-700">
-                  <span>Lệnh sản xuất khuôn đang chạy:</span>
-                  <span className="font-bold text-purple-900">{factoryWorkload.NMK.moRunning} LSX</span>
-                </div>
-                <div className="flex justify-between text-slate-700">
-                  <span>Đang phục vụ đơn nội bộ cho khối:</span>
-                  <span className="font-bold text-purple-900">{factoryWorkload.NMK.ioFulfilling} đơn</span>
-                </div>
-                <div className="flex justify-between text-slate-700">
-                  <span>Tải công suất ước tính:</span>
-                  <span className="font-bold text-purple-600">65%</span>
-                </div>
-              </div>
-
-              <div className="w-full bg-purple-200/60 rounded-full h-2 overflow-hidden">
-                <div className="bg-purple-600 h-2 rounded-full" style={{ width: '65%' }}></div>
-              </div>
-            </div>
+              );
+            })}
           </div>
         </div>
 
@@ -361,7 +367,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
                             k === 'HOAN_THANH'
                               ? 'bg-emerald-500'
                               : k === 'TAM_DUNG_TRE_HAN'
-                              ? 'bg-rose-500'
+                              ? 'bg-slate-500'
                               : k === 'DANG_SAN_XUAT'
                               ? 'bg-amber-500'
                               : 'bg-blue-500'
@@ -380,7 +386,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
                           k === 'HOAN_THANH'
                             ? 'bg-emerald-500'
                             : k === 'TAM_DUNG_TRE_HAN'
-                            ? 'bg-rose-500'
+                            ? 'bg-slate-500'
                             : k === 'DANG_SAN_XUAT'
                             ? 'bg-amber-500'
                             : 'bg-blue-500'
@@ -395,8 +401,30 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-500">Tỷ lệ hoàn thành đúng hạn:</span>
-            <span className="font-extrabold text-emerald-600 text-sm">87.5%</span>
+            <span className="text-slate-500">
+              Tỷ lệ hoàn thành đúng hạn:
+              <span className="block text-[10px] text-slate-400">
+                {delay.onTime.measuredCount > 0
+                  ? `${delay.onTime.onTimeCount}/${delay.onTime.measuredCount} PO hoàn thành giao đúng hạn`
+                  : 'Chưa có PO hoàn thành có ngày giao thực tế'}
+                {delay.onTime.missingDateCount > 0 &&
+                  ` • ${delay.onTime.missingDateCount} PO chưa có ngày giao thực tế`}
+              </span>
+            </span>
+            <span
+              className={cn(
+                'font-extrabold text-sm',
+                delay.onTime.rate === null
+                  ? 'text-slate-400'
+                  : delay.onTime.rate >= 90
+                  ? 'text-emerald-600'
+                  : delay.onTime.rate >= 70
+                  ? 'text-amber-600'
+                  : 'text-rose-600'
+              )}
+            >
+              {delay.onTime.rate === null ? '—' : `${delay.onTime.rate}%`}
+            </span>
           </div>
         </div>
       </div>
@@ -411,7 +439,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
                 <AlertTriangle className="w-4 h-4 text-amber-500" />
                 Đơn hàng Khách Cần Chú Ý Đặc Biệt
               </h3>
-              <p className="text-xs text-slate-500">Các đơn có rủi ro trễ hạn, thiếu vật tư hoặc giá trị lớn</p>
+              <p className="text-xs text-slate-500">Xếp theo mức trễ: đơn trễ nhiều ngày nhất lên đầu</p>
             </div>
             <button
               onClick={() => setActiveView('orders')}
@@ -422,9 +450,9 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
           </div>
 
           <div className="divide-y divide-slate-100 mt-2">
-            {orders.slice(0, 4).map((ord) => {
+            {delay.poRows.slice(0, 4).map(({ item: ord, status: poDelay }) => {
               const statusMeta = ORDER_STATUS_LABELS[ord.status];
-              const isUrgent = ord.status === 'TAM_DUNG_TRE_HAN' || ord.priority === 'KHAN_CAP';
+              const progress = getPOProgress(ord, manufacturingOrders);
 
               return (
                 <div
@@ -440,9 +468,10 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
                       <span className="font-bold text-xs text-blue-700">{ord.orderCode}</span>
                       <span className="text-slate-400">•</span>
                       <span className="font-semibold text-xs text-slate-800">{ord.customerName}</span>
-                      {isUrgent && (
-                        <span className="text-[10px] bg-rose-100 text-rose-700 font-bold px-1.5 py-0.2 rounded border border-rose-200">
-                          Nguy cơ cao
+                      <DelayBadge status={poDelay} />
+                      {ord.priority === 'KHAN_CAP' && (
+                        <span className="text-[10px] bg-rose-50 text-rose-700 font-bold px-1.5 py-0.5 rounded border border-rose-200">
+                          Khẩn cấp
                         </span>
                       )}
                     </div>
@@ -455,14 +484,14 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
                   </div>
 
                   <div className="text-right shrink-0 ml-4">
-                    <div className="text-xs font-bold text-slate-800">{ord.progressPercent}%</div>
+                    <div className="text-xs font-bold text-slate-800">{progress}%</div>
                     <div className="w-16 bg-slate-100 rounded-full h-1.5 mt-1 overflow-hidden">
                       <div
                         className={cn(
                           'h-1.5 rounded-full',
-                          ord.progressPercent >= 80 ? 'bg-emerald-500' : ord.progressPercent < 50 ? 'bg-amber-500' : 'bg-blue-500'
+                          progress >= 80 ? 'bg-emerald-500' : progress < 50 ? 'bg-amber-500' : 'bg-blue-500'
                         )}
-                        style={{ width: `${ord.progressPercent}%` }}
+                        style={{ width: `${progress}%` }}
                       />
                     </div>
                     <span className={cn('text-[10px] font-semibold mt-1 inline-block px-1.5 py-0.5 rounded border', statusMeta.badgeClass)}>
@@ -494,8 +523,8 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
           </div>
 
           <div className="divide-y divide-slate-100 mt-2">
-            {internalOrders.slice(0, 4).map((io) => {
-              const isDelayed = io.status === 'CHAM_TRE';
+            {delay.ioRows.slice(0, 4).map(({ item: io, status: ioDelay }) => {
+              const commitLateDays = getIOCommitmentLateDays(io);
 
               return (
                 <div
@@ -514,11 +543,8 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
                         <span className="text-slate-400">➔</span>
                         <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800">{io.targetFactory}</span>
                       </div>
-                      {isDelayed && (
-                        <span className="text-[10px] bg-rose-100 text-rose-700 font-bold px-1.5 py-0.2 rounded border border-rose-200">
-                          Chậm giao
-                        </span>
-                      )}
+                      <DelayBadge status={ioDelay} />
+                      <CommitmentLateBadge days={commitLateDays} />
                     </div>
                     <p className="text-xs text-slate-700 font-medium line-clamp-1">{io.itemDescription}</p>
                     <div className="text-[11px] text-slate-500">
@@ -534,15 +560,13 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({ onOpenCrea
                         'text-[10px] font-semibold mt-1 inline-block px-1.5 py-0.5 rounded border',
                         io.status === 'NGHIEM_THU_DAT'
                           ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                          : io.status === 'CHAM_TRE'
-                          ? 'bg-rose-100 text-rose-800 border-rose-200 animate-pulse'
                           : 'bg-indigo-100 text-indigo-800 border-indigo-200'
                       )}
                     >
                       {io.status === 'NGHIEM_THU_DAT'
                         ? 'Nghiệm thu đạt'
-                        : io.status === 'CHAM_TRE'
-                        ? 'Chậm trễ'
+                        : io.status === 'CHO_TIEP_NHAN'
+                        ? 'Chờ tiếp nhận'
                         : io.status === 'DA_GIAO_SANG_NM'
                         ? 'Đã giao NM'
                         : 'Đang gia công'}

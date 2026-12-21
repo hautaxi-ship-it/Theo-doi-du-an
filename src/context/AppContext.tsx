@@ -57,6 +57,7 @@ import {
   calculateMaterialFeedbackPercent,
   isWarehouseItemLowStock,
 } from '@/lib/warehouse-utils';
+import { getTodayISO } from '@/lib/delay-utils';
 import {
   subscribeCollection,
   saveDocument,
@@ -689,8 +690,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newOrder;
   };
 
-  const updateOrder = async (id: string, updates: Partial<CustomerOrder>) => {
+  const updateOrder = async (id: string, rawUpdates: Partial<CustomerOrder>) => {
     const existing = orders.find((o) => o.id === id);
+    const updates: Partial<CustomerOrder> = { ...rawUpdates };
+
+    // Ghi ngày giao thực tế khi PO chuyển sang Hoàn thành (dùng cho tỷ lệ đúng hạn)
+    if (
+      updates.status === 'HOAN_THANH' &&
+      existing?.status !== 'HOAN_THANH' &&
+      !updates.actualDeliveryDate
+    ) {
+      updates.actualDeliveryDate = getTodayISO();
+    }
 
     if (firestoreDb && isFirebaseActive) {
       try {
@@ -892,6 +903,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else if (normalizedUpdates.status === 'CHUA_BAT_DAU' && normalizedUpdates.progressPercent === undefined) {
       normalizedUpdates.progressPercent = 0;
     }
+    if (
+      normalizedUpdates.status === 'HOAN_THANH' &&
+      existing.status !== 'HOAN_THANH' &&
+      !normalizedUpdates.actualEndDate
+    ) {
+      normalizedUpdates.actualEndDate = getTodayISO();
+    }
 
     const nextMOs = manufacturingOrders.map((m) =>
       m.id === id ? { ...m, ...normalizedUpdates, updatedAt: new Date().toISOString() } : m
@@ -1082,6 +1100,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       progressPercent: roundedOverall,
       status: nextStatus,
     };
+    if (nextStatus === 'HOAN_THANH' && existing.status !== 'HOAN_THANH') {
+      normalizedUpdates.actualEndDate = getTodayISO();
+    }
 
     const nextMOs = manufacturingOrders.map((m) =>
       m.id === moId ? { ...m, ...normalizedUpdates, updatedAt: now } : m

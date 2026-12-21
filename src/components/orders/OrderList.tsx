@@ -15,6 +15,8 @@ import {
 } from '@/types';
 import { formatVND, formatDateVN, cn } from '@/lib/utils';
 import { calculatePOProgressFromMOs, getProgressWarningMeta } from '@/lib/mo-utils';
+import { DelayStatus, compareByDelay, getPODelayStatus, getTodayISO } from '@/lib/delay-utils';
+import { DelayBadge } from '@/components/common/DelayBadge';
 import {
   Search,
   Filter,
@@ -52,9 +54,17 @@ export const OrderList: React.FC<OrderListProps> = ({ onOpenCreateOrder, onSelec
   }, [orders]);
   const [filterCustomer, setFilterCustomer] = useState<string>('ALL');
 
-  // Filtered orders
+  // Trạng thái trễ hạn tính tự động cho từng PO
+  const delayById = useMemo(() => {
+    const today = getTodayISO();
+    const map = new Map<string, DelayStatus>();
+    orders.forEach((o) => map.set(o.id, getPODelayStatus(o, manufacturingOrders, today)));
+    return map;
+  }, [orders, manufacturingOrders]);
+
+  // Filtered orders (mặc định: đơn trễ nhiều ngày nhất lên đầu)
   const filteredOrders = useMemo(() => {
-    return orders.filter((ord) => {
+    const result = orders.filter((ord) => {
       // Global or local search
       const query = (localSearch || searchQuery || '').trim().toLowerCase();
       if (query) {
@@ -102,8 +112,16 @@ export const OrderList: React.FC<OrderListProps> = ({ onOpenCreateOrder, onSelec
 
       return true;
     });
+
+    return result.sort((a, b) => {
+      const da = delayById.get(a.id);
+      const db = delayById.get(b.id);
+      if (!da || !db) return 0;
+      return compareByDelay(da, db);
+    });
   }, [
     orders,
+    delayById,
     searchQuery,
     localSearch,
     filterType,
@@ -129,9 +147,19 @@ export const OrderList: React.FC<OrderListProps> = ({ onOpenCreateOrder, onSelec
       'Ngày PO',
       'Hạn giao',
       'Trạng thái',
+      'Tình trạng hạn',
       'Tiến độ %',
       'Phụ trách',
     ];
+
+    const delayLabel = (o: CustomerOrder) => {
+      const d = delayById.get(o.id);
+      if (!d) return '';
+      if (d.level === 'TRE') return `Trễ ${d.daysLate} ngày`;
+      if (d.level === 'NGUY_CO') return 'Nguy cơ trễ';
+      if (d.level === 'HOAN_THANH') return 'Hoàn thành';
+      return 'Đúng tiến độ';
+    };
 
     const rows = filteredOrders.map((o) => [
       `"${o.orderCode}"`,
@@ -148,6 +176,7 @@ export const OrderList: React.FC<OrderListProps> = ({ onOpenCreateOrder, onSelec
       o.poDate,
       o.deliveryDeadline,
       ORDER_STATUS_LABELS[o.status].label,
+      delayLabel(o),
       `${o.progressPercent}%`,
       `"${o.manager}"`,
     ]);
@@ -424,7 +453,8 @@ export const OrderList: React.FC<OrderListProps> = ({ onOpenCreateOrder, onSelec
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {filteredOrders.map((ord) => {
                 const statusMeta = ORDER_STATUS_LABELS[ord.status];
-                const isUrgent = ord.status === 'TAM_DUNG_TRE_HAN' || ord.priority === 'KHAN_CAP';
+                const delay = delayById.get(ord.id) ?? getPODelayStatus(ord, manufacturingOrders);
+                const isUrgent = delay.level === 'TRE' || ord.priority === 'KHAN_CAP';
                 const linkedMOs = manufacturingOrders.filter(
                   (m) => (m.poId || m.orderId) === ord.id
                 );
@@ -521,11 +551,18 @@ export const OrderList: React.FC<OrderListProps> = ({ onOpenCreateOrder, onSelec
                       <span
                         className={cn(
                           'font-semibold',
-                          ord.status === 'TAM_DUNG_TRE_HAN' ? 'text-rose-600' : 'text-slate-700'
+                          delay.level === 'TRE'
+                            ? 'text-rose-600'
+                            : delay.level === 'NGUY_CO'
+                            ? 'text-orange-600'
+                            : 'text-slate-700'
                         )}
                       >
                         {formatDateVN(ord.deliveryDeadline)}
                       </span>
+                      <div className="mt-1">
+                        <DelayBadge status={delay} />
+                      </div>
                     </td>
 
                     {/* Progress (tính từ LSX loại L) */}

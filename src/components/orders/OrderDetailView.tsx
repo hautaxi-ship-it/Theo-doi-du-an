@@ -21,6 +21,14 @@ import { RequestMOAdjustmentModal } from '@/components/manufacturing/RequestMOAd
 import { getMOProgressSnapshot } from '@/lib/mo-utils';
 import { formatVND, formatDateVN, cn } from '@/lib/utils';
 import {
+  getIOCommitmentLateDays,
+  getIODelayStatus,
+  getMODelayStatus,
+  getPODelayStatus,
+  getTodayISO,
+} from '@/lib/delay-utils';
+import { CommitmentLateBadge, DelayBadge } from '@/components/common/DelayBadge';
+import {
   ArrowLeft,
   Calendar,
   Building2,
@@ -147,6 +155,9 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
   // Filter linked data
   const linkedMOs = manufacturingOrders.filter((m) => m.poId === order.id || m.orderId === order.id);
   const linkedIOs = internalOrders.filter((io) => io.customerOrderId === order.id);
+  const today = getTodayISO();
+  const poDelay = getPODelayStatus(order, manufacturingOrders, today);
+  const isPaused = order.status === 'TAM_DUNG_TRE_HAN';
   const linkedDocs = technicalDocs.filter((d) => d.orderId === order.id);
   const linkedMaterials = materials.filter((m) => m.orderId === order.id);
   const linkedPRs = purchaseRequests.filter((pr) => pr.orderId === order.id);
@@ -177,7 +188,7 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
       id: 'internal-orders',
       label: 'Đơn hàng nội bộ (IO)',
       count: linkedIOs.length,
-      highlight: linkedIOs.some((io) => io.status === 'CHAM_TRE'),
+      highlight: linkedIOs.some((io) => getIODelayStatus(io, today).level === 'TRE'),
     },
     { id: 'deliveries', label: 'Kế hoạch giao hàng', count: linkedDeliveries.length },
     {
@@ -281,11 +292,16 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
               <div
                 className={cn(
                   'text-base font-bold',
-                  order.status === 'TAM_DUNG_TRE_HAN' ? 'text-rose-600' : 'text-slate-900'
+                  poDelay.level === 'TRE'
+                    ? 'text-rose-600'
+                    : poDelay.level === 'NGUY_CO'
+                    ? 'text-orange-600'
+                    : 'text-slate-900'
                 )}
               >
                 {formatDateVN(order.deliveryDeadline)}
               </div>
+              <DelayBadge status={poDelay} className="mt-0.5" />
             </div>
           </div>
         </div>
@@ -365,12 +381,27 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
           </div>
 
           {/* Warning banner if delayed */}
-          {order.status === 'TAM_DUNG_TRE_HAN' && (
-            <div className="mt-3 p-3 bg-rose-50 border border-rose-300 rounded-xl flex items-center justify-between text-xs text-rose-800">
+          {(isPaused || poDelay.level === 'TRE' || poDelay.level === 'NGUY_CO') && (
+            <div
+              className={cn(
+                'mt-3 p-3 border rounded-xl flex items-center justify-between text-xs',
+                poDelay.level === 'TRE'
+                  ? 'bg-rose-50 border-rose-300 text-rose-800'
+                  : poDelay.level === 'NGUY_CO'
+                  ? 'bg-orange-50 border-orange-300 text-orange-800'
+                  : 'bg-slate-100 border-slate-300 text-slate-800'
+              )}
+            >
               <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span className="font-semibold">
-                  Đơn hàng đang ở trạng thái CẢNH BÁO TRỄ HẠN hoặc TẠM DỪNG: {order.notes || 'Cần tháo gỡ điểm nghẽn.'}
+                  {poDelay.level === 'TRE'
+                    ? `Đơn hàng đã TRỄ ${poDelay.daysLate} NGÀY so với hạn giao.`
+                    : poDelay.level === 'NGUY_CO'
+                    ? `Đơn hàng có NGUY CƠ TRỄ: ${poDelay.reasons.join('; ')}.`
+                    : 'Đơn hàng đang TẠM DỪNG.'}
+                  {isPaused && poDelay.level !== 'DUNG_TIEN_DO' && poDelay.level !== 'HOAN_THANH' && ' (Đang tạm dừng)'}{' '}
+                  {order.notes || 'Cần tháo gỡ điểm nghẽn.'}
                 </span>
               </div>
               <button
@@ -549,7 +580,12 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                     {linkedIOs.map((io) => (
                       <div key={io.id} className="flex justify-between items-center text-[11px] bg-indigo-50/60 p-1.5 rounded">
                         <span className="font-bold text-indigo-900">{io.sourceFactory} ➔ {io.targetFactory}</span>
-                        <span className={cn('font-semibold', io.status === 'CHAM_TRE' ? 'text-rose-600' : 'text-slate-700')}>
+                        <span
+                          className={cn(
+                            'font-semibold',
+                            getIODelayStatus(io, today).level === 'TRE' ? 'text-rose-600' : 'text-slate-700'
+                          )}
+                        >
                           {io.progressPercent}%
                         </span>
                       </div>
@@ -795,6 +831,7 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                         Thời gian: {formatDateVN(mo.startDate)} ➔ {formatDateVN(mo.targetEndDate)} • Phụ trách:{' '}
                         <b className="text-slate-700">{mo.leadEngineer}</b> ({mo.workstation})
                       </div>
+                      <DelayBadge status={getMODelayStatus(mo, today)} />
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -823,7 +860,11 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                         <option value="DANG_GIAO_CONG">Đang gia công</option>
                         <option value="KIEM_TRA_KCS">Kiểm tra KCS</option>
                         <option value="HOAN_THANH">Hoàn thành</option>
-                        <option value="TRE_HAN">Trễ hạn</option>
+                        {mo.status === 'TRE_HAN' && (
+                          <option value="TRE_HAN" disabled>
+                            Trễ hạn (trạng thái cũ)
+                          </option>
+                        )}
                       </select>
 
                       <button
@@ -1235,6 +1276,10 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                       Hạn giao: <b className="text-slate-800">{formatDateVN(io.requiredDate)}</b> • Kỹ sư:{' '}
                       <b className="text-slate-700">{io.contactPerson}</b>
                     </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <DelayBadge status={getIODelayStatus(io, today)} />
+                      <CommitmentLateBadge days={getIOCommitmentLateDays(io)} />
+                    </div>
                     {io.impactOnCustomerOrder && (
                       <div className="text-[11px] text-indigo-700 bg-indigo-50/60 p-1 rounded inline-block">
                         Ảnh hưởng: {io.impactOnCustomerOrder}
@@ -1275,7 +1320,11 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                       <option value="DANG_SAN_XUAT">Đang sản xuất</option>
                       <option value="DA_GIAO_SANG_NM">Đã giao sang NM</option>
                       <option value="NGHIEM_THU_DAT">Nghiệm thu đạt</option>
-                      <option value="CHAM_TRE">Chậm trễ</option>
+                      {io.status === 'CHAM_TRE' && (
+                        <option value="CHAM_TRE" disabled>
+                          Chậm trễ (trạng thái cũ)
+                        </option>
+                      )}
                     </select>
 
                     {!isDelivered && (

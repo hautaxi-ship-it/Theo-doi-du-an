@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { useApp } from '@/context/AppContext';
 import { Factory, IOStatus } from '@/types';
 import { formatDateVN, cn } from '@/lib/utils';
+import { getIOCommitmentLateDays, getIODelayStatus, getTodayISO } from '@/lib/delay-utils';
+import { CommitmentLateBadge, DelayBadge } from '@/components/common/DelayBadge';
 import { ArrowLeftRight, Plus, Search, Filter, ExternalLink, AlertTriangle, ShieldCheck, Truck, Receipt } from 'lucide-react';
 
 interface InternalOrdersListProps {
@@ -25,10 +27,16 @@ export const InternalOrdersList: React.FC<InternalOrdersListProps> = ({ onOpenCr
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
 
+  const today = getTodayISO();
+
   const filtered = internalOrders.filter((io) => {
     if (filterSource !== 'ALL' && io.sourceFactory !== filterSource) return false;
     if (filterTarget !== 'ALL' && io.targetFactory !== filterTarget) return false;
-    if (filterStatus !== 'ALL' && io.status !== filterStatus) return false;
+    if (filterStatus === 'DELAY_TRE' || filterStatus === 'DELAY_NGUY_CO') {
+      const level = getIODelayStatus(io, today).level;
+      if (filterStatus === 'DELAY_TRE' && level !== 'TRE') return false;
+      if (filterStatus === 'DELAY_NGUY_CO' && level !== 'NGUY_CO') return false;
+    } else if (filterStatus !== 'ALL' && io.status !== filterStatus) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       const match =
@@ -42,7 +50,8 @@ export const InternalOrdersList: React.FC<InternalOrdersListProps> = ({ onOpenCr
     return true;
   });
 
-  const delayedCount = internalOrders.filter((i) => i.status === 'CHAM_TRE').length;
+  const delayedCount = internalOrders.filter((i) => getIODelayStatus(i, today).level === 'TRE').length;
+  const riskCount = internalOrders.filter((i) => getIODelayStatus(i, today).level === 'NGUY_CO').length;
 
   return (
     <div className="p-6 space-y-5 max-w-7xl mx-auto">
@@ -73,7 +82,8 @@ export const InternalOrdersList: React.FC<InternalOrdersListProps> = ({ onOpenCr
           <div className="flex items-center gap-2 font-semibold">
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>
-              Cảnh báo: Có {delayedCount} đơn hàng nội bộ đang CHẬM TIẾN ĐỘ, trực tiếp đe dọa lịch giao hàng của Đơn hàng khách gốc!
+              Cảnh báo: Có {delayedCount} đơn hàng nội bộ đã QUÁ HẠN CẦN GIAO
+              {riskCount > 0 ? ` và ${riskCount} đơn có nguy cơ trễ` : ''}, trực tiếp đe dọa lịch giao hàng của Đơn hàng khách gốc!
             </span>
           </div>
           <span className="text-[11px] bg-rose-200/80 text-rose-900 font-bold px-2 py-0.5 rounded">
@@ -127,7 +137,10 @@ export const InternalOrdersList: React.FC<InternalOrdersListProps> = ({ onOpenCr
               <option value="DANG_SAN_XUAT">Đang sản xuất</option>
               <option value="DA_GIAO_SANG_NM">Đã giao sang NM</option>
               <option value="NGHIEM_THU_DAT">Nghiệm thu đạt</option>
-              <option value="CHAM_TRE">Chậm trễ</option>
+              <optgroup label="Tình trạng hạn (tự động)">
+                <option value="DELAY_TRE">Đang trễ hạn</option>
+                <option value="DELAY_NGUY_CO">Nguy cơ trễ</option>
+              </optgroup>
             </select>
           </div>
         </div>
@@ -167,6 +180,8 @@ export const InternalOrdersList: React.FC<InternalOrdersListProps> = ({ onOpenCr
                 const isDelivered = io.status === 'DA_GIAO_SANG_NM' || io.status === 'NGHIEM_THU_DAT';
                 const canInvoice = isDelivered || io.progressPercent >= 100;
                 const isInvoiced = io.invoiceStatus === 'DA_XUAT_HD_NOI_BO';
+                const delay = getIODelayStatus(io, today);
+                const commitLateDays = getIOCommitmentLateDays(io);
 
                 return (
                 <tr key={io.id} className="hover:bg-indigo-50/40 transition">
@@ -213,7 +228,21 @@ export const InternalOrdersList: React.FC<InternalOrdersListProps> = ({ onOpenCr
                   </td>
 
                   <td className="py-3 px-3 whitespace-nowrap font-medium text-slate-700">
-                    {formatDateVN(io.requiredDate)}
+                    <span
+                      className={cn(
+                        delay.level === 'TRE' && 'text-rose-600 font-semibold',
+                        delay.level === 'NGUY_CO' && 'text-orange-600 font-semibold'
+                      )}
+                    >
+                      {formatDateVN(io.requiredDate)}
+                    </span>
+                    {io.committedDate && (
+                      <div className="text-[10px] text-slate-400">Cam kết: {formatDateVN(io.committedDate)}</div>
+                    )}
+                    <div className="mt-1 flex flex-col items-start gap-1">
+                      <DelayBadge status={delay} />
+                      <CommitmentLateBadge days={commitLateDays} />
+                    </div>
                   </td>
 
                   <td className="py-3 px-3 text-center whitespace-nowrap">
@@ -235,7 +264,11 @@ export const InternalOrdersList: React.FC<InternalOrdersListProps> = ({ onOpenCr
                       <div
                         className={cn(
                           'h-1.5 rounded-full',
-                          io.status === 'CHAM_TRE' ? 'bg-rose-500' : 'bg-indigo-600'
+                          delay.level === 'TRE'
+                            ? 'bg-rose-500'
+                            : delay.level === 'NGUY_CO'
+                            ? 'bg-orange-500'
+                            : 'bg-indigo-600'
                         )}
                         style={{ width: `${io.progressPercent}%` }}
                       />
@@ -252,7 +285,11 @@ export const InternalOrdersList: React.FC<InternalOrdersListProps> = ({ onOpenCr
                       <option value="DANG_SAN_XUAT">Đang sản xuất</option>
                       <option value="DA_GIAO_SANG_NM">Đã giao sang NM</option>
                       <option value="NGHIEM_THU_DAT">Nghiệm thu đạt</option>
-                      <option value="CHAM_TRE">Chậm trễ</option>
+                      {io.status === 'CHAM_TRE' && (
+                        <option value="CHAM_TRE" disabled>
+                          Chậm trễ (trạng thái cũ)
+                        </option>
+                      )}
                     </select>
                   </td>
 

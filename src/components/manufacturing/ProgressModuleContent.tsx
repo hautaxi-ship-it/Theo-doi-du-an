@@ -16,6 +16,8 @@ import {
   getProgressWarningMeta,
   isMOVisibleInProgressDashboard,
 } from '@/lib/mo-utils';
+import { getMODelayStatus } from '@/lib/delay-utils';
+import { DelayBadge } from '@/components/common/DelayBadge';
 import { formatDateVN, cn } from '@/lib/utils';
 import {
   BarChart3,
@@ -79,7 +81,9 @@ export const ProgressModuleContent: React.FC = () => {
 
       if (filterStatus !== 'ALL') {
         if (filterStatus === 'TRE_HAN') {
-          if (mo.status !== 'TRE_HAN') return false;
+          if (getMODelayStatus(mo).level !== 'TRE') return false;
+        } else if (filterStatus === 'NGUY_CO') {
+          if (getMODelayStatus(mo).level !== 'NGUY_CO') return false;
         } else if (snapshot.phaseStatus !== filterStatus) {
           return false;
         }
@@ -242,6 +246,7 @@ export const ProgressModuleContent: React.FC = () => {
               <option value="DANG_SAN_XUAT">Đang sản xuất</option>
               <option value="HOAN_THANH">Hoàn thành</option>
               <option value="TRE_HAN">Đang trễ hạn</option>
+              <option value="NGUY_CO">Nguy cơ trễ</option>
             </select>
           </div>
 
@@ -416,11 +421,9 @@ export const ProgressModuleContent: React.FC = () => {
                       >
                         {phaseMeta.label}
                       </span>
-                      {mo.status === 'TRE_HAN' && (
-                        <div className="text-[10px] font-bold text-rose-600 mt-0.5">
-                          Đang trễ hạn
-                        </div>
-                      )}
+                      <div className="mt-0.5">
+                        <DelayBadge status={getMODelayStatus(mo)} />
+                      </div>
                     </td>
                   </tr>
                 );

@@ -14,6 +14,8 @@ import {
 } from '@/types';
 import { formatDateVN, cn } from '@/lib/utils';
 import { getMOProgressSnapshot, isStandardMOCode } from '@/lib/mo-utils';
+import { getMODelayStatus, getTodayISO } from '@/lib/delay-utils';
+import { DelayBadge } from '@/components/common/DelayBadge';
 import { RequestMOAdjustmentModal } from './RequestMOAdjustmentModal';
 import { MOAdjustmentsPanel } from './MOAdjustmentsPanel';
 import { MigrateMOCodesModal } from './MigrateMOCodesModal';
@@ -80,6 +82,8 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
     )
   ).sort((a, b) => b.localeCompare(a));
 
+  const today = getTodayISO();
+
   const filtered = manufacturingOrders.filter((mo) => {
     const moMonth = mo.yearMonth || (mo.startDate ? mo.startDate.slice(0, 7).replace('-', '') : '');
     const moPoId = mo.poId || mo.orderId;
@@ -88,7 +92,11 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
     if (filterLine !== 'ALL' && (mo.productLineCode || mo.productLine) !== filterLine) return false;
     if (filterMonth !== 'ALL' && moMonth !== filterMonth) return false;
     if (filterPO !== 'ALL' && moPoId !== filterPO) return false;
-    if (filterStatus !== 'ALL' && mo.status !== filterStatus) return false;
+    if (filterStatus === 'DELAY_TRE' || filterStatus === 'DELAY_NGUY_CO') {
+      const level = getMODelayStatus(mo, today).level;
+      if (filterStatus === 'DELAY_TRE' && level !== 'TRE') return false;
+      if (filterStatus === 'DELAY_NGUY_CO' && level !== 'NGUY_CO') return false;
+    } else if (filterStatus !== 'ALL' && mo.status !== filterStatus) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       const match =
@@ -279,7 +287,10 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
               <option value="DANG_GIAO_CONG">Đang gia công</option>
               <option value="KIEM_TRA_KCS">Kiểm tra KCS</option>
               <option value="HOAN_THANH">Hoàn thành</option>
-              <option value="TRE_HAN">Trễ hạn</option>
+              <optgroup label="Tình trạng hạn (tự động)">
+                <option value="DELAY_TRE">Đang trễ hạn</option>
+                <option value="DELAY_NGUY_CO">Nguy cơ trễ</option>
+              </optgroup>
             </select>
           </div>
 
@@ -322,6 +333,7 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                 const hasPendingAdj = moAdjustments.some((r) => r.moId === mo.id && r.status === 'CHO_DUYET');
                 const snapshot = getMOProgressSnapshot(mo);
                 const phaseMeta = MO_DETAIL_PHASE_META[snapshot.phaseStatus];
+                const delay = getMODelayStatus(mo, today);
 
                 return (
                   <tr key={mo.id} className="hover:bg-amber-50/40 transition">
@@ -415,7 +427,17 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                     </td>
 
                     <td className="py-3 px-3 whitespace-nowrap font-medium text-slate-700">
-                      {formatDateVN(mo.targetEndDate)}
+                      <span
+                        className={cn(
+                          delay.level === 'TRE' && 'text-rose-600 font-semibold',
+                          delay.level === 'NGUY_CO' && 'text-orange-600 font-semibold'
+                        )}
+                      >
+                        {formatDateVN(mo.targetEndDate)}
+                      </span>
+                      <div className="mt-1">
+                        <DelayBadge status={delay} />
+                      </div>
                     </td>
 
                     <td className="py-3 px-3 text-center whitespace-nowrap">
@@ -449,7 +471,11 @@ export const ManufacturingOrdersList: React.FC<ManufacturingOrdersListProps> = (
                         <option value="DANG_GIAO_CONG">Đang gia công</option>
                         <option value="KIEM_TRA_KCS">Kiểm tra KCS</option>
                         <option value="HOAN_THANH">Hoàn thành</option>
-                        <option value="TRE_HAN">Trễ hạn</option>
+                        {mo.status === 'TRE_HAN' && (
+                          <option value="TRE_HAN" disabled>
+                            Trễ hạn (trạng thái cũ)
+                          </option>
+                        )}
                       </select>
                     </td>
 
