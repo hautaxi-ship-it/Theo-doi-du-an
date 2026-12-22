@@ -1,0 +1,241 @@
+# Quy tắc nghiệp vụ — Phần mềm kế hoạch & tiến độ sản xuất khối 3 nhà máy
+
+> Đây là nguồn quy tắc duy nhất. **Đọc file này trước khi làm bất cứ phần nghiệp vụ nào.**
+> Khi quy tắc thay đổi, sửa ở đây trước rồi mới sửa code. Ghi ngày cho mỗi lần đổi.
+> Cập nhật: 22/12/2026.
+
+## 1. Phạm vi
+
+- **Thay thế hệ thống cũ:** phần mềm này thay thế hoàn toàn hệ thống "Tiến độ SX" (thư mục `BaoCaoTienDoSanXuat`) cho cả khối 3 nhà máy **THCK, NMK, TBCD**.
+- **Dữ liệu cũ:** sau này phải chuyển dữ liệu cũ sang, và nhãn QR cũ vẫn quét được.
+- **Nhà máy:** danh mục có 8 nhà máy, dùng đúng tên của hệ thống cũ:
+
+  | Tên trong danh mục | Mã | Giai đoạn này |
+  |---|---|---|
+  | THCK | THCK | Nội bộ, theo dõi chi tiết |
+  | NMK | NMK | Nội bộ, theo dõi chi tiết |
+  | Thiết Bị Chuyên Dụng | TBCD | Nội bộ, theo dõi chi tiết |
+  | SMRM | SMRM | Bước bên ngoài |
+  | NHÀ MÁY SẢN XUẤT LINH KIỆN KHUNG THÂN VỎ Ô TÔ THACO | KTV | Bước bên ngoài |
+  | TỔNG CÔNG TY THIẾT BỊ CƠ KHÍ DÂN DỤNG | TCTDD | Bước bên ngoài |
+  | NM KHÁC | NMKHAC | Bước bên ngoài |
+  | NCC Ngoài | NCC | Bước bên ngoài |
+
+  Các mã KTV, TCTDD, NMKHAC, NCC là mã đề xuất; ADMIN sửa được.
+- **Người dùng:**
+  - Mỗi người gắn với **1 nhà máy**: THCK / NMK / TBCD, hoặc **KHOI**. KHOI dành cho Ban Kế hoạch Khối và lãnh đạo khối, được xem cả 3 nhà máy.
+  - **Chức danh duyệt IO** là thuộc tính riêng, tách khỏi 6 chức vụ phân quyền. Gồm: Chuyên viên kế hoạch, TBP kế hoạch, TP kế hoạch, Kế toán nhà máy, Lãnh đạo.
+- **Kế toán:** chưa liên kết phần mềm kế toán.
+- **Cơ sở dữ liệu:**
+  - Dùng Supabase (PostgreSQL). Giai đoạn thử dùng gói Free (project `ke-hoach-sx-dev`); khi chạy thật thì tự cài trên máy chủ công ty. Không dùng gói trả phí.
+  - Không dùng Firebase nữa.
+
+## 2. Mã LSX chung
+
+- **Định dạng:** `[NHÀ_MÁY_ĐẦU_MỐI]-[DÒNG_SP]-[YYYYMM]-[STT]-[LOẠI]`, ví dụ `TBCD-SMRM-202612-0005-L`.
+- **Loại lệnh:** `L` hàng loạt, `M` mẫu, `F` lỗi.
+- **Lệnh F** dùng tiền tố là nhà máy đầu mối của LSX gốc. Nhà máy sửa lỗi ghi trong nội dung lệnh, không đưa vào mã.
+- **Phạm vi:** một LSX chung chạy xuyên qua các nhà máy.
+- **Thay cú pháp cũ:** mã này thay hẳn cú pháp cũ `HẠNG_MỤC.STT/Tháng` (ví dụ THUNG.12/12).
+- **Mã LSX cũ:** mỗi chi tiết có trường "mã LSX cũ" (`items.lsx_old`), để nhãn QR cũ quét ra đúng LSX sau khi chuyển dữ liệu.
+
+### 2.1. Số thứ tự (STT)
+
+- **Cách đánh số:**
+  - Số do máy chủ tự sinh.
+  - Dùng **một dãy số nối tiếp CHUNG cho cả khối** trong mỗi tháng, không tách theo nhà máy, dòng sản phẩm hay loại L/M/F.
+  - Mỗi tháng đánh lại từ `0001`, theo phần YYYYMM trong mã.
+  - Ví dụ tháng 12/2026: `TBCD-SMRM-202612-0001-M`, `THCK-CKXD-202612-0002-L`, `TBCD-SMRM-202612-0003-L`.
+- **Tháng (YYYYMM)** lấy theo ngày tạo LSX, tính theo giờ Việt Nam (Asia/Ho_Chi_Minh).
+- **Chống trùng khi nhiều người tạo cùng lúc:**
+  - Số cấp ở máy chủ, trong hàm SQL lúc lưu: có bảng đếm theo tháng, khóa dòng trong cùng giao dịch. Trình duyệt không bao giờ tự cấp số; form chỉ hiện "số dự kiến".
+  - Mã LSX có ràng buộc UNIQUE.
+  - Lưu bị lỗi thì giao dịch hoàn tác, nên số không bị mất.
+  - LSX đã tạo rồi bị hủy hoặc xóa thì **vẫn giữ số**, không cấp lại.
+  - Phải có kiểm thử: nhiều lệnh tạo đồng thời không sinh trùng số.
+- **Liên kết M / L / F** của cùng một đơn hàng đi qua PO và LSX gốc, **không** qua số thứ tự.
+
+### 2.2. Dòng sản phẩm
+
+- **Danh mục chuẩn duy nhất (12 dòng):** THUG, CHAS, SMRM, DBUS, TBCN, TBNN, CKXD, LKPT, KDNG, TTRD, DHRO, MOLD.
+- **Bảng đối chiếu mã hạng mục cũ → mã chuẩn:**
+  - Lưu dạng danh mục để ADMIN sửa được.
+  - Bản ban đầu: CHAS→CHAS, CKXD→CKXD, TBCN→TBCN, THUNG→THUG, KDN→KDNG, OXA→LKPT, GHE→LKPT.
+- **Khi chuyển dữ liệu cũ:** mã cũ nào chưa có trong bảng đối chiếu thì **liệt kê ra để người dùng quyết định**, không tự đoán.
+
+## 3. Nhà máy đầu mối, BOM và trình tự công đoạn
+
+1. **Mỗi PO có LSX chung** (M / L / F), do **một nhà máy đầu mối** phụ trách.
+2. **Mỗi LSX có cây BOM riêng:** chi tiết cha – con, mỗi chi tiết có trình tự công đoạn đi qua các nhà máy.
+   - Mỗi LSX khóa một bản BOM riêng. LSX M và LSX L **không dùng chung bản ghi BOM**, kể cả khi nhập từ cùng một file.
+3. **Phiên bản BOM** = Lần ban hành và Lần sửa đổi lớn nhất trong file, kèm thời điểm nhập. Giá trị của từng dòng vẫn giữ.
+4. **SL/bộ** là số lượng trên 1 sản phẩm hoàn chỉnh (đúng công thức cột AU), **không nhân theo cụm cha**.
+5. **Nhà máy của công đoạn:**
+   - Lấy theo Danh mục sản xuất, tức `app_settings.stage_groups` (`map`: công đoạn → nhà máy).
+   - Loại công đoạn (Sản xuất / Kho / Giao hàng / Bên ngoài) **tự suy từ tên** ("Kho…" → Kho, "Giao hàng" → Giao hàng, "Đóng kiện" → Sản xuất; công đoạn thuộc nhà máy bên ngoài → Bên ngoài), sau đó ADMIN sửa được.
+6. **Kho ở bước 1** nghĩa là nhận vật tư hoặc tồn kho, không sinh IO.
+   - Ngoại lệ: nếu bước tiếp theo là Kho của **nhà máy khác**, thì đó là đầu mối cấp vật tư cho nhà máy gia công.
+   - Trường hợp này được ghi nhận theo **mục 4.5** (BBGH phôi gắn IO, không tính tiền).
+7. **Chuyển nhà máy ngầm** vẫn tính là chuyển nhà máy, kèm cảnh báo "thiếu bước Kho nhận" để Kỹ thuật sửa BOM.
+   - Chuyển nhà máy ngầm là khi bước cuối của chi tiết con thuộc nhà máy khác với bước đầu của cụm cha.
+   - Cách xác định: so nhà máy ở bước cuối của chi tiết con với nhà máy ở bước đầu của cụm cha.
+8. **Giải nghĩa các cột BOM:**
+   - CNN = Công nông nghiệp
+   - CCCD = Cơ cấu chuyên dụng
+   - KLM = Kim loại màu
+   - KCT = Kết cấu thép
+   - TBNC = Thiết bị nâng chuyển
+9. **Thay đổi BOM khi LSX đang chạy:**
+   - Nhập phiên bản BOM mới rồi so sánh với bản cũ.
+   - Liệt kê chi tiết, công đoạn, IO và phôi đã cấp bị ảnh hưởng.
+   - Nhà máy đầu mối duyệt điều chỉnh.
+
+## 4. IO (đơn hàng nội bộ giữa các nhà máy)
+
+### 4.1. Ai lập, ai đặt
+
+- **Lập IO:** nhà máy nào cũng được lập IO. IO **luôn gắn với một LSX hoặc một lệnh F**; không có IO mồ côi.
+- **Bên đặt** chịu tiền và chịu trách nhiệm với bên nhận. IO được duyệt 5 cấp **tại nhà máy ĐẶT** (mục 4.4).
+- **IO thường** (từ điểm chuyển nhà máy trong trình tự công đoạn):
+  - Đề xuất **bên đặt là nhà máy đầu mối**.
+  - Ví dụ đoạn THCK → NMK: đầu mối đặt IO cho THCK (giao tới NMK) và đặt IO cho NMK.
+  - Nhà máy nhận hàng thực tế (NMK) kiểm tra đầu vào và xác nhận nghiệm thu vào IO của THCK; đầu mối xem được kết quả.
+  - Lỗi phát hiện ở bước kiểm tra này là lỗi của THCK.
+- **IO sửa lỗi** (gắn lệnh F):
+  - Đề xuất **bên đặt là nhà máy gây lỗi**, lấy tự động từ nhà máy thực hiện công đoạn lỗi. **Bên nhận là nhà máy xử lý lỗi**.
+  - Nhà máy xử lý lỗi xuất hóa đơn cho nhà máy gây lỗi.
+  - Ví dụ: LSX đầu mối TBCD, THCK chấn lỗi → THCK đặt IO cho NMK xử lý → NMK xuất hóa đơn cho THCK.
+- **Sửa bên đặt:** người lập được sửa bên đặt nếu thực tế khác với đề xuất.
+- **Loại IO:** gia công / cung cấp vật tư / trọn gói.
+  - Đề xuất loại "cung cấp vật tư" khi cột Nguồn gốc của BOM ghi nhà máy đó là bên Mua ngoài hoặc Phôi thô.
+- **Phạm vi một IO:** 1 LSX (hoặc lệnh F) × 1 bên đặt × 1 bên nhận, gồm nhiều dòng chi tiết. Một IO **giao được nhiều lần** (mục 4.5).
+
+### 4.2. Cách tạo IO (không tự sinh)
+
+- **Không có IO nào tự tạo** khi chưa có người bấm nút.
+- **Nút "+ Tạo IO":** nằm trên từng dòng LSX ở danh sách Lệnh sản xuất. Bấm vào thì mở cửa sổ tạo IO, **đề xuất sẵn** từ trình tự công đoạn của LSX đó:
+  - Liệt kê các nhà máy cần đặt, theo các điểm chuyển nhà máy.
+  - Mỗi nhà máy kèm danh sách chi tiết đã điền sẵn: mã, tên, số lượng, công đoạn.
+  - Bên đặt, bên nhận và loại IO được đề xuất theo mục 4.1: đầu mối đặt; riêng trên lệnh F thì nhà máy gây lỗi đặt.
+- **Người dùng làm tiếp:**
+  - Chọn nhà máy cần tạo IO.
+  - Bỏ hoặc thêm dòng.
+  - Nhập ngày cần và đơn giá (không bắt buộc).
+  - Bấm **Lưu nháp** hoặc **Trình duyệt**.
+- **Chống đặt trùng:** chi tiết đã nằm trong IO khác (chưa hủy) được đánh dấu "đã có IO" và **mặc định không chọn**.
+- **IO trống:** có nút tạo IO trống, không có đề xuất, dùng cho việc phát sinh ngoài BOM.
+
+### 4.3. Nhà máy nhận IO
+
+- **Người xử lý:** TP kế hoạch của nhà máy nhận.
+- **Ba lựa chọn:**
+  - **Chấp nhận**
+  - **Từ chối**, bắt buộc ghi lý do
+  - **Đề xuất ngày khác**
+- **Khi ngày đề xuất hoặc ngày cam kết trễ hơn ngày cần:** TP kế hoạch nhà máy đặt quyết định chấp nhận ngày mới, hoặc hủy IO để đặt nơi khác.
+- **Hiển thị:** ngày cam kết trễ hơn ngày cần thì hiện "Cam kết trễ X ngày".
+
+### 4.4. Duyệt IO 5 cấp (tuần tự, tại nhà máy ĐẶT)
+
+Áp dụng cho mọi bên đặt, dù là đầu mối hay nhà máy gây lỗi.
+
+1. Chuyên viên kế hoạch **lập**
+2. TBP kế hoạch **ký nháy**
+3. TP kế hoạch **kiểm tra**
+4. Kế toán nhà máy **ký**
+5. Lãnh đạo **duyệt**
+
+- **Lưu vết:** mỗi cấp lưu người ký, thời gian và ý kiến.
+- **Trả lại:** IO quay về người lập, kèm lý do.
+- **Sau khi duyệt xong:**
+  - IO bị **khóa**.
+  - Muốn sửa thì phải tạo **lần sửa đổi** và trình duyệt lại từ đầu.
+- **Gia công trước khi duyệt xong:**
+  - Khi gấp, TP kế hoạch bên đặt được bấm **"Cho phép bắt đầu gia công trước"**.
+  - Việc duyệt vẫn tiếp tục như bình thường.
+- **Kỹ thuật:** dùng lại cơ chế E-Sign của hệ thống cũ nếu phù hợp.
+
+### 4.5. IO gia công có cấp phôi
+
+Theo quy trình thực tế:
+
+1. **Lập IO trước**, ngay lúc đặt hàng. IO ghi rõ: LSX, chi tiết, công đoạn, số lượng, ngày cần, loại "gia công", và danh sách phôi / vật tư do bên đặt cấp.
+2. **"Biên bản giao hàng (phôi)":** bên đặt giao phôi cho nhà máy gia công. Biên bản gắn với IO, **KHÔNG xuất hóa đơn**.
+3. **"Biên bản giao hàng (thành phẩm)":** nhà máy gia công trả hàng. Biên bản gắn với IO; bên đặt kiểm tra và ghi số lượng đạt / lỗi.
+4. **Hóa đơn:** nhà máy gia công xuất cho bên đặt, căn cứ biên bản thành phẩm, theo số lượng đạt, **chỉ tính tiền công**.
+5. **Giao nhiều lần:** một IO giao được nhiều lần (lần 1, lần 2…), mỗi lần một biên bản.
+6. **Đối chiếu:** số phôi đã nhận = thành phẩm trả về đạt + lỗi. Phần mềm hiển thị phần chênh lệch.
+
+- **Kỹ thuật:** dùng lại chức năng BBGH theo lô của hệ thống cũ nếu phù hợp.
+- **Hao hụt:** chưa áp dụng. Chỉ hiển thị chênh lệch, chưa có ngưỡng cảnh báo.
+
+### 4.6. Đơn giá IO
+
+- **Không bắt buộc.**
+- **"Tình trạng giá"** có ba giá trị: **Đã có giá / Báo giá song song / Báo giá sau**.
+- **Người điền giá:** Chuyên viên kế hoạch. Bộ phận giá thành tính giá bên ngoài phần mềm.
+- **IO chưa có giá** vẫn được lập, duyệt, gia công và giao nhận bình thường.
+- **Chỉ bắt buộc có giá** khi IO được đánh dấu **"đủ điều kiện xuất hóa đơn"**.
+
+### 4.7. Trạng thái IO (đã có trong phần mềm)
+
+- **"Chờ xác nhận":** thay cho nhãn cũ "Chờ tiếp nhận".
+- **"Nghiệm thu không đạt":** IO ở trạng thái này **không** được coi là hoàn thành, kể cả khi đã có ngày giao.
+
+## 5. Lệnh F (lỗi)
+
+- **Gắn với:** LSX gốc + chi tiết + công đoạn lỗi.
+- **Nhà máy gây lỗi** được lấy tự động: là nhà máy thực hiện công đoạn lỗi. Nhà máy này **chịu toàn bộ chi phí**.
+- **Chi phí:** phần mềm **KHÔNG tính chi phí**. Chỉ có ô ghi chú và đính kèm file chi phí do kế toán xác định.
+- **Tiến độ PO:** lệnh F **không tính** vào tiến độ PO.
+- **Nguồn tạo:** phiếu lỗi QC (chức năng của hệ thống cũ) có thể sinh lệnh F.
+- **IO sửa lỗi:** theo mục 4.1.
+
+## 6. Tiến độ và cảnh báo
+
+- **Nguồn dữ liệu:** tiến độ lấy từ **quét QR theo từng công đoạn** (chức năng của hệ thống cũ).
+- **Tiến độ LSX / PO tự tính**, không nhập tay.
+- **Cách tính % LSX** (từ quyết định LSX chung, sẽ kiểm lại khi làm Mốc 5):
+  - Đóng kiện **có tính**.
+  - Giao hàng **không tính** vào %, mà là một mốc riêng (đánh dấu đã giao).
+  - Bước Kho không tính.
+  - Trọng số của mỗi chi tiết theo khối lượng KL/ĐH; nếu bằng 0 thì dùng SL/ĐH. Các bước trong một chi tiết chia đều.
+  - Bước bên ngoài **có tính**, và hoàn thành khi nhận hàng về.
+  - Các quy tắc này đặt ở **một chỗ** trong code để dễ chỉnh.
+- **Tiến độ chuẩn bị** hiển thị riêng, không gộp vào % LSX.
+- **Cảnh báo trễ và nguy cơ trễ:** dùng logic `src/lib/delay-utils.ts` đã làm.
+  - Ngưỡng nguy cơ: còn ≤ 7 ngày đến hạn mà tiến độ < 80%, hoặc tiến độ kế hoạch trừ tiến độ thực tế > 15 điểm %.
+  - Ngưỡng đặt bằng hằng số `DELAY_RULES`.
+  - IO tính trễ theo ngày cần.
+
+## 7. Dừng, tiếp tục, hủy LSX (hủy hoặc giảm số lượng giữa chừng)
+
+1. **Dừng sản xuất:** TP kế hoạch nhà máy đầu mối bấm "Dừng sản xuất" trên LSX, **bắt buộc ghi lý do**.
+2. **IO liên quan** tự chuyển sang **tạm dừng**, và nhà máy gia công nhận được thông báo.
+3. **Ảnh chụp số liệu:** phần mềm tự lưu thống kê tiến độ tại thời điểm dừng, gồm:
+   - số lượng hoàn thành từng công đoạn;
+   - phôi đã cấp;
+   - hàng đã giao nhận.
+4. **Cập nhật** BOM / số lượng mới.
+5. **Chọn tiếp:**
+   - **"Tiếp tục sản xuất":** số lượng IO được điều chỉnh theo.
+   - **"Hủy sản xuất":** IO chuyển sang trạng thái hủy, số liệu đã làm vẫn được giữ.
+
+## 8. Dữ liệu demo và dữ liệu cũ
+
+- **Dữ liệu demo:** chỉ là seed SQL trên Supabase thử nghiệm (`supabase/seed/`). Không chạy trên máy chủ thật.
+- **Dữ liệu Firestore cũ:** chỉ là demo, **không chuyển**.
+- **Dữ liệu hệ thống "Tiến độ SX" cũ:** sẽ chuyển sau (Mốc 8), chỉ khi người dùng cho phép, và luôn chạy thử trước.
+
+## 9. Các quyết định cũ đã được thay (để tra cứu)
+
+| Quyết định cũ (LSX chung, 22/12/2026) | Thay bằng |
+|---|---|
+| Chỉ nhà máy đầu mối được đặt IO | Nhà máy nào cũng được lập IO; đầu mối chỉ là bên đặt **được đề xuất** (mục 4.1) |
+| Mỗi IO = 1 LSX × 1 nhà máy thực hiện × **1 đợt giao** | Một IO giao được nhiều lần, mỗi lần một biên bản (mục 4.5) |
+| Phiếu cấp vật tư gia công là chứng từ riêng | BBGH (phôi) gắn với IO, không xuất hóa đơn (mục 4.5) |
+| IO tự sinh từ điểm chuyển nhà máy | Chỉ **đề xuất** khi người dùng bấm "+ Tạo IO" (mục 4.2) |
+| Bảng ánh xạ tiêu đề BOM → mã công đoạn chuẩn (`process-stages.ts`), nhập BOM ở trình duyệt | Dùng danh mục công đoạn + `stage_alias` và `import_bom` của hệ thống cũ |
+| File BOM_DEMO / BOM_DEMO_OK.xlsx, dữ liệu mẫu 10 PO trong `mock-data.ts` | Seed SQL trên Supabase thử nghiệm |
+| Giữ dữ liệu Firestore cũ, gắn nhãn "kiểu cũ" | Bỏ Firebase; dữ liệu Firestore không chuyển |
+| Khối "TCT Thiết bị Cơ khí Dân dụng" thuộc THCK | Giai đoạn này là **bước bên ngoài** (mục 1) |

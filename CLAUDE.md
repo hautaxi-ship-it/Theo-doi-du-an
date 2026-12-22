@@ -4,6 +4,29 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Always reply to the user in Vietnamese.**
 
+**Before any business-logic work, read `docs/quy-tac-nghiep-vu.md`.** It is the single source of business rules (shared LSX code and its monthly sequence, IO creation, 5-level IO approval, F orders, stop and cancel). When it conflicts with existing code or older notes, the doc wins. Update the doc first when a rule changes.
+
+## Migration in progress: Firebase → Supabase (branch `chuyen-supabase`)
+
+This app is replacing the old "Tiến độ SX" system for all three factories. The backend is moving to **Supabase (PostgreSQL)**, and Firebase plus the mock/localStorage mode are being removed. The work goes milestone by milestone: after each one, run tsc and build, report in Vietnamese, commit, and wait for approval. Never push.
+
+- `BaoCaoTienDoSanXuat/` is the old system. It is git-ignored and **read-only**:
+  - Never modify it, never connect to its database, and never run its `web/` bundle (its `config.js` may point to production).
+  - SQL may only be copied out of it.
+- `supabase/`:
+  - `nen/` holds the base schema and `migrations/` holds `0000`–`0023`, both verbatim copies. Never edit them.
+  - Run order and conventions are in `supabase/README.md`.
+  - New DB changes go in `migrations/0024_*.sql` and later. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
+  - `seed/` is for the dev project only.
+- The UI calls the old SQL through RPC. Key facts:
+  - Login uses the employee code plus `@nhanvien.vn`.
+  - Users are created via the `admin_create_user` RPC.
+  - The stage→factory map lives in `app_settings` key `'stage_groups'`, and permissions in `role_rights` / `perm_codes()` (see `BaoCaoTienDoSanXuat/PERMS_MATRIX.md`).
+- Setup guide for the user: `docs/huong-dan-supabase.md`. Env vars are `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Never use a secret or service_role key in browser code.
+- Screenshots of the old UI are in `anh-tien-do-sx/` (git-ignored).
+
+Until milestone 1 lands, the Firebase architecture described below is still what the code does.
+
 ## Project
 
 Order & production tracking system for THACO Industries (mechanical / special-equipment block), coordinating three factories: **THCK**, **TBCD**, **NMK**. UI text, comments and domain terms are in Vietnamese — keep new UI strings and comments in Vietnamese to match.
@@ -49,7 +72,7 @@ Provider order in `src/app/layout.tsx`: `ThemeProvider` → `AuthProvider` → `
 - `mo-utils.ts`: standard MO code format and generation (`generateNextMOCode`), progress calculation (preparation and execution milestones), per-role progress edit permissions, PO progress rollup, product-line inference, legacy MO code migration.
 - `warehouse-utils.ts`: warehouse stock parsing, low-stock thresholds, material-feedback percentages, and rule-based "AI" substitute-material suggestions and BOM-vs-stock analysis (heuristics, not an LLM). AI suggestions are only proposals: `userDecision` defaults to `'CHUA_DUYET'` and the user must approve.
 - `bom-excel-writeback.ts`: parses BOM Excel files (e.g. TBNN.819-10 template) with `xlsx` and writes PHVT results back into the original workbook using the browser File System Access API (`showOpenFilePicker` / `createWritable`; check `supportsDirectFileWriteBack()`), with a download fallback. Session state is in `src/hooks/useBOMWritebackSession.ts`.
-- `process-stages.ts` + `bom-model.ts` (shared-MO model, in progress on branch `lsx-chung-bom`): each PO gets **shared MOs** (`moModel: 'LSX_CHUNG'`, `factory` = lead factory) carrying a BOM whose parts have routes of process steps. `process-stages.ts` maps BOM header paths ("Block > Workshop > Stage", rows 4–7 of sheet `ĐMVT(CHÍNH)` in `bom-mau/BOM_CHUAN.xlsx`, git-ignored) to standard stage codes; defaults live in code and only ADMIN edits are stored (`processStages`). `bom-model.ts` holds the business rules (`BOM_RULES`): lead factory, IO lines and material-supply slips derived from factory transfers, step-based progress. MOs without `moModel` are legacy (one MO per factory) and must keep working.
+- `process-stages.ts` + `bom-model.ts` (shared-MO model from branch `lsx-chung-bom`; **slated for removal** in the Supabase migration, and their rules are being reimplemented in SQL): each PO gets **shared MOs** (`moModel: 'LSX_CHUNG'`, `factory` = lead factory) carrying a BOM whose parts have routes of process steps. `process-stages.ts` maps BOM header paths ("Block > Workshop > Stage", rows 4–7 of sheet `ĐMVT(CHÍNH)` in `bom-mau/BOM_CHUAN.xlsx`, git-ignored) to standard stage codes; defaults live in code and only ADMIN edits are stored (`processStages`). `bom-model.ts` holds the business rules (`BOM_RULES`): lead factory, IO lines and material-supply slips derived from factory transfers, step-based progress. MOs without `moModel` are legacy (one MO per factory) and must keep working.
 
 ### Server route
 

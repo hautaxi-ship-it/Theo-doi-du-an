@@ -31,3 +31,7 @@ next-env.d.ts
 
 # file BOM mẫu (không đưa lên GitHub)
 bom-mau/
+
+# hệ thống cũ "Tiến độ SX" (chỉ đọc, chỉ sao chép SQL ra supabase/) và ảnh chụp giao diện cũ
+BaoCaoTienDoSanXuat/
+anh-tien-do-sx/
