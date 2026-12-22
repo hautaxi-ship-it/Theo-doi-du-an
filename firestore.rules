@@ -143,6 +143,35 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ==================== MÔ HÌNH LSX CHUNG + BOM ====================
+
+    // Bảng ánh xạ công đoạn: chỉ lưu các mã ADMIN sửa/thêm (bảng mặc định nằm trong code)
+    match /processStages/{stageId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Bản BOM khóa theo từng LSX
+    match /bomVersions/{versionId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
+    }
+
+    // Tiến độ từng bước công đoạn (mỗi NM cập nhật phần của mình)
+    match /bomStepProgress/{progressId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
+    }
+
+    // Phiếu cấp vật tư gia công (đầu mối cấp cho NM gia công, không tính tiền)
+    match /materialSupplySlips/{slipId} {
+      allow read: if isActiveUser();
+      allow create, update: if canWriteProductionAndWarehouse();
+      allow delete: if canManageUsers();
+    }
+
     match /warehouse/{docId} {
       allow read: if isActiveUser();
       allow create, update, delete: if canManageUsers();

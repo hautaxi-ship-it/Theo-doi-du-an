@@ -20,6 +20,7 @@ import {
   BarChart3,
   Package,
   Warehouse,
+  GitBranch,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -128,6 +129,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: Package,
       badge: 12,
       badgeClass: 'bg-purple-500/20 text-purple-200 font-bold',
+    },
+    {
+      href: '/process-stages',
+      label: 'Ánh xạ công đoạn BOM',
+      subtitle: 'Tiêu đề BOM → mã chuẩn',
+      icon: GitBranch,
+      badge: null as string | number | null,
+      badgeClass: '',
     },
   ];
 

@@ -292,12 +292,64 @@ export interface ManufacturingOrder {
   leadEngineer: string;
   workstation?: string; // Xưởng hàn, dập, sơn, lắp ráp...
   notes?: string;
+  // ===== Mô hình LSX chung (xem src/lib/bom-model.ts) =====
+  // Có giá trị 'LSX_CHUNG' = LSX chung chạy xuyên các nhà máy, `factory` là NHÀ MÁY ĐẦU MỐI.
+  // Không có = LSX kiểu cũ (mỗi nhà máy một LSX), vẫn đọc và hiển thị bình thường.
+  moModel?: MOModel;
+  participatingFactories?: Factory[]; // Các nhà máy có bước công đoạn trong BOM
+  activeBomVersionId?: string; // Bản BOM đang khóa cho LSX này
+  defect?: MODefectInfo; // Chỉ dùng cho LSX loại F theo mô hình mới
   createdAt?: string;
   updatedAt?: string;
 }
 
 // 'CHAM_TRE' chỉ còn để đọc dữ liệu cũ; trễ hạn được tính tự động (src/lib/delay-utils.ts)
-export type IOStatus = 'CHO_TIEP_NHAN' | 'DANG_SAN_XUAT' | 'DA_GIAO_SANG_NM' | 'NGHIEM_THU_DAT' | 'CHAM_TRE';
+export type IOStatus =
+  | 'CHO_TIEP_NHAN'
+  | 'DANG_SAN_XUAT'
+  | 'DA_GIAO_SANG_NM'
+  | 'NGHIEM_THU_DAT'
+  | 'NGHIEM_THU_KHONG_DAT'
+  | 'CHAM_TRE';
+
+export const IO_STATUS_LABELS: Record<IOStatus, { label: string; badgeClass: string }> = {
+  CHO_TIEP_NHAN: { label: 'Chờ xác nhận', badgeClass: 'bg-slate-100 text-slate-700 border-slate-300' },
+  DANG_SAN_XUAT: { label: 'Đang sản xuất', badgeClass: 'bg-amber-100 text-amber-800 border-amber-300' },
+  DA_GIAO_SANG_NM: { label: 'Đã giao sang NM', badgeClass: 'bg-sky-100 text-sky-800 border-sky-300' },
+  NGHIEM_THU_DAT: { label: 'Nghiệm thu đạt', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+  NGHIEM_THU_KHONG_DAT: { label: 'Nghiệm thu không đạt', badgeClass: 'bg-rose-100 text-rose-800 border-rose-300' },
+  CHAM_TRE: { label: 'Chậm trễ (trạng thái cũ)', badgeClass: 'bg-slate-100 text-slate-500 border-slate-300' },
+};
+
+/** Các trạng thái IO được chọn tay (CHAM_TRE chỉ còn để đọc dữ liệu cũ) */
+export const SELECTABLE_IO_STATUSES: IOStatus[] = [
+  'CHO_TIEP_NHAN',
+  'DANG_SAN_XUAT',
+  'DA_GIAO_SANG_NM',
+  'NGHIEM_THU_DAT',
+  'NGHIEM_THU_KHONG_DAT',
+];
+
+/**
+ * Một dòng chi tiết trong IO theo mô hình mới.
+ * Mỗi IO = 1 LSX × 1 nhà máy thực hiện × 1 đợt giao, gồm nhiều dòng chi tiết.
+ */
+export interface InternalOrderLine {
+  id: string;
+  bomItemId: string;
+  partCode: string;
+  partName: string;
+  stepSeqs: number[]; // Các bước trong tuyến của chi tiết do NM thực hiện đảm nhận
+  stageCodes: string[]; // Mã công đoạn tương ứng
+  quantity: number; // SL đặt (= SL/ĐH của chi tiết)
+  unit: string;
+  deliverToFactory?: Factory; // NM nhận hàng thực tế (có thể khác đầu mối, VD THCK giao thẳng NMK)
+  deliveredQty?: number;
+  acceptedQty?: number; // SL nghiệm thu đạt (căn cứ xuất hóa đơn nội bộ)
+  rejectedQty?: number; // SL nghiệm thu không đạt
+  inspectedByFactory?: Factory; // NM kiểm tra đầu vào và xác nhận nghiệm thu
+  note?: string;
+}
 
 export interface InternalOrder {
   id: string;
@@ -324,6 +376,10 @@ export interface InternalOrder {
   invoiceNumber?: string;
   invoicedAt?: string;
   invoicedAmount?: number;
+  // ===== Mô hình LSX chung =====
+  bomVersionId?: string;
+  deliveryBatchNo?: number; // Đợt giao (1, 2, ...)
+  lines?: InternalOrderLine[]; // Có giá trị = IO theo mô hình mới
   createdAt?: string;
   updatedAt?: string;
 }
@@ -709,4 +765,167 @@ export interface BOMAnalyzedItem extends BOMImportRow {
   confirmationStatus: MaterialFeedbackConfirmStatus;
   confirmedBy?: string;
   confirmationNote?: string;
+}
+
+// ==================== MÔ HÌNH LSX CHUNG + BOM ====================
+
+export type MOModel = 'LSX_CHUNG';
+
+/** Thông tin lệnh F (lỗi) theo mô hình mới. Mã lệnh F dùng tiền tố NM đầu mối của LSX gốc. */
+export interface MODefectInfo {
+  originMOId: string; // LSX gốc
+  originMOCode?: string;
+  bomItemId?: string;
+  partCode?: string;
+  partName?: string;
+  stepSeq?: number; // Bước công đoạn bị lỗi
+  stageCode?: string;
+  causingFactory: Factory; // Tự lấy từ NM thực hiện công đoạn lỗi
+  repairFactory: Factory; // NM sửa
+  costBearingFactory: Factory; // NM chịu chi phí
+  defectQty: number;
+  relatedIOId?: string; // IO gốc (khi lỗi thuộc phần gia công của NM khác)
+  reimbursement?: {
+    amount?: number;
+    status: 'CHUA_BOI_HOAN' | 'DA_BOI_HOAN' | 'KHONG_AP_DUNG';
+    note?: string;
+  };
+}
+
+/**
+ * Loại mã công đoạn chuẩn:
+ * - SAN_XUAT: công đoạn sản xuất trong 3 NM (tính tiến độ)
+ * - KHO_NHAN: kho nhận vật tư đầu vào
+ * - KHO_XUAT: kho xuất vật tư đi gia công ngoài NM
+ * - KHO_CHUYEN: kho chung của NM (nhận đầu vào ở bước 1, hoặc điểm bàn giao sang NM khác)
+ * - GIAO_KHACH: giao hàng cho khách (mốc riêng, không tính %)
+ * - BEN_NGOAI: bước do đơn vị ngoài 3 NM thực hiện (tính %, hoàn thành khi nhận hàng về)
+ */
+export type ProcessStageKind =
+  | 'SAN_XUAT'
+  | 'KHO_NHAN'
+  | 'KHO_XUAT'
+  | 'KHO_CHUYEN'
+  | 'GIAO_KHACH'
+  | 'BEN_NGOAI';
+
+export const PROCESS_STAGE_KIND_META: Record<ProcessStageKind, { label: string; badgeClass: string }> = {
+  SAN_XUAT: { label: 'Sản xuất', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  KHO_NHAN: { label: 'Kho nhận', badgeClass: 'bg-sky-50 text-sky-700 border-sky-200' },
+  KHO_XUAT: { label: 'Kho xuất GC', badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  KHO_CHUYEN: { label: 'Kho NM', badgeClass: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
+  GIAO_KHACH: { label: 'Giao khách', badgeClass: 'bg-purple-50 text-purple-700 border-purple-200' },
+  BEN_NGOAI: { label: 'Bên ngoài', badgeClass: 'bg-orange-50 text-orange-700 border-orange-200' },
+};
+
+/** Một mã công đoạn chuẩn trong bảng ánh xạ (tiêu đề BOM → mã chuẩn) */
+export interface ProcessStage {
+  id: string; // = code
+  code: string; // VD: THCK.LASER, NMK.PHAY_CNC, TBCD.KHO_NHAN, NGOAI.MA_KEM
+  name: string;
+  factory: Factory | null; // null = đơn vị bên ngoài
+  externalUnit?: string; // Tên đơn vị bên ngoài (SMRM, KTV, NCC ngoài...)
+  workshop?: string; // Xưởng / nhóm công đoạn
+  kind: ProcessStageKind;
+  aliases: string[]; // Các đường dẫn tiêu đề BOM, VD "THCK > X.GC TẠO PHÔI THÉP TẤM > VM"
+  sortOrder: number;
+  active: boolean;
+  isCustom?: boolean; // Do ADMIN thêm (không có trong bảng mặc định)
+  note?: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+/** Một bước trong tuyến công đoạn của chi tiết */
+export interface BOMRouteStep {
+  seq: number;
+  stageCode: string;
+  headerLabel?: string; // Tiêu đề cột gốc trong file BOM
+}
+
+export type BOMItemKind = 'SAN_PHAM' | 'CUM' | 'CHI_TIET' | 'VAT_TU';
+
+export interface BOMItemOrigin {
+  processedAt?: string[]; // Khối "Nguồn gốc > Gia công"
+  customerSupplied?: boolean;
+  purchased?: boolean; // Mua ngoài
+  rawBlank?: boolean; // Phôi thô
+}
+
+/** Một dòng chi tiết/cụm trong BOM */
+export interface BOMItem {
+  id: string;
+  excelRow?: number; // Số hàng trong file Excel
+  stt?: number;
+  level: number; // 1-10
+  parentId: string | null;
+  kind: BOMItemKind;
+  revision?: string; // Lần sửa đổi của dòng
+  issue?: string; // Lần ban hành của dòng
+  partCode: string;
+  partName: string;
+  productCode?: string;
+  productName?: string;
+  materialCode?: string;
+  materialName?: string;
+  materialGrade?: string;
+  unit: string;
+  qtyPerSet: number; // SL/bộ: trên 1 sản phẩm hoàn chỉnh, KHÔNG nhân theo cụm cha
+  qtyPerOrder: number; // SL/ĐH = SL/bộ × Lô SX
+  weightPerPart?: number; // KL/CT (kg)
+  weightPerOrder?: number; // KL/ĐH (kg)
+  origin?: BOMItemOrigin;
+  route: BOMRouteStep[];
+  note?: string;
+}
+
+/** Một bản BOM khóa cho đúng 1 LSX (LSX M và L không dùng chung bản ghi) */
+export interface BOMVersion {
+  id: string;
+  moId: string;
+  moCode?: string;
+  poId: string;
+  revision: string; // Lần sửa đổi lớn nhất trong file
+  issue: string; // Lần ban hành lớn nhất trong file
+  lotSize: number; // Lô SX
+  sourceFileName?: string;
+  importedAt: string;
+  importedBy?: string;
+  status: 'HIEU_LUC' | 'THAY_THE';
+  leadFactory: Factory | null;
+  items: BOMItem[];
+  warnings?: string[];
+  note?: string; // VD ghi chú lựa chọn cột Hàn/Lắp ráp trong dữ liệu demo
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** Tiến độ một bước công đoạn (tách riêng để mỗi NM tự cập nhật phần của mình) */
+export interface BOMStepProgress {
+  id: string; // `${bomVersionId}__${bomItemId}__${seq}`
+  bomVersionId: string;
+  moId: string;
+  bomItemId: string;
+  seq: number;
+  stageCode: string;
+  factory: Factory | null;
+  plannedQty: number;
+  completedQty: number;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+/** Phiếu cấp vật tư gia công: đầu mối cấp vật tư/BTP cho NM gia công (không tính tiền, không phải IO) */
+export interface MaterialSupplySlip {
+  id: string;
+  slipCode?: string;
+  moId: string;
+  bomVersionId?: string;
+  fromFactory: Factory;
+  toFactory: Factory;
+  lines: Array<{ bomItemId: string; partCode: string; partName: string; quantity: number; unit: string; stepSeqs: number[] }>;
+  status: 'CHO_CAP' | 'DA_CAP';
+  issuedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }

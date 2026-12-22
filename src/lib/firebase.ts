@@ -31,6 +31,11 @@ export const COLLECTIONS = {
   SYSTEM_MIGRATIONS: 'systemMigrations',
   MATERIAL_FEEDBACKS: 'materialFeedbacks',
   WAREHOUSE_SETTINGS: 'warehouseSettings',
+  // Mô hình LSX chung + BOM
+  PROCESS_STAGES: 'processStages',
+  BOM_VERSIONS: 'bomVersions',
+  BOM_STEP_PROGRESS: 'bomStepProgress',
+  MATERIAL_SUPPLY_SLIPS: 'materialSupplySlips',
 } as const;
 
 const STORAGE_KEY = 'thaco_firebase_custom_config';

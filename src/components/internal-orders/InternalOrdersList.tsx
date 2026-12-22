@@ -133,10 +133,11 @@ export const InternalOrdersList: React.FC<InternalOrdersListProps> = ({ onOpenCr
               className="py-1 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium outline-none"
             >
               <option value="ALL">Tất cả trạng thái</option>
-              <option value="CHO_TIEP_NHAN">Chờ tiếp nhận</option>
+              <option value="CHO_TIEP_NHAN">Chờ xác nhận</option>
               <option value="DANG_SAN_XUAT">Đang sản xuất</option>
               <option value="DA_GIAO_SANG_NM">Đã giao sang NM</option>
               <option value="NGHIEM_THU_DAT">Nghiệm thu đạt</option>
+              <option value="NGHIEM_THU_KHONG_DAT">Nghiệm thu không đạt</option>
               <optgroup label="Tình trạng hạn (tự động)">
                 <option value="DELAY_TRE">Đang trễ hạn</option>
                 <option value="DELAY_NGUY_CO">Nguy cơ trễ</option>
@@ -281,10 +282,11 @@ export const InternalOrdersList: React.FC<InternalOrdersListProps> = ({ onOpenCr
                       onChange={(e) => void updateInternalOrder(io.id, { status: e.target.value as any })}
                       className="py-1 px-2 border border-slate-200 rounded text-xs font-semibold focus:ring-1 focus:ring-indigo-500 outline-none"
                     >
-                      <option value="CHO_TIEP_NHAN">Chờ tiếp nhận</option>
+                      <option value="CHO_TIEP_NHAN">Chờ xác nhận</option>
                       <option value="DANG_SAN_XUAT">Đang sản xuất</option>
                       <option value="DA_GIAO_SANG_NM">Đã giao sang NM</option>
                       <option value="NGHIEM_THU_DAT">Nghiệm thu đạt</option>
+              <option value="NGHIEM_THU_KHONG_DAT">Nghiệm thu không đạt</option>
                       {io.status === 'CHAM_TRE' && (
                         <option value="CHAM_TRE" disabled>
                           Chậm trễ (trạng thái cũ)

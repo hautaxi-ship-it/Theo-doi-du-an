@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import {
   CustomerOrder,
   ManufacturingOrder,
@@ -27,7 +27,9 @@ import {
   MOMaterialFeedbackItem,
   WarehouseStockItem,
   WarehouseThresholdConfig,
+  ProcessStage,
 } from '@/types';
+import { DEFAULT_PROCESS_STAGES, mergeProcessStages } from '@/lib/process-stages';
 import {
   INITIAL_ORDERS,
   INITIAL_MANUFACTURING_ORDERS,
@@ -188,6 +190,12 @@ interface AppContextType {
   refreshWarehouseStock: () => Promise<void>;
   updateWarehouseThresholds: (updates: Partial<WarehouseThresholdConfig>) => Promise<void>;
 
+  // Bảng ánh xạ công đoạn (bảng mặc định trong code + phần ADMIN đã sửa/thêm)
+  processStages: ProcessStage[];
+  processStageOverrides: ProcessStage[];
+  saveProcessStage: (stage: ProcessStage) => Promise<{ success: boolean; error?: string }>;
+  resetProcessStage: (id: string) => Promise<{ success: boolean; error?: string }>;
+
   addPurchaseRequest: (pr: Partial<PurchaseRequest>) => Promise<void>;
   updatePurchaseRequest: (id: string, updates: Partial<PurchaseRequest>) => Promise<void>;
 
@@ -242,6 +250,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [warehouseError, setWarehouseError] = useState<string | null>(null);
   const [warehouseLastSync, setWarehouseLastSync] = useState<string | null>(null);
   const [warehouseThresholds, setWarehouseThresholds] = useState<WarehouseThresholdConfig>(DEFAULT_THRESHOLD_CONFIG);
+  // Chỉ lưu các mã ADMIN đã sửa/thêm; bảng mặc định luôn lấy từ code (không tự ghi lên Firestore)
+  const [processStageOverrides, setProcessStageOverrides] = useState<ProcessStage[]>([]);
+  const processStages = useMemo(
+    () => mergeProcessStages(DEFAULT_PROCESS_STAGES, processStageOverrides),
+    [processStageOverrides]
+  );
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -310,6 +324,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const storedThresholds = localStorage.getItem(STORAGE_PREFIX + 'warehouse_thresholds');
       if (storedThresholds) setWarehouseThresholds(JSON.parse(storedThresholds));
+
+      const storedStages = localStorage.getItem(STORAGE_PREFIX + 'process_stages');
+      if (storedStages) setProcessStageOverrides(JSON.parse(storedStages));
 
       const storedWarehouseCache = localStorage.getItem(STORAGE_PREFIX + 'warehouse_cache');
       if (storedWarehouseCache) {
@@ -498,6 +515,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             });
           }
         },
+        handleFirestoreError
+      ),
+      subscribeCollection<ProcessStage>(
+        db,
+        COLLECTIONS.PROCESS_STAGES,
+        (items) => setProcessStageOverrides(items),
         handleFirestoreError
       ),
     ];
@@ -2502,6 +2525,64 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  // ==================== BẢNG ÁNH XẠ CÔNG ĐOẠN ====================
+  /** Lưu (thêm/sửa) một mã công đoạn. Chỉ ADMIN; ở Firestore còn được rules kiểm tra lại. */
+  const saveProcessStage = async (stage: ProcessStage): Promise<{ success: boolean; error?: string }> => {
+    if (userProfile?.role !== 'ADMIN') {
+      return { success: false, error: 'Chỉ ADMIN được sửa bảng ánh xạ công đoạn.' };
+    }
+    const code = stage.code.trim().toUpperCase();
+    if (!/^[A-Z0-9]+\.[A-Z0-9_]+$/.test(code)) {
+      return { success: false, error: 'Mã công đoạn phải có dạng NHOM.TEN_CONG_DOAN (VD: THCK.LASER).' };
+    }
+    const next: ProcessStage = {
+      ...stage,
+      id: code,
+      code,
+      name: stage.name.trim() || code,
+      aliases: Array.from(new Set(stage.aliases.map((a) => a.trim()).filter(Boolean))),
+      updatedBy: currentUser?.displayName || currentUser?.email || 'ADMIN',
+      updatedAt: new Date().toISOString(),
+    };
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await saveDocument(firestoreDb, COLLECTIONS.PROCESS_STAGES, next);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu mã công đoạn';
+        return { success: false, error: `Không thể lưu lên Firestore: ${msg}` };
+      }
+    } else {
+      setProcessStageOverrides((prev) => {
+        const updated = [...prev.filter((s) => s.id !== next.id), next];
+        persistLocal('process_stages', updated);
+        return updated;
+      });
+    }
+    return { success: true };
+  };
+
+  /** Bỏ phần đã sửa của một mã (mã mặc định trở về như trong code; mã ADMIN tự thêm thì bị xóa) */
+  const resetProcessStage = async (id: string): Promise<{ success: boolean; error?: string }> => {
+    if (userProfile?.role !== 'ADMIN') {
+      return { success: false, error: 'Chỉ ADMIN được sửa bảng ánh xạ công đoạn.' };
+    }
+    if (firestoreDb && isFirebaseActive) {
+      try {
+        await deleteFirestoreDocument(firestoreDb, COLLECTIONS.PROCESS_STAGES, id);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi xóa mã công đoạn';
+        return { success: false, error: `Không thể cập nhật Firestore: ${msg}` };
+      }
+    } else {
+      setProcessStageOverrides((prev) => {
+        const updated = prev.filter((s) => s.id !== id);
+        persistLocal('process_stages', updated);
+        return updated;
+      });
+    }
+    return { success: true };
+  };
+
   // ==================== PURCHASE REQUESTS (PR) ====================
   const addPurchaseRequest = async (prData: Partial<PurchaseRequest>) => {
     const now = new Date().toISOString();
@@ -2836,6 +2917,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         importMaterialFeedbackConfirmations,
         refreshWarehouseStock,
         updateWarehouseThresholds,
+        processStages,
+        processStageOverrides,
+        saveProcessStage,
+        resetProcessStage,
         addPurchaseRequest,
         updatePurchaseRequest,
         addIssue,

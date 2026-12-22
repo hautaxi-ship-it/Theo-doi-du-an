@@ -28,3 +28,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# file BOM mẫu (không đưa lên GitHub)
+bom-mau/

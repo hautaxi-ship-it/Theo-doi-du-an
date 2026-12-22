@@ -1316,10 +1316,11 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({
                       onChange={(e) => void updateInternalOrder(io.id, { status: e.target.value as any })}
                       className="py-1 px-2 border border-slate-300 rounded text-xs font-semibold"
                     >
-                      <option value="CHO_TIEP_NHAN">Chờ tiếp nhận</option>
+                      <option value="CHO_TIEP_NHAN">Chờ xác nhận</option>
                       <option value="DANG_SAN_XUAT">Đang sản xuất</option>
                       <option value="DA_GIAO_SANG_NM">Đã giao sang NM</option>
                       <option value="NGHIEM_THU_DAT">Nghiệm thu đạt</option>
+                      <option value="NGHIEM_THU_KHONG_DAT">Nghiệm thu không đạt</option>
                       {io.status === 'CHAM_TRE' && (
                         <option value="CHAM_TRE" disabled>
                           Chậm trễ (trạng thái cũ)

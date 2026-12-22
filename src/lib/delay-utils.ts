@@ -217,6 +217,8 @@ export function getMODelayStatus(mo: ManufacturingOrder, today: string = getToda
 }
 
 export function isIOCompleted(io: InternalOrder): boolean {
+  // Nghiệm thu không đạt = phải làm lại phần lỗi → chưa xong, kể cả khi đã có ngày giao
+  if (io.status === 'NGHIEM_THU_KHONG_DAT') return false;
   return io.status === 'DA_GIAO_SANG_NM' || io.status === 'NGHIEM_THU_DAT' || !!io.actualDate;
 }
 
