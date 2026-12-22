@@ -75,23 +75,35 @@ Chạy `supabase/kiem_tra.sql`. File này chỉ đọc, không ghi gì.
 
 ## Bước 6: tạo quản trị viên đầu tiên
 
+Đây là **tài khoản duy nhất được tạo trên trang Supabase**. Mọi tài khoản khác do bạn tạo trong phần mềm, ở màn hình Nhân sự (có từ Mốc 1).
+
+Trong các câu dưới đây, thay `<MSNV>` bằng **mã số nhân viên của bạn** (chỉ gồm chữ số, ví dụ `205316`).
+
 1. Vào **Authentication › Users › Add user › Create new user**.
-   - Email: `admin01@nhanvien.vn` (`admin01` là mã đăng nhập; có thể đổi thành mã nhân viên của bạn).
-   - Password: tối thiểu 6 ký tự.
+   - Email: `<MSNV>@nhanvien.vn`, ví dụ `205316@nhanvien.vn`. Đuôi `@nhanvien.vn` chỉ phải gõ ở đây, đúng một lần. Trong phần mềm bạn chỉ dùng MSNV.
+   - Password: **mật khẩu do bạn tự đặt**, tối thiểu 6 ký tự.
+     - Không nên dùng mật khẩu mặc định MSNV + `123`.
+     - Tài khoản này không bị buộc đổi mật khẩu.
    - Đánh dấu **Auto Confirm User**, rồi bấm **Create user**.
-2. Tài khoản tạo từ dashboard sẽ **bị khóa sẵn**, vì đây là cơ chế bảo mật của hệ thống cũ. Vào **SQL Editor** và chạy để mở khóa, đồng thời nâng thành quản trị viên:
+2. Tài khoản tạo từ dashboard sẽ **bị khóa sẵn**, vì đây là cơ chế bảo mật của hệ thống cũ. Vào **SQL Editor** và chạy đoạn dưới đây để mở khóa, đồng thời nâng thành quản trị viên. Nhớ sửa `<MSNV>` (2 chỗ) và họ tên:
 
    ```sql
    update public.profiles
-      set role = 'admin', locked = false, full_name = 'Quản trị viên'
-    where email = 'admin01@nhanvien.vn';
+      set role = 'admin', locked = false, full_name = 'Họ và tên của bạn'
+    where email = '<MSNV>@nhanvien.vn';
 
-   select email, role, locked from public.profiles where email = 'admin01@nhanvien.vn';
+   select email, role, locked from public.profiles where email = '<MSNV>@nhanvien.vn';
    ```
 
-**Kết quả đúng:** câu `select` trả về 1 dòng `admin01@nhanvien.vn | admin | false`.
+**Kết quả đúng:** câu `select` trả về đúng 1 dòng `<MSNV>@nhanvien.vn | admin | false`.
 
-Từ Mốc 1 trở đi, bạn đăng nhập phần mềm bằng **mã `admin01`** và mật khẩu vừa đặt. Các tài khoản khác sẽ tạo trong phần mềm, ở mục Nhân sự.
+Từ Mốc 1, bạn đăng nhập phần mềm bằng **MSNV** và mật khẩu vừa đặt.
+
+Sau khi bạn chạy migration 0026 ở Mốc 1, các trường mới sẽ có giá trị như sau:
+- Nhà máy: **Khối**.
+- Cờ "phải đổi mật khẩu": tắt.
+
+Bạn không cần làm gì thêm.
 
 ## Ghi chú về gói Free
 

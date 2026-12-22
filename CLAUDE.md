@@ -19,7 +19,7 @@ This app is replacing the old "Tiến độ SX" system for all three factories. 
   - New DB changes go in `migrations/0024_*.sql` and later. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
   - `seed/` is for the dev project only.
 - The UI calls the old SQL through RPC. Key facts:
-  - Login uses the employee code plus `@nhanvien.vn`.
+  - Login uses the MSNV (digits only) plus `@nhanvien.vn`. The suffix is internal: never show it or ask for it in the UI. Always display the MSNV with the full name.
   - Users are created via the `admin_create_user` RPC.
   - The stage→factory map lives in `app_settings` key `'stage_groups'`, and permissions in `role_rights` / `perm_codes()` (see `BaoCaoTienDoSanXuat/PERMS_MATRIX.md`).
 - Setup guide for the user: `docs/huong-dan-supabase.md`. Env vars are `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Never use a secret or service_role key in browser code.

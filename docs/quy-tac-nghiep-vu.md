@@ -37,6 +37,30 @@
   - Mỗi người gắn với **1 nhà máy**: THCK / NMK / TBCD, hoặc **KHOI**. KHOI dành cho Ban Kế hoạch Khối và lãnh đạo khối, được xem cả 3 nhà máy.
   - **Chức danh duyệt IO** là thuộc tính riêng, tách khỏi 6 chức vụ phân quyền. Gồm: Chuyên viên kế hoạch, TBP kế hoạch, TP kế hoạch, Kế toán nhà máy, Lãnh đạo.
 - **Kế toán:** chưa liên kết phần mềm kế toán.
+
+## 1a. Tài khoản người dùng
+
+- **Ai tạo tài khoản:** chỉ quản trị viên tạo tài khoản và phân quyền cho mọi người dùng. **Không ai tự đăng ký được** (Supabase Auth đã tắt tự đăng ký).
+- **Tên đăng nhập là MSNV** (mã số nhân viên), **chỉ gồm chữ số**, ví dụ `205316`. Phần mềm từ chối MSNV có chữ cái, khoảng trắng hay ký hiệu.
+- **Cách lưu bên trong:** email `<MSNV>@nhanvien.vn`, giữ đúng đuôi của hệ thống cũ để tương thích bộ SQL cũ và để chuyển tài khoản cũ sau này.
+  - Người dùng **không bao giờ phải nhập hay nhìn thấy** "@nhanvien.vn".
+  - Mọi màn hình (đăng nhập, Nhân sự, danh sách người dùng, người ký duyệt, nhật ký) chỉ hiển thị và nhận **MSNV kèm họ tên**. Phần mềm tự ghép và tự cắt đuôi email.
+- **Mật khẩu ban đầu** = MSNV + `123` (ví dụ `205316123`). Phần mềm tự đặt mật khẩu này khi tạo tài khoản.
+- **Bắt buộc đổi mật khẩu ở lần đăng nhập đầu tiên.**
+  - Chưa đổi thì chỉ thấy màn hình đổi mật khẩu.
+  - Máy chủ cũng chặn: chưa đổi thì không đọc hay ghi được dữ liệu.
+  - Mật khẩu mới không được trùng mật khẩu mặc định.
+- **Đặt lại mật khẩu:** quản trị viên bấm "Đặt lại mật khẩu" thì mật khẩu trở về MSNV + `123`, và người dùng lại phải đổi ở lần đăng nhập kế tiếp.
+- **Khóa / mở khóa:** quản trị viên khóa hoặc mở khóa tài khoản. Tài khoản bị khóa không đăng nhập được.
+- **Tài khoản quản trị đầu tiên:**
+  - Do quản trị viên tự tạo trên trang Supabase, bằng MSNV của mình và mật khẩu tự đặt (bước 6 của `docs/huong-dan-supabase.md`).
+  - Tài khoản này **không bị buộc đổi mật khẩu**.
+- **Thông tin của mỗi tài khoản:**
+  - MSNV, họ tên.
+  - Nhà máy: THCK / NMK / TBCD / Khối.
+  - Chức vụ phân quyền: 6 chức vụ của hệ thống cũ, cùng Quản trị.
+  - Chức danh duyệt IO: Chuyên viên kế hoạch / TBP kế hoạch / TP kế hoạch / Kế toán nhà máy / Lãnh đạo / không có.
+  - Trạng thái khóa.
 - **Cơ sở dữ liệu:**
   - Dùng Supabase (PostgreSQL). Giai đoạn thử dùng gói Free (project `ke-hoach-sx-dev`); khi chạy thật thì tự cài trên máy chủ công ty. Không dùng gói trả phí.
   - Không dùng Firebase nữa.
