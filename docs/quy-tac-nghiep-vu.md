@@ -8,20 +8,31 @@
 
 - **Thay thế hệ thống cũ:** phần mềm này thay thế hoàn toàn hệ thống "Tiến độ SX" (thư mục `BaoCaoTienDoSanXuat`) cho cả khối 3 nhà máy **THCK, NMK, TBCD**.
 - **Dữ liệu cũ:** sau này phải chuyển dữ liệu cũ sang, và nhãn QR cũ vẫn quét được.
-- **Nhà máy:** danh mục có 8 nhà máy, dùng đúng tên của hệ thống cũ:
+- **Nhà máy:**
+  - Theo dõi chi tiết **3 nhà máy**: THCK (gồm cả Xưởng Dân dụng), NMK, TBCD.
+  - **4 bước bên ngoài**: KTV, SMRM, NMKHAC, NCC.
+  - Danh mục cũ có 8 tên nhà máy; sau khi đối chiếu chỉ còn **7 nhà máy**:
 
-  | Tên trong danh mục | Mã | Giai đoạn này |
+  | Tên trong Danh mục sản xuất cũ | Mã | Giai đoạn này |
   |---|---|---|
   | THCK | THCK | Nội bộ, theo dõi chi tiết |
+  | TỔNG CÔNG TY THIẾT BỊ CƠ KHÍ DÂN DỤNG | **THCK** (Xưởng Dân dụng, mã xưởng `DD`) | Nội bộ, theo dõi chi tiết |
   | NMK | NMK | Nội bộ, theo dõi chi tiết |
   | Thiết Bị Chuyên Dụng | TBCD | Nội bộ, theo dõi chi tiết |
-  | SMRM | SMRM | Bước bên ngoài |
   | NHÀ MÁY SẢN XUẤT LINH KIỆN KHUNG THÂN VỎ Ô TÔ THACO | KTV | Bước bên ngoài |
-  | TỔNG CÔNG TY THIẾT BỊ CƠ KHÍ DÂN DỤNG | TCTDD | Bước bên ngoài |
+  | SMRM | SMRM | Bước bên ngoài |
   | NM KHÁC | NMKHAC | Bước bên ngoài |
   | NCC Ngoài | NCC | Bước bên ngoài |
 
-  Các mã KTV, TCTDD, NMKHAC, NCC là mã đề xuất; ADMIN sửa được.
+- **Xưởng Dân dụng** (`DD`) thuộc THCK, đặt ở một khu riêng tách khỏi khuôn viên nhà máy THCK. Trước đây đơn vị này là công ty riêng "TỔNG CÔNG TY THIẾT BỊ CƠ KHÍ DÂN DỤNG".
+  - **Công đoạn:** các công đoạn của khối này đều gắn với nhà máy THCK, thuộc nhóm công đoạn / xưởng "Xưởng Dân dụng". Đó là các cột EP–EY trong BOM chuẩn, kể cả "Kho TBDD".
+  - **Tiến độ:** theo dõi chi tiết như các xưởng khác của THCK. **Không** phải bước bên ngoài.
+  - **Chuyển hàng giữa THCK và Xưởng Dân dụng:** đây là nội bộ cùng nhà máy, nên **không lập IO, không xuất hóa đơn**.
+    - Vì hai bên ở khác khu, giao nhận vẫn được ghi lại: bên giao, bên nhận, số lượng, thời gian.
+    - Việc ghi này dùng chức năng **chuyển giao giữa công đoạn** của hệ thống cũ.
+  - **Cột Nguồn gốc của BOM:** mục "TCT THCK" được hiểu là **THCK**.
+- **IO chỉ sinh khi chuyển giữa hai nhà máy có mã khác nhau** (THCK, NMK, TBCD hoặc bước bên ngoài). Chuyển giữa các xưởng trong cùng một nhà máy thì không sinh IO.
+- Các mã KTV, NMKHAC, NCC là mã đề xuất đã được duyệt; ADMIN sửa được.
 - **Người dùng:**
   - Mỗi người gắn với **1 nhà máy**: THCK / NMK / TBCD, hoặc **KHOI**. KHOI dành cho Ban Kế hoạch Khối và lãnh đạo khối, được xem cả 3 nhà máy.
   - **Chức danh duyệt IO** là thuộc tính riêng, tách khỏi 6 chức vụ phân quyền. Gồm: Chuyên viên kế hoạch, TBP kế hoạch, TP kế hoạch, Kế toán nhà máy, Lãnh đạo.
@@ -107,7 +118,7 @@
   - Ví dụ: LSX đầu mối TBCD, THCK chấn lỗi → THCK đặt IO cho NMK xử lý → NMK xuất hóa đơn cho THCK.
 - **Sửa bên đặt:** người lập được sửa bên đặt nếu thực tế khác với đề xuất.
 - **Loại IO:** gia công / cung cấp vật tư / trọn gói.
-  - Đề xuất loại "cung cấp vật tư" khi cột Nguồn gốc của BOM ghi nhà máy đó là bên Mua ngoài hoặc Phôi thô.
+  - Đề xuất loại "cung cấp vật tư" khi cột Nguồn gốc của BOM ghi nhà máy đó là bên Mua ngoài hoặc Phôi thô. Mục "TCT THCK" trong cột Nguồn gốc được hiểu là THCK.
 - **Phạm vi một IO:** 1 LSX (hoặc lệnh F) × 1 bên đặt × 1 bên nhận, gồm nhiều dòng chi tiết. Một IO **giao được nhiều lần** (mục 4.5).
 
 ### 4.2. Cách tạo IO (không tự sinh)
@@ -238,4 +249,4 @@ Theo quy trình thực tế:
 | Bảng ánh xạ tiêu đề BOM → mã công đoạn chuẩn (`process-stages.ts`), nhập BOM ở trình duyệt | Dùng danh mục công đoạn + `stage_alias` và `import_bom` của hệ thống cũ |
 | File BOM_DEMO / BOM_DEMO_OK.xlsx, dữ liệu mẫu 10 PO trong `mock-data.ts` | Seed SQL trên Supabase thử nghiệm |
 | Giữ dữ liệu Firestore cũ, gắn nhãn "kiểu cũ" | Bỏ Firebase; dữ liệu Firestore không chuyển |
-| Khối "TCT Thiết bị Cơ khí Dân dụng" thuộc THCK | Giai đoạn này là **bước bên ngoài** (mục 1) |
+| Khối "TCT Thiết bị Cơ khí Dân dụng" là mã công đoạn riêng `THCK.DD_*` trong `process-stages.ts` | Vẫn thuộc THCK, đặt là **Xưởng Dân dụng** (`DD`), dùng công đoạn trong danh mục chung; chuyển với THCK không lập IO (mục 1, chốt 22/12/2026) |
