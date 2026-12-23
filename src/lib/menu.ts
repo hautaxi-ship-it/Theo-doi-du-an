@@ -48,10 +48,12 @@ export const MENU: MenuModule[] = [
     stage: 'GD1',
     dash: 'Số PO đang mở, giá trị, PO sắp đến hạn / trễ giao, tỷ lệ giao đúng hạn, báo giá chờ phản hồi.',
     items: [
-      { id: 'tong-quan', label: 'Tổng quan đơn hàng' },
-      { id: 'po', label: 'PO khách hàng', desc: 'Nhận PO, hạng mục, hạn giao, đợt giao; một PO sinh một hoặc nhiều LSX.' },
-      { id: 'bao-gia', label: 'Báo giá', desc: 'Lập và theo dõi báo giá trước khi có PO.' },
-      { id: 'giao-hang', label: 'Theo dõi giao hàng', desc: 'Giao theo đợt cho khách, so với hạn PO.' },
+      { id: 'tong-quan', label: 'Tổng quan đơn hàng', href: '/don-hang', right: 'po.x' },
+      { id: 'khach-hang', label: 'Khách hàng', href: '/khach-hang', right: 'po.x' },
+      { id: 'po', label: 'PO khách hàng', href: '/po', right: 'po.x' },
+      { id: 'bao-gia', label: 'Báo giá', href: '/bao-gia', right: 'po.x' },
+      { id: 'bbgh', label: 'Biên bản giao hàng', href: '/bbgh', right: 'bbgh.x' },
+      { id: 'giao-hang', label: 'Theo dõi giao hàng', href: '/giao-hang', right: 'po.x' },
     ],
   },
   {

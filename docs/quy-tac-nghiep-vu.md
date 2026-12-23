@@ -351,7 +351,7 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
 
 ## 10. Quản trị đơn hàng (phân hệ 1; chốt 23/12/2026)
 
-Phần này chưa có trong phần mềm, sẽ làm ở Mốc 4.
+Đã làm ở Mốc 4 (migration 0032).
 
 ### 10.1. Số PO
 - Lưu **số PO của khách**, không trùng trong cùng một khách. Phần mềm **không cấp mã riêng**.
@@ -382,5 +382,55 @@ Phần này chưa có trong phần mềm, sẽ làm ở Mốc 4.
     - THACO AUTO: Thaco Tải, Thaco Bus, Thaco Mazda, Thaco KIA, Thaco Luxury car
     - THACO ID: Thaco Kính, Thaco M&E, Thaco Nhíp
     - THACO AGRI, THISO, THILOGI, THADICO
-- Khách hàng gắn vào một nút của cây; một nút cũng có thể chính là khách hàng.
-- **Còn thiếu:** phần sau của câu trên (ví dụ và các ý tiếp theo) chưa nhận được, chờ bổ sung.
+- Khách hàng gắn vào một nút của cây; một nút cũng có thể chính là khách hàng (ví dụ Thaco Tải, THISO).
+- **Thông tin khách:** mã, tên, MST, địa chỉ, người liên hệ.
+- Xuất khẩu / trong nước, thị trường / miền, tập đoàn **suy ra từ vị trí trên cây**, không nhập lại.
+- Báo cáo và dashboard đơn hàng lọc, cộng theo **mọi cấp** của cây.
+- Khách trong hệ thống THACO đặt hàng bằng **PO** như khách ngoài, **không phải IO** (IO chỉ giữa THCK, NMK, TBCD).
+
+### 10.6. Báo giá
+- Báo giá đơn giản: **lập → gửi → khách chấp nhận / từ chối**. Chấp nhận thì chuyển thành PO.
+- Chưa duyệt nhiều cấp, chưa có mẫu in.
+
+### 10.7. Giao hàng cho khách bằng biên bản giao hàng (BBGH giao khách)
+- PO chia **đợt giao**, mỗi đợt có hạn riêng. **Đúng hạn tính theo hạn từng đợt.**
+- BBGH giao khách do chức danh mới **"Nhân viên cung ứng vật tư"** (nhân viên kho vật tư) lập, ghi: PO, các hạng mục và số lượng, ngày giao, đợt giao, số chứng từ, hồ sơ đính kèm.
+- **3 bước tuần tự: Lập → Kiểm tra → Duyệt.**
+  - Kiểm tra: tạm là Trưởng bộ phận cung ứng vật tư. Duyệt: tạm là TP kế hoạch nhà máy đầu mối.
+  - Ai kiểm tra / duyệt cấu hình được theo chức danh trong phân quyền.
+  - Từ chối ở bước nào thì ghi lý do, trả về người lập. Duyệt xong thì khóa.
+  - Người lập không tự kiểm tra / duyệt BBGH của mình.
+- **Chỉ BBGH đã duyệt mới tính là đã giao.** Không cho giao vượt số lượng hạng mục còn lại của PO.
+- Dùng **chung một mô hình BBGH** với BBGH nội bộ của IO (phân hệ 4), phân biệt bằng loại "giao khách" / "giao nội bộ". Mốc 4 ký 3 bước ngay trong phần mềm; khi làm E-Sign dùng chung thì chuyển sang E-Sign.
+- Số đã làm xong ở công đoạn cuối (phân hệ Tiến độ) chỉ để **gợi ý "sẵn sàng giao"**, không tính là đã giao.
+
+### 10.8. Trạng thái PO
+- Tự tính: **Tiếp nhận → Đang sản xuất → Đang giao → Hoàn thành**.
+- "Tạm dừng", "Hủy" chọn tay, bắt buộc lý do.
+- Trễ hạn là cảnh báo, không phải trạng thái.
+
+### 10.9. Sửa PO khi đã có LSX
+- Mọi lần sửa ghi nhật ký.
+- Đổi hạn **chỉ thông báo** cho người phụ trách LSX.
+- Giảm số lượng hoặc hủy PO phải đi qua **Dừng / hủy LSX** (phân hệ 2).
+
+### 10.10. Hồ sơ đính kèm (PO, báo giá, BBGH, trao đổi khách)
+- Cho phép **cả tải file lên lẫn dán đường link**.
+- File lưu trên Supabase Storage, bucket **riêng tư**, quyền xem theo quyền xem PO (RLS), mở bằng link có hạn dùng.
+- Chỉ nhận PDF, JPG, PNG, XLSX, DOCX; tối đa 10 MB / file; ảnh tự nén trước khi tải lên.
+- Quản trị viên thấy dung lượng đã dùng / 1 GB; cảnh báo khi vượt 80%.
+- Cấu hình giới hạn gom vào một chỗ để khi cài máy chủ công ty thì nới ra.
+
+### 10.11. Nhập PO từ Excel
+- **"Tải file mẫu":** file Excel có sheet hướng dẫn và sheet dữ liệu (PO, khách hàng theo mã, hạng mục, số lượng, ĐVT, đơn giá USD / VNĐ, đợt giao và hạn giao), có danh sách thả xuống cho khách hàng, ĐVT.
+- **"Nhập từ Excel":** đọc file, xem trước, báo lỗi từng dòng (thiếu trường bắt buộc, khách không có trong danh mục, số PO trùng trong cùng khách, số lượng / ngày sai định dạng). Chỉ lưu khi hết lỗi hoặc người dùng chọn bỏ qua dòng lỗi. Ghi nhật ký người nhập.
+
+### 10.12. LSX nguồn PO
+- Bắt buộc **chọn PO đã nhập** và chọn các hạng mục của PO đó.
+- LSX cũ chỉ có số PO thì tự ghép theo số PO.
+
+### 10.13. Cảnh báo trễ
+- Giữ ngưỡng cũ: còn 7 ngày mà tiến độ dưới 80%, hoặc chậm hơn kế hoạch 15 điểm. Quản trị viên chỉnh được.
+
+### 10.14. Trao đổi với khách
+- Ghi chú theo PO, có người và ngày.

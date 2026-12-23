@@ -95,8 +95,10 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
 
 - **Mục:**
   - Tổng quan đơn hàng.
-  - PO khách hàng.
+  - Khách hàng (cây danh mục nhiều cấp).
+  - PO khách hàng (nhập tay hoặc từ Excel).
   - Báo giá.
+  - Biên bản giao hàng khách (BBGH 3 bước).
   - Theo dõi giao hàng.
 - **Dashboard:**
   - Số PO đang mở và tổng giá trị.
@@ -104,17 +106,17 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   - Tỷ lệ giao đúng hạn.
   - Báo giá chờ khách phản hồi.
   - Tiến độ của từng PO (lấy từ các LSX của PO đó).
-- **Bảng dự kiến:**
+- **Bảng (đã làm ở Mốc 4, migration 0032):**
   - *`customer_node`*: cây danh mục khách hàng nhiều cấp; *`customer`*: khách hàng, gắn vào một nút.
-  - *`po`* và *`po_line`*: PO và các hạng mục của PO.
-  - *`lsx_po_line`*: bảng nối LSX ↔ hạng mục, kèm số lượng (nhiều – nhiều, cùng 1 PO).
-  - *`quote`* và *`quote_line`*: báo giá.
-  - *`po_delivery`*: các đợt giao theo PO.
-  - *`po_log`*: nhật ký thay đổi.
+  - *`po`*, *`po_line`*, *`po_delivery`* (+ *`po_delivery_line`*): PO, hạng mục, đợt giao.
+  - *`lsx_po_line`*: bảng nối LSX ↔ hạng mục, kèm số lượng (nhiều – nhiều, cùng 1 PO); `lsx_plan.po_id`.
+  - *`quote`*, *`quote_line`*: báo giá.
+  - *`bb_note`*, *`bb_note_line`*: BBGH dùng chung (loại giao khách / giao nội bộ).
+  - *`po_comm`*, *`dh_file`*, *`dh_log`*, *`dh_notice`*: trao đổi khách, hồ sơ đính kèm, nhật ký, thông báo.
 - **Liên kết:**
-  - PO → LSX qua `lsx_plan.po`. Hiện là chuỗi số PO; sẽ thêm khóa `po_id`. Một PO có thể có nhiều LSX.
-  - Theo dõi giao hàng đọc tiến độ LSX (phân hệ 6) và BBGH giao khách.
-  - Báo giá được duyệt thì chuyển thành PO.
+  - PO → LSX qua `lsx_plan.po_id` và `lsx_po_line`. Một PO có thể có nhiều LSX.
+  - Theo dõi giao hàng đọc BBGH giao khách đã duyệt; tiến độ LSX (phân hệ 6) chỉ để gợi ý "sẵn sàng giao".
+  - Báo giá được khách chấp nhận thì chuyển thành PO.
 
 ### 2. Kế hoạch & lệnh sản xuất
 

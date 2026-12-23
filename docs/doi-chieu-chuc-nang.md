@@ -102,7 +102,7 @@ Số ngày là ngày làm việc ước tính, gồm cả viết SQL, giao diệ
 | Mốc | Nội dung | Phân hệ | Ngày | Ghi chú |
 |---|---|---|---|---|
 | **3** | Khung cấu trúc: tài liệu này, menu 2 cấp, trang "Sắp có" | 0 | 1 | Bước hiện tại |
-| **4** | Quản trị đơn hàng: danh mục khách hàng; PO + hạng mục + đợt giao; báo giá → PO; theo dõi giao hàng; cảnh báo trễ PO; dashboard; nối `lsx_plan` ↔ PO; mã quyền `po.*` | 1 (+0) | 8 | Cần chốt các câu hỏi ở mục 4 trước |
+| **4** | Quản trị đơn hàng: cây khách hàng; PO + hạng mục + đợt giao; nhập / xuất Excel; báo giá → PO; BBGH giao khách 3 bước; theo dõi giao hàng; cảnh báo trễ; trao đổi khách; hồ sơ đính kèm; nhật ký; tổng quan; nối LSX ↔ hạng mục PO; quyền `po.*`, `bbgh.*` | 1 (+0) | 8 | **Đã làm 23/12/2026, chờ duyệt** (0032) |
 | **5** | Kế hoạch & LSX (phần 1): màn hình tạo LSX 3 nguồn + đề xuất chờ duyệt (dùng lại phần đang cất); lệnh M / L / F; dừng / tiếp tục / hủy LSX có duyệt; cảnh báo trễ LSX; dashboard | 2 | 5 | SQL đã có 0025–0028 |
 | **6** | Kế hoạch & LSX (phần 2): Gantt (dùng lại `MOGanttChart`), kế hoạch ngày theo công đoạn, cân tải theo tuần | 2 | 5 | |
 | **7** | Kỹ thuật: Up BOM + kiểm tra cấu trúc + tên tương đương + phát hành vào LSX (dùng lại phần đang cất); so sánh / đổi BOM; công nghệ máy; nesting (chưa có remnant); nạp 117 tên tương đương | 3 | 9 | Up BOM / công nghệ máy đã làm khoảng 70% |
@@ -117,74 +117,19 @@ Số ngày là ngày làm việc ước tính, gồm cả viết SQL, giao diệ
 
 Giai đoạn 2 (mua hàng & gia công ngoài; thiết bị & bảo trì) và Giai đoạn 3 (giá thành) sẽ ước tính khi xong Giai đoạn 1.
 
-## 4. Câu hỏi cần chốt trước khi làm phân hệ 1 (Quản trị đơn hàng)
+## 4. Phân hệ 1 (Quản trị đơn hàng)
 
-**Câu 1–5 đã chốt ngày 23/12/2026**, xem `docs/quy-tac-nghiep-vu.md` mục 10; chỗ nào khác ĐX dưới đây thì theo mục 10. Các câu còn lại chưa chốt.
+Câu 1–14 đã chốt ngày 23/12/2026: xem `docs/quy-tac-nghiep-vu.md` mục 10. Phần Mốc 3 đang cất: đợi tới Mốc 5 / 7 / 10.
 
-Mỗi câu có kèm phương án đề xuất (**ĐX**). Anh/chị chỉ cần trả lời "đồng ý ĐX" hoặc ghi phương án khác.
+Màn hình Mốc 4 (`src/components/don-hang/`):
 
-1. **Số PO:**
-   - Câu hỏi: dùng số PO của khách (gõ tự do) hay phần mềm cấp mã PO nội bộ?
-   - ĐX: lưu số PO của khách. Số này không trùng trong cùng một khách. Phần mềm không cấp mã riêng.
-2. **Ai nhập và ai xem PO:**
-   - Câu hỏi: ai nhập PO (Ban KH khối, KH nhà máy hay kinh doanh)? Ai được xem giá trị tiền?
-   - ĐX:
-     - CV KH của nhà máy đầu mối và Ban KH khối được nhập.
-     - Giá trị tiền chỉ những người có quyền `po.gia` thấy.
-3. **Hạng mục PO:**
-   - Câu hỏi: một PO có nhiều hạng mục (sản phẩm) không? Mỗi hạng mục ứng với LSX thế nào?
-   - ĐX:
-     - PO có nhiều hạng mục: tên, số lượng, ĐVT, đơn giá, hạn giao.
-     - Mỗi LSX gắn một hạng mục. Một hạng mục có thể có nhiều LSX (M, L, F).
-4. **Tiền tệ:**
-   - Câu hỏi: có PO bằng USD không? Có cần quy đổi VND không?
-   - ĐX: lưu tiền tệ và tỷ giá tại ngày PO. Báo cáo quy về VND.
-5. **Khách hàng:**
-   - Câu hỏi: cần danh mục khách hàng riêng không? Lấy dữ liệu từ đâu?
-   - ĐX: có danh mục gồm mã, tên, MST, XK / trong nước, thị trường / khu vực. Nhập ban đầu từ Excel.
-6. **Báo giá:**
-   - Câu hỏi: Giai đoạn 1 có làm báo giá đầy đủ không? Ai lập, duyệt mấy cấp, có mẫu in không?
-   - ĐX:
-     - Làm báo giá đơn giản: lập, gửi, khách chấp nhận / từ chối.
-     - Báo giá được chấp nhận thì chuyển thành PO.
-     - Chưa duyệt nhiều cấp, chưa có mẫu in.
-7. **Giao hàng cho khách:**
-   - Câu hỏi: ghi nhận đã giao bằng gì? Đúng hạn tính theo hạn PO hay hạn từng đợt?
-   - ĐX:
-     - PO chia thành các đợt giao, mỗi đợt có hạn riêng.
-     - Đã giao = số ở bước "Giao hàng" (đã quét ở Tiến độ) hoặc nhập tay kèm chứng từ.
-     - Đúng hạn tính theo hạn của từng đợt.
-8. **Trạng thái PO:**
-   - Câu hỏi: giữ 7 trạng thái cũ chọn tay hay tự tính?
-   - ĐX:
-     - Tự tính từ LSX và giao hàng: Tiếp nhận → Đang sản xuất → Đang giao → Hoàn thành.
-     - Riêng "Tạm dừng" và "Hủy" chọn tay, có lý do.
-     - Trễ hạn là cảnh báo tự tính, không phải trạng thái.
-9. **Sửa PO khi đã có LSX:**
-   - Câu hỏi: đổi hạn, số lượng hay hủy PO thì LSX bị ảnh hưởng thế nào?
-   - ĐX:
-     - Mọi lần sửa đều ghi nhật ký.
-     - Đổi hạn chỉ báo cho người phụ trách LSX, không tự đổi LSX.
-     - Giảm số lượng hoặc hủy PO phải đi qua Dừng / hủy LSX (phân hệ 2).
-10. **Hồ sơ đính kèm (PO scan, bản vẽ):**
-    - Câu hỏi: lưu trong phần mềm hay chỉ lưu đường link?
-    - ĐX: chỉ lưu đường link (thư mục chung / Drive) ở Giai đoạn 1, vì Supabase bản miễn phí chỉ có 1 GB.
-11. **PO đang chạy:**
-    - Câu hỏi: có file Excel tổng hợp PO để nhập ban đầu không?
-    - ĐX: có. Phần mềm sẽ có mẫu Excel để nhập.
-12. **LSX nguồn PO:**
-    - Câu hỏi: khi đã có danh mục PO, LSX nguồn PO có bắt buộc chọn từ PO đã nhập không?
-    - ĐX:
-      - Bắt buộc chọn PO đã nhập. Không gõ tay nữa.
-      - LSX cũ chỉ có số PO thì phần mềm tự ghép theo số PO.
-13. **Ngưỡng cảnh báo trễ:**
-    - Câu hỏi: giữ ngưỡng cũ không?
-    - ĐX: giữ ngưỡng cũ (còn 7 ngày mà dưới 80%, hoặc chậm hơn kế hoạch 15 điểm). Quản trị viên chỉnh được.
-14. **Trao đổi với khách:**
-    - Câu hỏi: có cần mục "Trao đổi khách hàng" như bản cũ không?
-    - ĐX: có, ở dạng ghi chú theo PO, có người và ngày.
-15. **Phần Mốc 3 đang cất:**
-    - Câu hỏi: lấy ra làm xong ngay, hay đợi tới mốc 5 / 7 / 10 theo đúng thứ tự?
-    - ĐX: lấy ra làm xong ngay sau khi duyệt mốc này (khoảng 2 ngày), trước Mốc 4. Lý do:
-      - Đã làm được khoảng 70% và đã chạy trên dev.
-      - In QR, báo hủy và Up BOM là những thứ xưởng cần sớm nhất để bỏ hệ thống cũ.
+| Mục menu | Trang | Hàm SQL chính |
+|---|---|---|
+| Tổng quan đơn hàng (+ Thiết lập, dung lượng file cho quản trị viên) | `/don-hang` | `dh_tong_quan`, `dh_settings`, `dh_storage` |
+| Khách hàng (cây) | `/khach-hang` | `kh_tree`, `kh_save`, `kh_node_*` |
+| PO khách hàng, nhập / xuất Excel | `/po` | `po_list`, `po_get`, `po_save`, `po_import`, `lsx_lines_set` |
+| Báo giá | `/bao-gia` | `bg_*` |
+| Biên bản giao hàng | `/bbgh` | `bbgh_*` |
+| Theo dõi giao hàng | `/giao-hang` | `giao_hang_list` |
+
+Chưa làm trong Mốc 4: thẻ BOM / vật tư / đề nghị mua trên chi tiết PO (thuộc phân hệ 3, 5); màn hình tạo LSX (Mốc 5).

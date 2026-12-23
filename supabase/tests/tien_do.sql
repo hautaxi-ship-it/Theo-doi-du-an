@@ -8,6 +8,22 @@
 -- =====================================================================
 begin;
 
+-- LSX nguồn PO (từ 0032) phải chọn hạng mục của PO đã nhập: tạo PO thử cho số PO rồi gọi lsx_create
+create function pg_temp.lsx(p jsonb) returns jsonb language plpgsql as $$
+declare no_ text := btrim(coalesce(p ->> 'po', '')); pid bigint; lid bigint; cus bigint;
+begin
+  if upper(coalesce(p ->> 'src', 'PO')) <> 'PO' or upper(coalesce(p ->> 'kind', '')) = 'F' or no_ = '' then return public.lsx_create(p); end if;
+  select l.id into lid from public.po x join public.po_line l on l.po_id = x.id where x.po_no = no_ limit 1;
+  if lid is null then
+    insert into public.customer (node_id, code, name) select min(id), 'TEST-KH-LSX', 'Khách thử LSX' from public.customer_node on conflict do nothing;
+    select id into cus from public.customer where code = 'TEST-KH-LSX';
+    insert into public.po (customer_id, po_no, po_date, plant) values (cus, no_, current_date, 'TBCD') returning id into pid;
+    insert into public.po_line (po_id, seq, name, qty, unit, due) values (pid, 1, 'Hạng mục thử', 1000000, 'cái', current_date + 90) returning id into lid;
+  end if;
+  return public.lsx_create(p || jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', lid, 'qty', 1))));
+end $$;
+
+
 do $$ declare a uuid; begin
   select id into a from public.profiles where role = 'admin' and not locked and not must_change_pw order by email limit 1;
   if a is null then raise exception 'KHÔNG ĐẠT: cần một quản trị viên đang hoạt động'; end if;
@@ -49,7 +65,7 @@ $$;
 
 -- 0. Dữ liệu thử: A đi THCK → TBCD (Kho → Kho), B đi THCK → Xưởng Dân dụng (trễ hạn), C của TBCD có bước mạ kẽm bên ngoài
 do $$ declare l jsonb; a uuid; b uuid; c uuid; begin
-  l := public.lsx_create('{"plant":"THCK","line":"CKXD","kind":"L","po":"TEST-TD-PO"}');
+  l := pg_temp.lsx('{"plant":"THCK","line":"CKXD","kind":"L","po":"TEST-TD-PO"}');
   insert into public.items (lsx, po, item_no, part_code, part_name, qty_required, steps, delivery_date, lsx_old)
   values (l ->> 'code', 'TEST-TD-PO', '1', 'TQ-A', 'Chi tiết thử A', 10,
           '["Kho THCK","Cắt Laser THCK","Chấn THCK","Kho TBCD","Hàn KCT TBCD"]'::jsonb, public.v8_today() + 10, 'TESTCU.99/12')

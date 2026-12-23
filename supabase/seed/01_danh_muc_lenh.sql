@@ -72,7 +72,7 @@ select x.n, x.s, x.o from (values
   ('DEMO · Gia công cơ NMK', array['Kho NMK', 'Tiện NMK', 'Phay CNC NMK', 'Mài NMK'], 3)) x(n, s, o)
 where not exists (select 1 from public.processes p where p.name = x.n);
 
--- 5. LSX và chi tiết (tạo bằng lsx_create như giao diện)
+-- 5. LSX và chi tiết (cấp số bằng lsx_issue; LSX chỉ có số PO, seed/04 nhập PO sẽ tự ghép)
 do $$
 declare a uuid; m jsonb; l jsonb; k jsonb; g jsonb; td date := public.v8_today();
 begin
@@ -81,10 +81,10 @@ begin
   if a is null then raise exception 'Cần một quản trị viên đang hoạt động để tạo LSX demo'; end if;
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
 
-  m := public.lsx_create('{"plant":"TBCD","line":"SMRM","kind":"M","po":"DEMO-PO-SMRM-01","order_name":"Sơ mi rơ moóc sàn 40ft (mẫu)","note":"Demo"}');
-  l := public.lsx_create('{"plant":"TBCD","line":"SMRM","kind":"L","po":"DEMO-PO-SMRM-01","order_name":"Sơ mi rơ moóc sàn 40ft (loạt 10 xe)","note":"Demo"}');
-  k := public.lsx_create('{"plant":"THCK","line":"CKXD","kind":"L","po":"DEMO-PO-KCT-01","order_name":"Kết cấu thép kho lạnh","note":"Demo"}');
-  g := public.lsx_create('{"plant":"NMK","line":"MOLD","kind":"L","po":"DEMO-PO-DOGA-01","order_name":"Đồ gá hàn khung","note":"Demo"}');
+  m := public.lsx_issue('{"plant":"TBCD","line":"SMRM","kind":"M","po":"DEMO-PO-SMRM-01","order_name":"Sơ mi rơ moóc sàn 40ft (mẫu)","note":"Demo"}', null, a, public.cfg_me());
+  l := public.lsx_issue('{"plant":"TBCD","line":"SMRM","kind":"L","po":"DEMO-PO-SMRM-01","order_name":"Sơ mi rơ moóc sàn 40ft (loạt 10 xe)","note":"Demo"}', null, a, public.cfg_me());
+  k := public.lsx_issue('{"plant":"THCK","line":"CKXD","kind":"L","po":"DEMO-PO-KCT-01","order_name":"Kết cấu thép kho lạnh","note":"Demo"}', null, a, public.cfg_me());
+  g := public.lsx_issue('{"plant":"NMK","line":"MOLD","kind":"L","po":"DEMO-PO-DOGA-01","order_name":"Đồ gá hàn khung","note":"Demo"}', null, a, public.cfg_me());
 
   insert into public.items (lsx, po, item_no, part_code, part_name, qty_required, qty_per_product, steps, delivery_date, order_name, kl_dh)
   select x.lsx, x.po, x.ino, x.code, x.name, x.qty, x.sp, x.steps, td + x.dd, x.ord, x.kl from (values

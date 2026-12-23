@@ -412,3 +412,218 @@ export interface OvwStats {
   days: { d: string; q: number }[];
   slow: { stage: string; pct: number; q: number; r: number; late: number }[];
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Quản trị đơn hàng (0032). Số tiền = null khi người dùng không có quyền po.gia (máy chủ không trả).
+// ---------------------------------------------------------------------------------------------------------------------
+export type PoStatus = 'TIEP_NHAN' | 'DANG_SX' | 'DANG_GIAO' | 'HOAN_THANH' | 'TAM_DUNG' | 'HUY';
+export type DelayLevel = 'TRE' | 'NGUY_CO' | 'DUNG' | 'HOAN_THANH';
+export type BbStatus = 'CHO_KT' | 'CHO_DUYET' | 'DA_DUYET' | 'TRA_LAI' | 'HUY';
+export type QuoteStatus = 'NHAP' | 'DA_GUI' | 'CHAP_NHAN' | 'TU_CHOI';
+
+export interface KhAttrs {
+  path: string;
+  thaco: boolean;
+  xk: boolean | null;
+  thi_truong: string | null;
+  mien: string | null;
+  tap_doan: string | null;
+}
+export interface KhNode {
+  id: number;
+  parent_id: number | null;
+  name: string;
+  tag: string | null;
+  sort: number;
+  n_po: number;
+  n_late: number;
+  usd: number | null;
+  vnd: number | null;
+}
+export interface Customer {
+  id: number;
+  node_id: number;
+  code: string;
+  name: string;
+  tax_code: string | null;
+  address: string | null;
+  contact: string | null;
+  phone: string | null;
+  email: string | null;
+  is_node: boolean;
+  active: boolean;
+  attrs: KhAttrs;
+  n_po: number;
+}
+export interface KhTree {
+  can_gia: boolean;
+  nodes: KhNode[];
+  customers: Customer[];
+}
+export interface DhLists {
+  units: string[];
+  customers: { id: number; code: string; name: string }[];
+}
+export interface DhFile {
+  id: number;
+  kind: 'FILE' | 'LINK';
+  path: string | null;
+  url: string | null;
+  name: string;
+  size: number | null;
+  at: string;
+  by_name: string | null;
+  mine: boolean;
+}
+export interface DhLog {
+  id: number;
+  action: string;
+  detail: string;
+  money: string | null;
+  at: string;
+  by_name: string | null;
+}
+export interface PoRow {
+  id: number;
+  po_no: string;
+  po_date: string;
+  plant: string;
+  project: string;
+  customer_id: number;
+  customer_code: string;
+  customer_name: string;
+  node_id: number;
+  attrs: KhAttrs;
+  status: PoStatus;
+  status_reason: string | null;
+  delay: DelayLevel | null;
+  n_lines: number;
+  qty: number;
+  delivered: number;
+  pct: number;
+  due_min: string | null;
+  due_max: string | null;
+  next_due: string | null;
+  n_batch: number;
+  n_done: number;
+  n_on_time: number;
+  value_usd: number | null;
+  value_vnd: number | null;
+}
+export interface PoLine {
+  id: number;
+  seq: number;
+  name: string;
+  code: string | null;
+  qty: number;
+  unit: string;
+  due: string;
+  price_usd: number | null;
+  price_vnd: number | null;
+  delivered: number;
+  noted: number;
+  prod: number;
+  ready: number;
+  qty_l: number;
+}
+export interface PoBatchLine {
+  line_id: number;
+  seq: number;
+  name: string;
+  unit: string;
+  qty: number;
+  delivered: number;
+  noted: number;
+  ready: number;
+}
+export interface PoBatch {
+  id: number;
+  no: number;
+  due: string;
+  note: string | null;
+  lines: PoBatchLine[];
+  qty: number;
+  delivered: number;
+  done: boolean;
+  done_date: string | null;
+  on_time: boolean | null;
+  delay: DelayLevel | null;
+}
+export interface PoDetailData extends PoRow {
+  can_gia: boolean;
+  note: string | null;
+  created_name: string | null;
+  input_usd: number | null;
+  input_vnd: number | null;
+  lines: PoLine[];
+  batches: PoBatch[];
+  lsx: { code: string; kind: string; src: string; status: string; order_name: string | null; pct: number; lines: { line_id: number; qty: number }[] }[];
+  notes: { id: number; doc_no: string; status: BbStatus; deliver_date: string; qty: number; created_name: string | null }[];
+  comms: { id: number; content: string; at: string; by_name: string | null }[];
+  files: DhFile[];
+  logs: DhLog[];
+}
+export interface DeliveryRow extends PoBatch {
+  po_id: number;
+  po_no: string;
+  customer_name: string;
+  plant: string;
+  status_manual: string | null;
+}
+export interface QuoteRow {
+  id: number;
+  quote_no: string;
+  quote_date: string;
+  valid_to: string | null;
+  plant: string;
+  project: string;
+  status: QuoteStatus;
+  reject_reason: string | null;
+  po_id: number | null;
+  note: string | null;
+  customer_id: number;
+  customer_name: string;
+  customer_code: string;
+  n_lines: number;
+  value_usd: number | null;
+  value_vnd: number | null;
+}
+export interface QuoteDetailData extends QuoteRow {
+  can_gia: boolean;
+  input_usd: number | null;
+  input_vnd: number | null;
+  lines: { id: number; name: string; code: string | null; qty: number; unit: string; due: string | null; price_usd: number | null; price_vnd: number | null }[];
+  files: DhFile[];
+  logs: DhLog[];
+}
+export interface BbRow {
+  id: number;
+  doc_no: string;
+  status: BbStatus;
+  deliver_date: string;
+  note: string | null;
+  po_id: number;
+  po_no: string;
+  plant: string;
+  customer_name: string;
+  delivery_id: number;
+  batch_no: number;
+  batch_due: string;
+  reject_reason: string | null;
+  created_name: string | null;
+  created_at: string;
+  checked_name: string | null;
+  checked_at: string | null;
+  approved_name: string | null;
+  approved_at: string | null;
+  qty: number;
+  mine: boolean;
+  can_check: boolean;
+  can_approve: boolean;
+  can_edit: boolean;
+}
+export interface BbDetailData extends BbRow {
+  lines: { line_id: number; seq: number; name: string; code: string | null; unit: string; qty: number }[];
+  files: DhFile[];
+  logs: DhLog[];
+}

@@ -8,6 +8,7 @@ import { APP_THEMES, THEME_ORDER, useTheme } from '@/context/ThemeContext';
 import { tenNguoiDung } from '@/lib/msnv';
 import { plantLabel } from '@/types';
 import { cn } from '@/lib/utils';
+import { Notices } from './Notices';
 import { ThacoLogo } from './ThacoLogo';
 
 export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onToggleMobileSidebar }) => {
@@ -35,6 +36,7 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        {profile && <Notices />}
         <div className="relative">
           <button
             type="button"

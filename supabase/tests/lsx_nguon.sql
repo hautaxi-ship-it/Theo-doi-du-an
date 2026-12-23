@@ -8,6 +8,22 @@
 -- =====================================================================
 begin;
 
+-- LSX nguồn PO (từ 0032) phải chọn hạng mục của PO đã nhập: tạo PO thử cho số PO rồi gọi lsx_create
+create function pg_temp.lsx(p jsonb) returns jsonb language plpgsql as $$
+declare no_ text := btrim(coalesce(p ->> 'po', '')); pid bigint; lid bigint; cus bigint;
+begin
+  if upper(coalesce(p ->> 'src', 'PO')) <> 'PO' or upper(coalesce(p ->> 'kind', '')) = 'F' or no_ = '' then return public.lsx_create(p); end if;
+  select l.id into lid from public.po x join public.po_line l on l.po_id = x.id where x.po_no = no_ limit 1;
+  if lid is null then
+    insert into public.customer (node_id, code, name) select min(id), 'TEST-KH-LSX', 'Khách thử LSX' from public.customer_node on conflict do nothing;
+    select id into cus from public.customer where code = 'TEST-KH-LSX';
+    insert into public.po (customer_id, po_no, po_date, plant) values (cus, no_, current_date, 'TBCD') returning id into pid;
+    insert into public.po_line (po_id, seq, name, qty, unit, due) values (pid, 1, 'Hạng mục thử', 1000000, 'cái', current_date + 90) returning id into lid;
+  end if;
+  return public.lsx_create(p || jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', lid, 'qty', 1))));
+end $$;
+
+
 do $$ declare a uuid; begin
   select id into a from public.profiles where role = 'admin' and not locked and not must_change_pw order by email limit 1;
   if a is null then raise exception 'KHÔNG ĐẠT: cần một quản trị viên đang hoạt động để chạy kiểm thử'; end if;
@@ -59,8 +75,8 @@ end $$;
 
 -- 2. Nguồn PO và PHIẾU hợp lệ: cấp số ngay, lưu đủ trường, ghi lịch sử
 do $$ declare n0 int := pg_temp.so_da_cap(); r1 jsonb; r2 jsonb; x public.lsx_plan; begin
-  r1 := public.lsx_create('{"plant":"TBCD","line":"SMRM","kind":"M","src":"PO","po":"TEST-PO-MAU","req_no":"bỏ qua"}');
-  r2 := public.lsx_create(jsonb_build_object('plant', 'THCK', 'line', 'CKXD', 'kind', 'L', 'src', 'phieu', 'req_no', ' TEST-PYC-01 ',
+  r1 := pg_temp.lsx('{"plant":"TBCD","line":"SMRM","kind":"M","src":"PO","po":"TEST-PO-MAU","req_no":"bỏ qua"}');
+  r2 := pg_temp.lsx(jsonb_build_object('plant', 'THCK', 'line', 'CKXD', 'kind', 'L', 'src', 'phieu', 'req_no', ' TEST-PYC-01 ',
                           'req_approver', 'TEST Phó TGĐ', 'req_date', (public.v8_today() - 2)::text, 'req_file', 'phieu/test.pdf'));
   assert (r1 ->> 'seq')::int = n0 + 1 and (r2 ->> 'seq')::int = n0 + 2, 'cấp số ngay, nối tiếp';
   select * into x from public.lsx_plan where code = r1 ->> 'code';
@@ -144,12 +160,12 @@ do $$ declare c text := current_setting('test.bld'); r jsonb; f jsonb; x public.
   perform pg_temp.phai_loi(format('select public.lsx_attach_po(%L, %L)', c, 'TEST-PO-CHINH-THUC'), 'đã gắn PO', 'gắn trùng PO');
   select code into pc from public.lsx_plan where po = 'TEST-PO-MAU';
   perform pg_temp.phai_loi(format('select public.lsx_attach_po(%L, %L)', pc, 'PO-KHAC'), 'nguồn là PO khách hàng', 'LSX nguồn PO không gắn PO bổ sung');
-  f := public.lsx_create(jsonb_build_object('kind', 'F', 'origin', c, 'src', 'PO'));
+  f := pg_temp.lsx(jsonb_build_object('kind', 'F', 'origin', c, 'src', 'PO'));
   select * into x from public.lsx_plan where code = f ->> 'code';
   assert x.src = 'BLD' and x.purpose = 'TEST phục vụ hạng mục A' and x.po = 'TEST-PO-CHINH-THUC' and x.origin_code = c
      and x.note like 'Theo yêu cầu BLĐ%' and x.proposal_id is null, 'lệnh F lấy nguồn của LSX gốc (bỏ qua nguồn truyền vào)';
   select code into pc from public.lsx_plan where req_no = 'TEST-PYC-01';
-  f := public.lsx_create(jsonb_build_object('kind', 'F', 'origin', pc));
+  f := pg_temp.lsx(jsonb_build_object('kind', 'F', 'origin', pc));
   select * into x from public.lsx_plan where code = f ->> 'code';
   assert x.src = 'PHIEU' and x.req_no = 'TEST-PYC-01' and x.req_approver = 'TEST Phó TGĐ', 'lệnh F từ LSX nguồn PHIẾU';
   assert exists (select 1 from jsonb_array_elements(public.lsx_plan_list(c, 10)) e where e ->> 'src' = 'BLD' and e ->> 'approved_name' is not null),

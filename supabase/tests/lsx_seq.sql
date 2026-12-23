@@ -7,6 +7,22 @@
 -- =====================================================================
 begin;
 
+-- LSX nguồn PO (từ 0032) phải chọn hạng mục của PO đã nhập: tạo PO thử cho số PO rồi gọi lsx_create
+create function pg_temp.lsx(p jsonb) returns jsonb language plpgsql as $$
+declare no_ text := btrim(coalesce(p ->> 'po', '')); pid bigint; lid bigint; cus bigint;
+begin
+  if upper(coalesce(p ->> 'src', 'PO')) <> 'PO' or upper(coalesce(p ->> 'kind', '')) = 'F' or no_ = '' then return public.lsx_create(p); end if;
+  select l.id into lid from public.po x join public.po_line l on l.po_id = x.id where x.po_no = no_ limit 1;
+  if lid is null then
+    insert into public.customer (node_id, code, name) select min(id), 'TEST-KH-LSX', 'Khách thử LSX' from public.customer_node on conflict do nothing;
+    select id into cus from public.customer where code = 'TEST-KH-LSX';
+    insert into public.po (customer_id, po_no, po_date, plant) values (cus, no_, current_date, 'TBCD') returning id into pid;
+    insert into public.po_line (po_id, seq, name, qty, unit, due) values (pid, 1, 'Hạng mục thử', 1000000, 'cái', current_date + 90) returning id into lid;
+  end if;
+  return public.lsx_create(p || jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', lid, 'qty', 1))));
+end $$;
+
+
 do $$ declare a uuid; begin
   select id into a from public.profiles where role = 'admin' and not locked and not must_change_pw order by email limit 1;
   if a is null then raise exception 'KHÔNG ĐẠT: cần một quản trị viên đang hoạt động để chạy kiểm thử'; end if;
@@ -33,9 +49,9 @@ do $$ declare ym text := public.lsx_ym(); n0 int; p jsonb; r1 jsonb; r2 jsonb; r
   p := public.lsx_next_preview('{"plant":"TBCD","line":"SMRM","kind":"M","po":"TEST-PO"}');
   assert (p ->> 'seq')::int = n0 + 1, 'số dự kiến = số đã cấp + 1';
   assert coalesce((select last from public.lsx_seq where yyyymm = ym), 0) = n0, 'xem số dự kiến không được cấp số';
-  r1 := public.lsx_create('{"plant":"TBCD","line":"SMRM","kind":"M","po":"TEST-PO"}');
-  r2 := public.lsx_create('{"plant":"thck","line":"ckxd","kind":"L","po":"TEST-PO"}');
-  r3 := public.lsx_create('{"plant":"TBCD","line":"SMRM","kind":"L","po":"TEST-PO"}');
+  r1 := pg_temp.lsx('{"plant":"TBCD","line":"SMRM","kind":"M","po":"TEST-PO"}');
+  r2 := pg_temp.lsx('{"plant":"thck","line":"ckxd","kind":"L","po":"TEST-PO"}');
+  r3 := pg_temp.lsx('{"plant":"TBCD","line":"SMRM","kind":"L","po":"TEST-PO"}');
   assert (r1 ->> 'seq')::int = n0 + 1 and (r2 ->> 'seq')::int = n0 + 2 and (r3 ->> 'seq')::int = n0 + 3, 'STT nối tiếp chung cho mọi nhà máy / dòng / loại';
   assert r1 ->> 'code' = 'TBCD-SMRM-' || ym || '-' || lpad((n0 + 1)::text, 4, '0') || '-M', 'mã đúng định dạng';
   assert r2 ->> 'code' like 'THCK-CKXD-%-L', 'chữ thường được đưa về chữ hoa';
@@ -47,61 +63,61 @@ end $$;
 do $$ declare ym text := public.lsx_ym(); n0 int; r jsonb; begin
   n0 := (select last from public.lsx_seq where yyyymm = ym);
   begin
-    r := public.lsx_create('{"plant":"TBCD","line":"SMRM","kind":"L","po":"TEST-PO"}');
+    r := pg_temp.lsx('{"plant":"TBCD","line":"SMRM","kind":"L","po":"TEST-PO"}');
     raise exception 'giả lập lỗi sau khi cấp số';
   exception when raise_exception then null;   -- khối con hoàn tác như một giao dịch lỗi
   end;
   assert (select last from public.lsx_seq where yyyymm = ym) = n0, 'lỗi sau khi cấp số → số được hoàn tác';
   begin
-    r := public.lsx_create('{"plant":"KTV","line":"SMRM","kind":"L","po":"TEST-PO"}');
+    r := pg_temp.lsx('{"plant":"KTV","line":"SMRM","kind":"L","po":"TEST-PO"}');
     raise exception 'KHÔNG ĐẠT: KTV không được làm đầu mối';
   exception when raise_exception then
     if sqlerrm like 'KHÔNG ĐẠT%' then raise; end if;
   end;
   begin
-    r := public.lsx_create('{"plant":"TBCD","line":"XXXX","kind":"L","po":"TEST-PO"}');
+    r := pg_temp.lsx('{"plant":"TBCD","line":"XXXX","kind":"L","po":"TEST-PO"}');
     raise exception 'KHÔNG ĐẠT: dòng SP lạ phải bị chặn';
   exception when raise_exception then
     if sqlerrm like 'KHÔNG ĐẠT%' then raise; end if;
   end;
   begin
-    r := public.lsx_create('{"plant":"TBCD","line":"SMRM","kind":"L","po":""}');
+    r := pg_temp.lsx('{"plant":"TBCD","line":"SMRM","kind":"L","po":""}');
     raise exception 'KHÔNG ĐẠT: thiếu PO phải bị chặn';
   exception when raise_exception then
     if sqlerrm like 'KHÔNG ĐẠT%' then raise; end if;
   end;
   assert (select last from public.lsx_seq where yyyymm = ym) = n0, 'tham số sai không làm tăng số';
-  r := public.lsx_create('{"plant":"NMK","line":"MOLD","kind":"L","po":"TEST-PO"}');
+  r := pg_temp.lsx('{"plant":"NMK","line":"MOLD","kind":"L","po":"TEST-PO"}');
   assert (r ->> 'seq')::int = n0 + 1, 'số tiếp theo không bị lỗ hổng';
   raise notice 'ĐẠT 3: lỗi hoàn tác, không mất số (% )', r ->> 'code';
 end $$;
 
 -- 4. Hủy / xóa vẫn giữ số; lệnh F lấy tiền tố đầu mối của LSX gốc
 do $$ declare ym text := public.lsx_ym(); c text; n0 int; r jsonb; f jsonb; begin
-  r := public.lsx_create('{"plant":"TBCD","line":"SMRM","kind":"L","po":"TEST-PO"}');
+  r := pg_temp.lsx('{"plant":"TBCD","line":"SMRM","kind":"L","po":"TEST-PO"}');
   c := r ->> 'code'; n0 := (r ->> 'seq')::int;
   update public.lsx_plan set status = 'HUY' where code = c;
   assert public.lsx_bad(c) like '%đã hủy%', 'LSX hủy không nhập thêm chi tiết';
-  r := public.lsx_create('{"plant":"TBCD","line":"SMRM","kind":"L","po":"TEST-PO"}');
+  r := pg_temp.lsx('{"plant":"TBCD","line":"SMRM","kind":"L","po":"TEST-PO"}');
   assert (r ->> 'seq')::int = n0 + 1, 'hủy không cấp lại số';
   delete from public.lsx_plan where code = r ->> 'code';
-  r := public.lsx_create('{"plant":"TBCD","line":"SMRM","kind":"L","po":"TEST-PO"}');
+  r := pg_temp.lsx('{"plant":"TBCD","line":"SMRM","kind":"L","po":"TEST-PO"}');
   assert (r ->> 'seq')::int = n0 + 2, 'xóa không cấp lại số';
   begin
-    f := public.lsx_create(jsonb_build_object('kind', 'F', 'origin', c));
+    f := pg_temp.lsx(jsonb_build_object('kind', 'F', 'origin', c));
     raise exception 'KHÔNG ĐẠT: LSX gốc đã hủy phải bị chặn';
   exception when raise_exception then
     if sqlerrm like 'KHÔNG ĐẠT%' then raise; end if;
   end;
   update public.lsx_plan set status = 'DANG_CHAY' where code = c;
-  f := public.lsx_create(jsonb_build_object('kind', 'F', 'origin', c, 'plant', 'NMK'));
+  f := pg_temp.lsx(jsonb_build_object('kind', 'F', 'origin', c, 'plant', 'NMK'));
   assert f ->> 'code' like 'TBCD-SMRM-%-F' and f ->> 'origin' = c and f ->> 'po' = 'TEST-PO', 'F: tiền tố + dòng SP + PO theo LSX gốc';
   raise notice 'ĐẠT 4: hủy / xóa giữ số; lệnh F %', f ->> 'code';
 end $$;
 
 -- 5. Chi tiết chỉ vào LSX đã tạo; mã hạng mục Tổng quan = dòng SP
 do $$ declare r jsonb; c text; begin
-  r := public.lsx_create('{"plant":"THCK","line":"CKXD","kind":"L","po":"TEST-PO"}');
+  r := pg_temp.lsx('{"plant":"THCK","line":"CKXD","kind":"L","po":"TEST-PO"}');
   c := r ->> 'code';
   insert into public.items (lsx, po, item_no, part_code, part_name, qty_required, steps)
   values (lower(c), 'TEST-PO', '1', 'TEST-01', 'Chi tiết thử', 5, '[]'::jsonb);

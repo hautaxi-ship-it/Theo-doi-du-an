@@ -44,6 +44,14 @@ async function main() {
   const n0 = Number((await pool.query('select last from public.lsx_seq where yyyymm = $1', [ym])).rows[0]?.last || 0);
   console.log(`Tháng ${ym}: số đã cấp trước khi thử = ${n0}. Gọi ${N} lệnh lsx_create song song qua ${CONN} kết nối…`);
 
+  // LSX nguồn PO phải chọn hạng mục của PO đã nhập (0032): tạo khách + PO thử, xóa ở bước dọn dẹp
+  const cus = (await pool.query(`insert into public.customer (node_id, code, name)
+    select min(id), $1, 'Khách thử song song' from public.customer_node returning id`, [PO])).rows[0].id;
+  const poid = (await pool.query(`insert into public.po (customer_id, po_no, po_date, plant)
+    values ($1, $2, current_date, 'TBCD') returning id`, [cus, PO])).rows[0].id;
+  const lid = (await pool.query(`insert into public.po_line (po_id, seq, name, qty, unit, due)
+    values ($1, 1, 'Hạng mục thử', 1000000, 'cái', current_date + 90) returning id`, [poid])).rows[0].id;
+
   const one = async (i) => {
     const c = await pool.connect();
     try {
@@ -51,7 +59,7 @@ async function main() {
       await c.query("select set_config('request.jwt.claims', $1, true)", [claims]);
       const [plant, line] = COMBOS[i % COMBOS.length];
       const r = await c.query('select public.lsx_create($1::jsonb) as r',
-        [JSON.stringify({ plant, line, kind: KINDS[i % 2], po: PO, note: 'kiểm thử song song' })]);
+        [JSON.stringify({ plant, line, kind: KINDS[i % 2], po: PO, note: 'kiểm thử song song', lines: [{ line_id: lid, qty: 1 }] })]);
       await c.query('select pg_sleep(0.02)');          // giữ khóa thêm một chút cho các lệnh khác phải chờ
       await c.query('commit');
       return r.rows[0].r;
@@ -95,6 +103,9 @@ async function main() {
   try {
     await c.query('begin');
     const del = await c.query('delete from public.lsx_plan where po = $1', [PO]);
+    await c.query("delete from public.dh_log where ent = 'po' and ent_id = $1", [poid]);
+    await c.query('delete from public.po where id = $1', [poid]);
+    await c.query('delete from public.customer where id = $1', [cus]);
     const rw = await c.query('update public.lsx_seq set last = $2, updated_at = now() where yyyymm = $1 and last = $3', [ym, n0, n0 + N]);
     if (n0 === 0 && rw.rowCount === 1) await c.query('delete from public.lsx_seq where yyyymm = $1 and last = 0', [ym]);
     await c.query('commit');

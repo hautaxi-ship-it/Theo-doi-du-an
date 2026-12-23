@@ -1,5 +1,5 @@
 -- =====================================================================
--- seed/xoa_demo.sql · Xóa dữ liệu demo do seed/01_danh_muc_lenh.sql tạo. CHỈ chạy trên Supabase thử nghiệm.
+-- seed/xoa_demo.sql · Xóa dữ liệu demo do seed/01 … 04 tạo. CHỈ chạy trên Supabase thử nghiệm.
 -- Chạy: node scripts/chay-sql.mjs --chi supabase/seed/xoa_demo.sql
 --   · Xóa chi tiết và LSX demo: PO bắt đầu bằng DEMO-, số phiếu DEMO-, mục đích "DEMO · …" (lệnh F trước, LSX gốc sau),
 --     và đề xuất LSX demo (seed/02), tiến độ và chuyển giao demo (seed/03). Lịch sử nguồn (lsx_src_log) tự xóa theo LSX.
@@ -8,6 +8,20 @@
 --   · Bảng đếm STT (lsx_seq) GIỮ NGUYÊN: số đã cấp không cấp lại (docs/quy-tac-nghiep-vu.md mục 2.1).
 -- =====================================================================
 begin;
+
+-- Đơn hàng demo (seed/04): BBGH, PO, báo giá, khách có mã DEMO- (cây khách hàng khởi tạo giữ nguyên)
+do $$ begin
+  if to_regclass('public.po') is null then return; end if;
+  delete from public.bb_note where doc_no like 'DEMO-%' or po_id in (select id from public.po where po_no like 'DEMO-%');
+  delete from public.lsx_po_line k using public.po_line l, public.po x where k.line_id = l.id and l.po_id = x.id and x.po_no like 'DEMO-%';
+  update public.lsx_plan set po_id = null where po_id in (select id from public.po where po_no like 'DEMO-%');
+  delete from public.dh_file where (ent = 'po' and ent_id in (select id from public.po where po_no like 'DEMO-%'))
+                                or (ent = 'bg' and ent_id in (select id from public.quote where quote_no like 'DEMO-%'));
+  delete from public.quote where quote_no like 'DEMO-%';
+  delete from public.dh_log where ent = 'po' and ent_id in (select id from public.po where po_no like 'DEMO-%');
+  delete from public.po where po_no like 'DEMO-%';
+  delete from public.customer k where k.code like 'DEMO-%' and not exists (select 1 from public.po p where p.customer_id = k.id);
+end $$;
 
 create temp table demo_lsx on commit drop as
   select x.code from public.lsx_plan x

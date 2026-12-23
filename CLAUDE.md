@@ -18,7 +18,7 @@ This app is replacing the old "Tiến độ SX" system for all three factories. 
 - `supabase/`:
   - `nen/` holds the base schema and `migrations/` holds `0000`–`0023`, both verbatim copies. Never edit them.
   - Run order and conventions are in `supabase/README.md`.
-  - New DB changes go in `migrations/0024_*.sql` and later. `0031_quan_ly_lenh` is reserved for the paused Mốc 3 work: it is on branch `moc-3-dang-lam` (pushed; take parts from it only at milestone 5, 7 or 10) and has already run on dev. The next free number is 0032. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
+  - New DB changes go in `migrations/0024_*.sql` and later. `0031_quan_ly_lenh` is reserved for the paused Mốc 3 work: it is on branch `moc-3-dang-lam` (pushed; take parts from it only at milestone 5, 7 or 10) and has already run on dev. 0032 is milestone 4 (don_hang). The next free number is 0033. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
   - `seed/` is for the dev project only.
 - The UI calls the old SQL through RPC. Key facts:
   - Login uses the MSNV (digits only) plus `@nhanvien.vn`. The suffix is internal: never show it or ask for it in the UI. Always display the MSNV with the full name.
@@ -77,6 +77,7 @@ Next.js 14 App Router + TypeScript + Tailwind + `@supabase/supabase-js`. Path al
       - Scan rules are identical to the old system (0030): no skip-stage block, earlier steps auto-fill from later ones (`ecum_steps`), over-quantity is checked on reported numbers. Only the plants in `app_settings.tracked_plants` (THCK, NMK, TBCD) get cards and filter options; external steps count toward the sending plant (`tdq_esteps`). See sections 6a and 6b of the business-rules doc.
       - The camera scanner uses `jsqr` + getUserMedia, which needs HTTPS or localhost.
     - `pw_change`: password change.
+- **Quản trị đơn hàng (Mốc 4, 0032; `src/components/don-hang/`, pages `/don-hang`, `/khach-hang`, `/po`, `/bao-gia`, `/bbgh`, `/giao-hang`):** rules in section 10 of the business-rules doc. The new tables have RLS with no policy and no grants: everything goes through SQL functions so money (`po.gia`) is stripped on the server. Never grant direct select on them. Only approved BBGH (`bb_note`) counts as delivered. Files live in the private bucket `dh`; limits are in `app_settings.dh_files`. Since 0032, `lsx_create` with source PO needs `lines:[{line_id, qty}]` of one PO. Tests: `supabase/tests/don_hang.sql`, `node scripts/test-don-hang.cjs`.
 - **`src/context/AuthContext.tsx`** handles login, profile and gating:
   - Login takes the MSNV and converts it to the internal email with `msnvToEmail` (`src/lib/msnv.ts`).
   - On session it loads `my_profile` and then `app_boot`. It signs out locked accounts.
