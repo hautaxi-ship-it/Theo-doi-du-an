@@ -281,6 +281,29 @@ Theo quy trình thực tế:
   - Ngưỡng đặt bằng hằng số `DELAY_RULES`.
   - IO tính trễ theo ngày cần.
 
+## 6a. Quét QR, chuyển giao, hoàn tác (Mốc 2, migration 0029)
+
+Dùng lại bảng và hàm của hệ thống cũ (`progress`, `handover`, `save_scans`, `confirm_handovers`, `undo_scan`…); 0029 chỉ thêm các chặn dưới đây.
+
+- **Quét ở công đoạn nào thì ghi số làm xong ở công đoạn đó.** Công đoạn phải có trong trình tự của chi tiết (`items.steps`).
+- **Không vượt SL/ĐH** (như hệ thống cũ). Hai người quét cùng lúc không cộng sai: máy chủ khóa theo (chi tiết, công đoạn, lần) rồi mới cộng.
+- **Không nhảy cóc** (mới, hệ thống cũ KHÔNG chặn): số đã làm ở một công đoạn không được vượt số đã làm ở công đoạn liền trước.
+  Hai ngoại lệ giữ lại từ hệ thống cũ:
+  - **Tự xong theo công đoạn sau:** nếu công đoạn sau đã ghi nhiều hơn (dữ liệu cũ, hoặc quét bổ sung), công đoạn trước được ghi tới mức đó.
+  - **Cụm cha:** chi tiết con được coi là xong tới mức cụm lắp ráp cha đã làm.
+  - Ghi bước trước và bước sau **trong cùng một lần lưu** thì được tính cùng nhau.
+- **Bước nhận hàng từ nơi khác không quét thẳng**, phải nhận ở **Chuyển giao › Chờ nhận** (ghi bên giao, bên nhận, số lượng, thời gian):
+  - **Chuyển nhà máy** (`NHA_MAY`): hai nhà máy nội bộ khác nhau, ví dụ Chấn THCK → Kho TBCD (cặp Kho → Kho). BBGH và ký điện tử để Mốc 4.
+  - **Bước bên ngoài** (`BEN_NGOAI`): đi / về nhà máy bên ngoài (mạ kẽm, KTV…).
+  - **THCK ↔ Xưởng Dân dụng** (`XUONG`): ghi giao nhận như trên nhưng **không tính là chuyển nhà máy** (cùng THCK).
+  - Cùng xưởng (`CUNG`): quét thẳng hoặc nhận ở Chuyển giao đều được.
+- **Nhãn QR cũ quét được:** nhãn ghi mã LSX cũ (`items.lsx_old`) được đổi sang mã mới (`scan_code_new`) khi khớp đúng một chi tiết theo LSX cũ + mục + mã chi tiết.
+- **Hoàn tác** (giữ nguyên hệ thống cũ, quyền `scan.d`): chỉ dòng của chính mình, trong **10 phút**, khi công đoạn sau chưa nhận / chưa xử lý, chưa có BBGH hay phiếu QC.
+  0029 thêm: không hoàn tác nếu làm công đoạn trước ít hơn công đoạn sau (hoàn tác ở công đoạn sau trước).
+- **Trả lại** hàng cho công đoạn trước: bắt buộc ghi lý do; số trả lại bị trừ khỏi công đoạn trước (hệ thống cũ).
+- **Hạn chế cũ còn giữ:** chi tiết có dữ liệu từ trước khi có chuyển giao (không có dòng "chờ nhận") thì bước nhận hàng từ nhà máy khác chưa nhận được; sẽ xử lý khi chuyển dữ liệu cũ (Mốc 8).
+- **Tổng quan / báo cáo:** một chi tiết tính ở từng nhà máy mà nó đi qua; "trễ hạn" = chưa xong mà quá hạn công đoạn (hoặc hạn giao nếu không có hạn công đoạn).
+
 ## 7. Dừng, tiếp tục, hủy LSX (hủy hoặc giảm số lượng giữa chừng)
 
 1. **Dừng sản xuất:** TP kế hoạch nhà máy đầu mối bấm "Dừng sản xuất" trên LSX, **bắt buộc ghi lý do**.

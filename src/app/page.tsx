@@ -11,7 +11,17 @@ import { tenNguoiDung } from '@/lib/msnv';
 function Home() {
   const router = useRouter();
   const { ready, can, profile } = useAuth();
-  const target = !ready ? null : can('data.x') ? '/lenh' : can('cat.x') ? '/danh-muc' : '';
+  const target = !ready
+    ? null
+    : can('ovw.x')
+      ? '/tong-quan'
+      : can('scan.x')
+        ? '/quet'
+        : can('data.x')
+          ? '/lenh'
+          : can('cat.x')
+            ? '/danh-muc'
+            : '';
 
   useEffect(() => {
     if (target) router.replace(target);
@@ -22,8 +32,7 @@ function Home() {
     <div className="max-w-xl">
       <PageHeader title="Xin chào" subtitle={profile ? tenNguoiDung(profile.msnv, profile.full_name) : undefined} />
       <Card className="p-5 text-xs text-slate-600 leading-relaxed">
-        Chức vụ của bạn chưa có quyền xem các màn hình đang có (Lệnh &amp; In QR, Danh mục sản xuất). Chức năng quét QR nhập tiến độ sẽ có ở Mốc 2. Cần thêm
-        quyền thì nhờ quản trị viên.
+        Chức vụ của bạn chưa có quyền xem màn hình nào đang có (Tổng quan, Quét QR, Lệnh &amp; In QR, Danh mục). Cần thêm quyền thì nhờ quản trị viên.
       </Card>
     </div>
   );

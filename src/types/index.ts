@@ -192,3 +192,197 @@ export interface NhanSuList {
   rows: NhanSuRow[];
   roles: { cv: string; name: string }[];
 }
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Mốc 2 — tiến độ sản xuất (0029). Tên trường giữ đúng như SQL.
+ * ------------------------------------------------------------------------------------------------------------- */
+
+/** tdq_stages() */
+export interface TdqStage {
+  name: string;
+  seq: number;
+  plant: string | null;
+  internal: boolean | null;
+  workshop: string | null;
+  workshop_name: string | null;
+  kind: string;
+}
+export interface TdqStages {
+  stages: TdqStage[];
+  mine: string[];
+  plants: { code: string; name: string; internal: boolean }[];
+}
+
+/** Loại chuyển giao (cg_kind) */
+export type CgKind = 'NHA_MAY' | 'BEN_NGOAI' | 'XUONG' | 'CUNG';
+export const CG_KIND_LABEL: Record<CgKind, string> = {
+  NHA_MAY: 'Chuyển nhà máy',
+  BEN_NGOAI: 'Bước bên ngoài',
+  XUONG: 'THCK ↔ Xưởng Dân dụng',
+  CUNG: 'Cùng xưởng',
+};
+export const CG_KIND_CLS: Record<CgKind, string> = {
+  NHA_MAY: 'bg-orange-50 text-orange-700',
+  BEN_NGOAI: 'bg-fuchsia-50 text-fuchsia-700',
+  XUONG: 'bg-sky-50 text-sky-700',
+  CUNG: 'bg-slate-100 text-slate-500',
+};
+
+export interface ScanItem {
+  id: string;
+  lsx: string;
+  po: string;
+  item_no: string;
+  part_code: string;
+  part_name: string;
+  qty: number;
+  order_name?: string | null;
+  tech_note?: string | null;
+}
+export interface ScanStepState {
+  stage: string;
+  visit: number;
+  k: number;
+  cum: number;
+  status: StepStatus;
+  due: string | null;
+  auto?: number;
+}
+/** scan_lookup() = resolve_scan() + giới hạn theo trình tự */
+export interface ScanLookup {
+  ok: boolean;
+  err?: string;
+  dup?: boolean;
+  off?: boolean;
+  old_label?: boolean;
+  code_new?: string;
+  item?: ScanItem;
+  step?: { visit: number; k: number; cum: number; remaining: number; auto?: number };
+  prev?: { stage: string; visit: number; cum: number } | null;
+  next?: { stage: string; visit: number } | null;
+  suggest?: number;
+  max?: number;
+  raw?: number;
+  need_ho?: boolean;
+  kind?: CgKind;
+  prev_qty?: number | null;
+  prev_stage?: string | null;
+  block?: string | null;
+  steps?: ScanStepState[];
+}
+
+/** ho_list / cg_list */
+export interface CgItem {
+  id: string;
+  lsx: string;
+  po: string;
+  item_no: string;
+  part_code: string;
+  part_name: string;
+  qty: number;
+}
+export interface CgRow {
+  id: number;
+  item: CgItem;
+  from_stage: string;
+  from_visit?: number;
+  to_stage: string;
+  to_visit: number;
+  qty?: number;
+  pend?: number;
+  cap?: number;
+  rcv_qty?: number;
+  ret_qty?: number;
+  last_note?: string | null;
+  last_at?: string | null;
+  last_by_name?: string | null;
+  next?: { stage: string; visit: number } | null;
+  kind: CgKind;
+}
+export interface CgBatch {
+  batch_id: string;
+  created_at: string;
+  from_stage: string;
+  to_stage: string;
+  created_by_name: string | null;
+  n: number;
+  qty_pend: number;
+  rows: CgRow[];
+}
+export interface CgListIn {
+  batches: CgBatch[];
+  next: string | null;
+  stages: string[];
+  total_rows?: number | null;
+}
+export interface CgListRows {
+  rows: CgRow[];
+  next: string | null;
+  stages: string[];
+  total?: number | null;
+}
+
+/** prog_log() */
+export interface ProgLogRow {
+  id: number;
+  at: string;
+  stage: string;
+  visit: number;
+  qty: number;
+  plant: string | null;
+  user_msnv: string | null;
+  user_name: string | null;
+  mine: boolean;
+  kind: 'QUET' | 'NHAN' | 'TRA_LAI';
+  can_undo: boolean;
+  item: { id: string; lsx: string; lsx_old: string | null; item_no: string; part_code: string; part_name: string; qty: number; cancelled: boolean };
+}
+export const PROG_KIND_LABEL: Record<ProgLogRow['kind'], string> = { QUET: 'Quét', NHAN: 'Nhận chuyển giao', TRA_LAI: 'Trả lại (trừ)' };
+
+/** bc_tien_do() */
+export interface BcRow {
+  lsx: string;
+  plant: string | null;
+  workshop_name: string | null;
+  stage: string;
+  kind: string;
+  seq: number;
+  n_items: number;
+  req: number;
+  done: number;
+  pct: number;
+  n_done: number;
+  n_doing: number;
+  n_todo: number;
+  n_late: number;
+}
+export interface BcTienDo {
+  rows: BcRow[];
+  lsx: { code: string; plant: string; kind: string; order_name: string; po: string }[];
+  today: string;
+}
+
+/** tq_nha_may() */
+export interface TqPlant {
+  plant: string;
+  name: string | null;
+  internal: boolean | null;
+  total: number;
+  done: number;
+  doing: number;
+  late: number;
+  todo: number;
+  ho_wait: number;
+}
+export interface TqNhaMay {
+  plants: TqPlant[];
+  items: { total: number; done: number; doing: number; late: number; todo: number };
+  handover: { plant: string; kind: CgKind; n: number; qty: number }[];
+  today: string;
+}
+
+/** ovw_stats() của hệ thống cũ */
+export interface OvwStats {
+  days: { d: string; q: number }[];
+  slow: { stage: string; pct: number; q: number; r: number; late: number }[];
+}

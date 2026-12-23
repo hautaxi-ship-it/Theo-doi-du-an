@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, BookOpen, FileSpreadsheet, KeyRound, ArrowLeftRight, ListChecks, LogOut, Users, X } from 'lucide-react';
+import { BarChart3, BookOpen, FileSpreadsheet, History, KeyRound, ArrowLeftRight, LayoutDashboard, ListChecks, LogOut, ScanLine, Truck, Users, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { tenNguoiDung } from '@/lib/msnv';
 import { plantLabel } from '@/types';
@@ -15,8 +15,8 @@ interface SidebarProps {
 }
 
 // Menu theo từng mốc. Các màn hình PO / LSX kế hoạch / IO cũ tạm ẩn tới khi dựng lại trên Supabase (Mốc 5–6).
+// Quyền: ovw.x Tổng quan, scan.x Quét / Chuyển giao, his.x Lịch sử, rep.x Báo cáo (bảng role_rights).
 const SAP_CO = [
-  { label: 'Tiến độ sản xuất (quét QR)', moc: 'Mốc 2', icon: BarChart3 },
   { label: 'Đơn hàng PO & kế hoạch LSX', moc: 'Mốc 5', icon: FileSpreadsheet },
   { label: 'Đơn hàng nội bộ (IO)', moc: 'Mốc 6', icon: ArrowLeftRight },
 ];
@@ -27,6 +27,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
   const { profile, isAdmin, can, logout } = useAuth();
 
   const items = [
+    { href: '/tong-quan', label: 'Tổng quan sản xuất', subtitle: 'Đang làm, trễ hạn, xong theo nhà máy', icon: LayoutDashboard, show: can('ovw.x') },
+    { href: '/quet', label: 'Quét QR tiến độ', subtitle: 'Camera hoặc gõ mã', icon: ScanLine, show: can('scan.x') },
+    { href: '/chuyen-giao', label: 'Chuyển giao', subtitle: 'Giao nhận giữa công đoạn, nhà máy', icon: Truck, show: can('scan.x') },
+    { href: '/lich-su', label: 'Lịch sử quét', subtitle: 'Ai, lúc nào, bao nhiêu; hoàn tác', icon: History, show: can('his.x') },
+    { href: '/bao-cao', label: 'Báo cáo tiến độ', subtitle: 'Theo LSX, nhà máy, công đoạn', icon: BarChart3, show: can('rep.x') },
     { href: '/lenh', label: 'Lệnh & In QR', subtitle: 'Chi tiết theo LSX, công đoạn', icon: ListChecks, show: can('data.x') },
     { href: '/danh-muc', label: 'Danh mục sản xuất', subtitle: 'Nhà máy, công đoạn, dòng SP', icon: BookOpen, show: can('cat.x') },
     { href: '/nhan-su', label: 'Nhân sự', subtitle: 'Tài khoản MSNV', icon: Users, show: isAdmin },

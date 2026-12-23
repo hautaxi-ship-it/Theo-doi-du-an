@@ -50,6 +50,8 @@ node scripts/chay-sql.mjs --chi <file>... # run only these files (seed/, tests/)
 node scripts/chay-sql.mjs --chi supabase/tests/lsx_seq.sql   # SQL tests (rolled back)
 node scripts/chay-sql.mjs --chi supabase/tests/lsx_nguon.sql # LSX source / proposal tests (rolled back)
 node scripts/test-lsx-seq.mjs             # 50 parallel lsx_create: no duplicates or gaps
+node scripts/chay-sql.mjs --chi supabase/tests/tien_do.sql   # scan / handover / undo tests (rolled back)
+node scripts/test-quet-dong-thoi.mjs      # two users scanning the same step at once
 node scripts/test-tai-khoan.cjs           # MSNV account flow via supabase-js
 ```
 
@@ -66,6 +68,11 @@ Next.js 14 App Router + TypeScript + Tailwind + `@supabase/supabase-js`. Path al
     - `data_page`: the items list. Filters are q, qf, stage, st, sort, f_lsx; paging uses the cursor in `next`.
     - `lsx_plan_list`: the LSX list, including the source fields shown in the "Nguồn" column.
     - `nv_*`: Nhân sự.
+    - Production progress (Mốc 2, 0029; pages `/tong-quan`, `/quet`, `/chuyen-giao`, `/lich-su`, `/bao-cao` in `src/components/tien-do/`):
+      - `tdq_stages` (stages with plant/workshop, plus the user's own stages), `scan_lookup` then `save_scans` (with a `client_id`), `undo_scan`.
+      - `cg_list` (the old `ho_list` plus a `kind` per row), `confirm_handovers` (pass `ns`/`nv` from `row.next`), `return_handovers`, `report_received`, `ack_handovers`.
+      - `prog_log` (the scan log), `bc_tien_do` (the report; Excel export via `xlsx`), `tq_nha_may` and the old `ovw_stats`.
+      - The camera scanner uses `jsqr` + getUserMedia, which needs HTTPS or localhost. Scan order and handover rules are in section 6a of the business-rules doc.
     - `pw_change`: password change.
 - **`src/context/AuthContext.tsx`** handles login, profile and gating:
   - Login takes the MSNV and converts it to the internal email with `msnvToEmail` (`src/lib/msnv.ts`).
