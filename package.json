@@ -9,9 +9,9 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
-    "firebase": "^10.14.1",
     "gantt-task-react": "^0.3.9",
     "lucide-react": "^0.453.0",
     "next": "^14.2.15",

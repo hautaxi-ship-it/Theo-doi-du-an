@@ -13,7 +13,9 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 2 | `nen/02_supabase_patch_sg_v7_1.sql` | `db/supabase_patch_sg_v7_1.sql` |
 | 3 | `nen/03_supabase_patch_sg_v8.sql` | `db/supabase_patch_sg_v8.sql` |
 | 4 | `migrations/0000_baseline.sql` … `migrations/0023_sl_sp_le.sql` | `sql/migrations/`, chạy lần lượt 24 file |
-| 5 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
+| 5 | `migrations/0024_nha_may_cong_doan.sql` → `0025_ma_lsx_chung.sql` → `0026_tai_khoan_msnv.sql` | Viết mới cho phần mềm này (Mốc 1) |
+| 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
+| 7 | `seed/01_danh_muc_lenh.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 
 Thứ tự này dựa trên dòng "Chạy SAU …" ghi trong từng file: v7_1 chạy sau v7, v8 chạy sau v7, 0002 (v8.1) chạy sau v8, các file còn lại nối tiếp nhau.
 Đến giờ thứ tự này **chưa chạy thử thật trên Supabase trống**, nên lần chạy đầu ở project `ke-hoach-sx-dev` cũng là lần kiểm chứng.
@@ -26,11 +28,34 @@ Thứ tự này dựa trên dòng "Chạy SAU …" ghi trong từng file: v7_1 c
   - ghi version vào `public.app_migrations`, và nếu version đã có thì bỏ qua (theo khuôn mẫu của 0018–0023);
   - giữ dòng kiểm quyền `perm_need(...)` ở đầu mọi hàm được dựng lại. Bỏ dòng này đồng nghĩa với mở quyền cho mọi người.
 - **Thư mục `migrations/`:** chỉ chứa file bản vá `.sql`. `kiem_tra.sql` để riêng ở thư mục `supabase/`.
-- **Thư mục `seed/` (sẽ có từ Mốc 1):** dữ liệu demo, chỉ dùng cho Supabase thử nghiệm. Tuyệt đối không chạy trên máy chủ thật.
+- **Thư mục `seed/`:** dữ liệu demo, chỉ dùng cho Supabase thử nghiệm. Tuyệt đối không chạy trên máy chủ thật.
+- **Thư mục `tests/`:** kiểm thử SQL chạy trong một giao dịch rồi ROLLBACK, không để lại dữ liệu.
+
+## Các bản vá mới (từ 0024)
+
+| File | Nội dung |
+|---|---|
+| `0024_nha_may_cong_doan` | Bảng `plant` (7 nhà máy chuẩn, cờ nội bộ / bên ngoài), `plant_alias` (tên đang dùng → mã chuẩn + xưởng, ví dụ Xưởng Dân dụng → THCK/DD), `stage_meta` (loại công đoạn sửa tay). Hàm `plant_of`, `stage_plant`, `stage_kind_auto`, `plant_alias_put`, `stage_kind_put`. |
+| `0025_ma_lsx_chung` | Mã LSX mới `NM-DÒNG-YYYYMM-STT-LOẠI`; 12 dòng sản phẩm (`lsx_cats`); `lsx_cat_map` (mã cũ → dòng SP); `lsx_seq` + `lsx_plan` + `lsx_create` (cấp số ở máy chủ, dãy chung cả khối mỗi tháng); `lsx_next_preview`; `lsx_plan_list`; dựng lại `lsx_norm`, `lsx_bad`, `items_lsx_chk`; `lsx_summary.cat` = dòng SP; cột `items.lsx_old`; `cat_view()` cho màn hình Danh mục. |
+| `0026_tai_khoan_msnv` | `profiles.plant / io_title / must_change_pw`; dựng lại `is_active`, `is_admin`, `can_do`, `perm_need` để chặn khi chưa đổi mật khẩu; `my_profile`, `pw_change`; Nhân sự cơ bản `nv_list / nv_create / nv_update / nv_set_lock / nv_reset_pw` (dùng lại `admin_create_user`, `admin_reset_password`, `admin_set_lock`, `perm_put`). |
+
+Bảng `lsx_plan` (đầu LSX) có từ 0025 vì `lsx_create` cần nơi lưu mã đã cấp; Mốc 5 bổ sung cột kế hoạch cho bảng này.
 
 ## Chạy tự động bằng script
 
-Lệnh `node scripts/chay-sql.mjs` chạy các file từ bước 2 đến bước 5. Script không chạy file 01.
+Lệnh `node scripts/chay-sql.mjs` chạy các file nền 02, 03, toàn bộ `migrations/` theo số thứ tự và `kiem_tra.sql`. Script không chạy file 01 và không chạy seed.
 - Kết nối tới Supabase thử nghiệm qua Session pooler. Mật khẩu lấy từ `SUPABASE_DB_PASSWORD` trong `.env.local` và không bao giờ được in ra.
 - Nếu gặp lỗi, script dừng ngay. Thêm `--tu 0007` để chạy tiếp từ file có tên chứa `0007`.
 - Ngày 23/12/2026 đã chạy trên `ke-hoach-sx-dev`. Mọi file đều thành công. `kiem_tra.sql` có 92 dòng OK và 1 dòng THIẾU; dòng THIẾU là "Hạng mục LSX", đúng như dự kiến khi project còn trống.
+- Chỉ chạy đúng vài file: `node scripts/chay-sql.mjs --chi supabase/seed/01_danh_muc_lenh.sql` (hoặc một file trong `tests/`).
+- Ngày 23/12/2026 đã chạy 0024–0026 và seed trên `ke-hoach-sx-dev`: `kiem_tra.sql` 93/93 OK.
+
+## Kiểm thử
+
+| Lệnh | Kiểm tra |
+|---|---|
+| `node scripts/chay-sql.mjs --chi supabase/tests/lsx_seq.sql` | Cú pháp mã LSX, cấp số tuần tự, lỗi thì hoàn tác không mất số, hủy / xóa giữ số, lệnh F, chi tiết chỉ vào LSX đã tạo, chặn khi chưa đổi mật khẩu. Kết thúc bằng ROLLBACK. |
+| `node scripts/test-lsx-seq.mjs [50] [10]` | 50 lệnh `lsx_create` song song qua 10 kết nối: không trùng số, không lỗ hổng. Tự xóa dữ liệu thử và đưa bảng đếm về số cũ nếu không ai khác tạo LSX trong lúc chạy. |
+| `node scripts/test-tai-khoan.cjs` | Luồng tài khoản qua supabase-js: tạo MSNV, đăng nhập mật khẩu mặc định, bị chặn tới khi đổi, đổi mật khẩu, đặt lại, khóa / mở khóa. Tạo tài khoản thử 99990001 rồi tự xóa. |
+
+Tất cả chỉ chạy trên Supabase thử nghiệm.

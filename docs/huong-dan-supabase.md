@@ -105,6 +105,18 @@ Sau khi bạn chạy migration 0026 ở Mốc 1, các trường mới sẽ có g
 
 Bạn không cần làm gì thêm.
 
+## Bước 7: bản vá Mốc 1 và dữ liệu demo
+
+Đã chạy tự động bằng script (bạn không cần dán tay):
+
+```
+node scripts/chay-sql.mjs --tu 0024
+node scripts/chay-sql.mjs --chi supabase/seed/01_danh_muc_lenh.sql
+```
+
+**Kết quả đúng:** 0024, 0025, 0026 báo "Đã chạy"; `kiem_tra.sql` 93/93 OK; seed tạo 4 LSX demo (PO bắt đầu bằng `DEMO-`).
+Xóa dữ liệu demo: `node scripts/chay-sql.mjs --chi supabase/seed/xoa_demo.sql` (bảng đếm số thứ tự LSX giữ nguyên, số đã cấp không cấp lại).
+
 ## Ghi chú về gói Free
 
 - **Tự tạm dừng:** project sẽ tự **tạm dừng** sau khoảng 7 ngày không có ai dùng. Khi đó vào dashboard bấm **Restore**, dữ liệu vẫn còn.

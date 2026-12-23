@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Migration in progress: Firebase → Supabase (branch `chuyen-supabase`)
 
-This app is replacing the old "Tiến độ SX" system for all three factories. The backend is moving to **Supabase (PostgreSQL)**, and Firebase plus the mock/localStorage mode are being removed. The work goes milestone by milestone: after each one, run tsc and build, report in Vietnamese, commit, and wait for approval. Never push.
+This app is replacing the old "Tiến độ SX" system for all three factories. The backend is **Supabase (PostgreSQL)**. Firebase and the mock/localStorage mode were removed in milestone 1. The work goes milestone by milestone: after each one, run tsc and build, report in Vietnamese, commit, and wait for approval. Never push.
 
 - `BaoCaoTienDoSanXuat/` is the old system. It is git-ignored and **read-only**:
   - Never modify it, never connect to its database, and never run its `web/` bundle (its `config.js` may point to production).
@@ -20,60 +20,58 @@ This app is replacing the old "Tiến độ SX" system for all three factories. 
   - `seed/` is for the dev project only.
 - The UI calls the old SQL through RPC. Key facts:
   - Login uses the MSNV (digits only) plus `@nhanvien.vn`. The suffix is internal: never show it or ask for it in the UI. Always display the MSNV with the full name.
-  - Users are created via the `admin_create_user` RPC.
+  - Users are created through `nv_create` (0026), which wraps the old `admin_create_user`. The default password is MSNV + "123", and `profiles.must_change_pw` forces a change. While the flag is set, `is_active` / `is_admin` / `can_do` / `perm_need` block everything except `my_profile` and `pw_change`.
   - The stage→factory map lives in `app_settings` key `'stage_groups'`, and permissions in `role_rights` / `perm_codes()` (see `BaoCaoTienDoSanXuat/PERMS_MATRIX.md`).
 - Setup guide for the user: `docs/huong-dan-supabase.md`. Env vars are `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Never use a secret or service_role key in browser code.
-- Screenshots of the old UI are in `anh-tien-do-sx/` (git-ignored).
-
-Until milestone 1 lands, the Firebase architecture described below is still what the code does.
+- Screenshots of the old UI are meant to be in `anh-tien-do-sx/` (git-ignored).
+- `giao-dien-cu/` holds the old Firebase UI (PO/MO/IO screens, AppContext, mo-utils, bom-model, delay-utils) **for layout reference only**. It is excluded from tsconfig and never imported. Screens are rebuilt in `src/` on RPC in milestones 5–6, and the folder is deleted afterwards.
 
 ## Project
 
-Order & production tracking system for THACO Industries (mechanical / special-equipment block), coordinating three factories: **THCK**, **TBCD**, **NMK**. UI text, comments and domain terms are in Vietnamese — keep new UI strings and comments in Vietnamese to match.
+Order & production tracking for THACO Industries (mechanical / special-equipment block), coordinating three internal factories: **THCK** (which includes the Xưởng Dân dụng workshop, DD), **TBCD**, and **NMK**. There are also external plants (KTV, SMRM, NMKHAC, NCC). UI text, comments and domain terms are in Vietnamese; keep new UI strings and comments in Vietnamese to match.
 
-Domain hierarchy: Customer Order (PO, `CustomerOrder`) → Manufacturing Orders (MO / LSX, assigned to a factory) and Internal Orders (IO). **An IO must always link to a parent PO or MO** — never allow orphan IOs. MO progress rolls up into the parent PO's progress.
+Domain hierarchy: customer PO → shared LSX (code `PLANT-LINE-YYYYMM-SEQ-L|M|F`, sequence issued by the server via `lsx_create`) → items with a route of stages (`items.steps`). An IO arises only where the plant code changes along a route, and is never created automatically (milestone 6). The full rules are in `docs/quy-tac-nghiep-vu.md`.
 
 ## Commands
 
 ```bash
 npm run dev      # dev server at http://localhost:3000
 npm run build    # production build (also the main type-check)
-npm start
-npm run lint     # next lint (no ESLint config committed; first run may prompt to create one)
 npx tsc --noEmit # type-check only
-```
+npm run lint     # next lint (no ESLint config committed; first run may prompt to create one)
 
-There is no test suite.
+# DB (dev project only). SUPABASE_DB_PASSWORD comes from .env.local; never print it.
+node scripts/chay-sql.mjs                 # nen/02, 03, migrations/*, kiem_tra (skips nen/01 and seed)
+node scripts/chay-sql.mjs --tu 0024       # resume from a file
+node scripts/chay-sql.mjs --chi <file>... # run only these files (seed/, tests/)
+node scripts/chay-sql.mjs --chi supabase/tests/lsx_seq.sql   # SQL tests (rolled back)
+node scripts/test-lsx-seq.mjs             # 50 parallel lsx_create: no duplicates or gaps
+node scripts/test-tai-khoan.cjs           # MSNV account flow via supabase-js
+```
 
 ## Architecture
 
-Next.js 14 App Router + TypeScript + Tailwind, Firebase (Auth, Firestore, Storage). Path alias `@/*` → `src/*`. Almost everything is client-side (`'use client'`); pages in `src/app/*/page.tsx` are thin wrappers that render `AppShell` + a component from `src/components/`.
+Next.js 14 App Router + TypeScript + Tailwind + `@supabase/supabase-js`. Path alias `@/*` → `src/*`. Everything is client-side (`'use client'`). Pages in `src/app/*/page.tsx` are thin wrappers: `<AppShell>` plus a view from `src/components/`.
 
-### Dual data mode (most important concept)
-
-`src/lib/firebase.ts` resolves Firebase config with priority: **localStorage override** (entered via `FirebaseConfigModal`) → `NEXT_PUBLIC_FIREBASE_*` env vars (`.env.local`, see `.env.example`). Placeholder/invalid values are rejected.
-
-- **No valid config → fallback mode**: `AppContext` loads `src/lib/mock-data.ts` and persists every change to localStorage (keys prefixed with `STORAGE_PREFIX`). Auth uses `signInDemoFallback`.
-- **Valid config → live mode**: `AppContext` subscribes to Firestore collections (only after the user is authenticated, to satisfy security rules) via `subscribeCollection` in `src/lib/firestore-service.ts`. An empty Firestore can be seeded from mock data (`seedMockDataToFirestore`).
-
-Every mutation in `AppContext` branches on `firestoreDb && isFirebaseActive` — when adding a mutation, implement **both** paths. Data written to Firestore must go through `sanitizeForFirestore` (strips `undefined`). Collection names live in `COLLECTIONS` in `firebase.ts`; a new collection also needs rules in `firestore.rules` (and `storage.rules` for uploads).
-
-### State & contexts
-
-Provider order in `src/app/layout.tsx`: `ThemeProvider` → `AuthProvider` → `AppProvider`.
-
-- `src/context/AppContext.tsx` (~2800 lines) is the single store and holds all domain state and CRUD actions (`useApp()`). Most features add state and actions here.
-- `src/context/AuthContext.tsx`: login, user profile from the `users` collection, roles (`SystemUserRole` / `SYSTEM_USER_ROLES` in `src/types/index.ts`; legacy `KE_HOACH` maps to `KE_HOACH_KHOI`). `ADMIN` and `KE_HOACH_KHOI` have management rights.
-- `AppShell` redirects unauthenticated users to `/login` and hosts global modals (create PO/MO/IO, Firebase config).
-- All domain types are in `src/types/index.ts`.
-
-### Domain logic modules (`src/lib/`)
-
-- `mo-utils.ts`: standard MO code format and generation (`generateNextMOCode`), progress calculation (preparation and execution milestones), per-role progress edit permissions, PO progress rollup, product-line inference, legacy MO code migration.
-- `warehouse-utils.ts`: warehouse stock parsing, low-stock thresholds, material-feedback percentages, and rule-based "AI" substitute-material suggestions and BOM-vs-stock analysis (heuristics, not an LLM). AI suggestions are only proposals: `userDecision` defaults to `'CHUA_DUYET'` and the user must approve.
-- `bom-excel-writeback.ts`: parses BOM Excel files (e.g. TBNN.819-10 template) with `xlsx` and writes PHVT results back into the original workbook using the browser File System Access API (`showOpenFilePicker` / `createWritable`; check `supportsDirectFileWriteBack()`), with a download fallback. Session state is in `src/hooks/useBOMWritebackSession.ts`.
-- `process-stages.ts` + `bom-model.ts` (shared-MO model from branch `lsx-chung-bom`; **slated for removal** in the Supabase migration, and their rules are being reimplemented in SQL): each PO gets **shared MOs** (`moModel: 'LSX_CHUNG'`, `factory` = lead factory) carrying a BOM whose parts have routes of process steps. `process-stages.ts` maps BOM header paths ("Block > Workshop > Stage", rows 4–7 of sheet `ĐMVT(CHÍNH)` in `bom-mau/BOM_CHUAN.xlsx`, git-ignored) to standard stage codes; defaults live in code and only ADMIN edits are stored (`processStages`). `bom-model.ts` holds the business rules (`BOM_RULES`): lead factory, IO lines and material-supply slips derived from factory transfers, step-based progress. MOs without `moModel` are legacy (one MO per factory) and must keep working.
-
-### Server route
-
-`src/app/api/warehouse/sheet/route.ts` is the only API route. It fetches a public Google Sheet (read-only, xlsx export; ID/sheet name in `warehouse-utils.ts`) and maps fixed columns (data from row 7; columns B, C, D, G, P, Q, R) to `WarehouseStockItem`. `AppContext` calls it and caches the result in localStorage.
+- **Data access** goes only through SQL functions called via `rpc()` in `src/lib/supabase.ts`. That wrapper throws an `Error` with a Vietnamese message, and `loiTiengViet` maps Supabase/auth errors.
+  - Permissions are enforced server-side by RLS and `perm_need`. The UI's `can(right)` only hides things.
+  - There is no client-side store. Each view loads its own data.
+  - Existing RPCs in use:
+    - `my_profile` and `app_boot`: profile and boot data, including the stage list.
+    - `cat_view`: the Danh mục screen.
+    - `data_page`: the items list. Filters are q, qf, stage, st, sort, f_lsx; paging uses the cursor in `next`.
+    - `lsx_plan_list`: the LSX list.
+    - `nv_*`: Nhân sự.
+    - `pw_change`: password change.
+- **`src/context/AuthContext.tsx`** handles login, profile and gating:
+  - Login takes the MSNV and converts it to the internal email with `msnvToEmail` (`src/lib/msnv.ts`).
+  - On session it loads `my_profile` and then `app_boot`. It signs out locked accounts.
+  - It exposes `ready`, `mustChangePassword`, `isAdmin` and `can()`.
+  - Display people with `tenNguoiDung(msnv, name)`.
+- **`AppShell`** handles redirects and gating:
+  - No session → `/login`.
+  - `must_change_pw` → only the change-password form.
+  - `adminOnly` pages (Nhân sự) are refused for non-admins.
+  - It also renders the Sidebar and Header. Screens planned for later milestones are listed under "Sắp có" in the Sidebar.
+- Provider order: `ThemeProvider` → `AuthProvider`. The theme is the only thing kept in localStorage.
+- Shared UI pieces live in `src/components/common/ui.tsx`: Card, Modal, Tabs, Field, ErrorBox, and the button/input classes. RPC result types are in `src/types/index.ts` and keep SQL field names.

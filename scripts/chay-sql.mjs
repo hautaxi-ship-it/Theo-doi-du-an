@@ -4,6 +4,7 @@
 //
 // Cách dùng:  node scripts/chay-sql.mjs                 (chạy 02, 03, 0000..0023, kiem_tra)
 //             node scripts/chay-sql.mjs --tu 0007       (bỏ qua các file đứng trước file có tên chứa "0007")
+//             node scripts/chay-sql.mjs --chi supabase/tests/lsx_seq.sql   (chỉ chạy đúng các file chỉ định)
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -73,6 +74,8 @@ async function main() {
     process.exit(2);
   }
   let files = fileList();
+  const j = process.argv.indexOf('--chi');
+  if (j > 0) files = process.argv.slice(j + 1).filter((f) => !f.startsWith('--'));
   const i = process.argv.indexOf('--tu');
   if (i > 0 && process.argv[i + 1]) {
     const k = files.findIndex((f) => f.includes(process.argv[i + 1]));

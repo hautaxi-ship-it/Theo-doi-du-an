@@ -2,7 +2,7 @@
 
 > Đây là nguồn quy tắc duy nhất. **Đọc file này trước khi làm bất cứ phần nghiệp vụ nào.**
 > Khi quy tắc thay đổi, sửa ở đây trước rồi mới sửa code. Ghi ngày cho mỗi lần đổi.
-> Cập nhật: 22/12/2026.
+> Cập nhật: 23/12/2026.
 
 ## 1. Phạm vi
 
@@ -89,6 +89,16 @@
   - LSX đã tạo rồi bị hủy hoặc xóa thì **vẫn giữ số**, không cấp lại.
   - Phải có kiểm thử: nhiều lệnh tạo đồng thời không sinh trùng số.
 - **Liên kết M / L / F** của cùng một đơn hàng đi qua PO và LSX gốc, **không** qua số thứ tự.
+- **Cách làm trong phần mềm (0025, chờ duyệt):**
+  - Hàm cấp số là `lsx_create`. Bảng đếm là `lsx_seq`, bảng đầu LSX là `lsx_plan`. Số dự kiến hiện qua `lsx_next_preview`, hàm này không cấp số.
+  - Điều kiện để tạo LSX:
+    - Phải có PO.
+    - Đầu mối phải là nhà máy nội bộ (THCK / NMK / TBCD).
+    - Dòng sản phẩm phải thuộc 12 dòng.
+    - Người tạo phải có quyền nhập lệnh.
+  - Lệnh F phải chọn LSX gốc chưa hủy. Lệnh F lấy đầu mối và dòng SP của LSX gốc; nếu bỏ trống PO thì lấy luôn PO của LSX gốc.
+  - Chi tiết chỉ nhập được vào LSX đã tạo bằng `lsx_create`. LSX đã hủy không nhận thêm chi tiết.
+  - Mã cũ dạng `HẠNG_MỤC.STT/Tháng` vẫn đọc được trong lịch sử, nhưng không dùng để nhập chi tiết mới.
 
 ### 2.2. Dòng sản phẩm
 
