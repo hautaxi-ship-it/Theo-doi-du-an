@@ -18,6 +18,8 @@ begin
   select id into a from public.profiles where role = 'admin' and not locked and not must_change_pw order by email limit 1;
   if a is null then raise exception 'Cần một quản trị viên đang hoạt động'; end if;
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+  -- báo giá đang tạm tắt (0033): bật trong giao dịch này để tạo dữ liệu mẫu, tắt lại ở cuối
+  update public.app_settings set value = value || '{"bao_gia": true}' where key = 'sub_modules';
 
   k_my := (public.kh_save(jsonb_build_object('node_id', (select id from public.customer_node where name = 'Thị trường Mỹ'),
      'code', 'DEMO-US01', 'name', 'Pacific Trailer LLC (demo)', 'address', 'California, USA', 'contact', 'John (demo)')) ->> 'id')::bigint;
@@ -75,6 +77,7 @@ begin
   perform public.bg_status(q, 'DA_GUI');
   perform public.po_comm_add(p_kct, 'Khách hỏi tiến độ kèo thép; hẹn trả lời trong tuần (ghi chú demo).');
   perform public.dh_file_add(jsonb_build_object('ent', 'po', 'ent_id', p_smrm, 'kind', 'LINK', 'url', 'https://example.com/po-demo.pdf', 'name', 'Bản PO khách gửi (link demo)'));
+  update public.app_settings set value = value || '{"bao_gia": false}' where key = 'sub_modules';
   raise notice 'Đã tạo dữ liệu demo đơn hàng';
 end $$;
 

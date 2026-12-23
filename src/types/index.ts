@@ -418,7 +418,7 @@ export interface OvwStats {
 // ---------------------------------------------------------------------------------------------------------------------
 export type PoStatus = 'TIEP_NHAN' | 'DANG_SX' | 'DANG_GIAO' | 'HOAN_THANH' | 'TAM_DUNG' | 'HUY';
 export type DelayLevel = 'TRE' | 'NGUY_CO' | 'DUNG' | 'HOAN_THANH';
-export type BbStatus = 'CHO_KT' | 'CHO_DUYET' | 'DA_DUYET' | 'TRA_LAI' | 'HUY';
+export type BbStatus = 'NHAP' | 'CHO_KT' | 'CHO_DUYET' | 'DA_DUYET' | 'TRA_LAI' | 'HUY';
 export type QuoteStatus = 'NHAP' | 'DA_GUI' | 'CHAP_NHAN' | 'TU_CHOI';
 
 export interface KhAttrs {
@@ -452,6 +452,7 @@ export interface Customer {
   email: string | null;
   is_node: boolean;
   active: boolean;
+  created_at: string;
   attrs: KhAttrs;
   n_po: number;
 }
@@ -621,9 +622,31 @@ export interface BbRow {
   can_check: boolean;
   can_approve: boolean;
   can_edit: boolean;
+  customer_id: number;
+  node_id: number;
+  truck_no: string | null;
+  driver: string | null;
+  receiver: string | null;
+  place: string | null;
+  n_files: number;
+  items: { name: string; unit: string; qty: number }[];
 }
 export interface BbDetailData extends BbRow {
-  lines: { line_id: number; seq: number; name: string; code: string | null; unit: string; qty: number }[];
+  customer: { name: string; code: string; tax_code: string | null; address: string | null; contact: string | null; phone: string | null };
+  lines: { line_id: number; seq: number; name: string; code: string | null; unit: string; qty: number; po_qty: number; before: number }[];
   files: DhFile[];
   logs: DhLog[];
+}
+export interface Contact {
+  id?: number;
+  customer_id?: number;
+  name: string;
+  title: string | null;
+  phone: string | null;
+  email: string | null;
+}
+export interface KhHoSo {
+  comms: { id: number; content: string; at: string; by_name: string | null; po_id: number; po_no: string }[];
+  files: (DhFile & { po_id: number; po_no: string })[];
+  notes: BbRow[];
 }

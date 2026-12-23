@@ -97,7 +97,7 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   - Tổng quan đơn hàng.
   - Khách hàng (cây danh mục nhiều cấp).
   - PO khách hàng (nhập tay hoặc từ Excel).
-  - Báo giá.
+  - Báo giá (tạm chưa dùng, quản trị viên bật lại được).
   - Biên bản giao hàng khách (BBGH 3 bước).
   - Theo dõi giao hàng.
 - **Dashboard:**
@@ -112,6 +112,7 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   - *`lsx_po_line`*: bảng nối LSX ↔ hạng mục, kèm số lượng (nhiều – nhiều, cùng 1 PO); `lsx_plan.po_id`.
   - *`quote`*, *`quote_line`*: báo giá.
   - *`bb_note`*, *`bb_note_line`*: BBGH dùng chung (loại giao khách / giao nội bộ).
+  - *`customer_contact`*: nhiều người liên hệ của khách (0033).
   - *`po_comm`*, *`dh_file`*, *`dh_log`*, *`dh_notice`*: trao đổi khách, hồ sơ đính kèm, nhật ký, thông báo.
 - **Liên kết:**
   - PO → LSX qua `lsx_plan.po_id` và `lsx_po_line`. Một PO có thể có nhiều LSX.

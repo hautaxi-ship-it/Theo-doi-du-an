@@ -126,10 +126,14 @@ Màn hình Mốc 4 (`src/components/don-hang/`):
 | Mục menu | Trang | Hàm SQL chính |
 |---|---|---|
 | Tổng quan đơn hàng (+ Thiết lập, dung lượng file cho quản trị viên) | `/don-hang` | `dh_tong_quan`, `dh_settings`, `dh_storage` |
-| Khách hàng (cây) | `/khach-hang` | `kh_tree`, `kh_save`, `kh_node_*` |
+| Khách hàng (ma trận, cây, danh sách, hồ sơ 360°) | `/khach-hang` | `kh_tree`, `kh_save`, `kh_node_*`, `kh_contacts*`, `kh_ho_so` |
 | PO khách hàng, nhập / xuất Excel | `/po` | `po_list`, `po_get`, `po_save`, `po_import`, `lsx_lines_set` |
-| Báo giá | `/bao-gia` | `bg_*` |
-| Biên bản giao hàng | `/bbgh` | `bbgh_*` |
+| Báo giá (**tạm chưa dùng**) | `/bao-gia` | `bg_*`, `sub_modules` |
+| Biên bản giao hàng (lập từng bước, in) | `/bbgh`, `/bbgh/in` | `bbgh_*` |
 | Theo dõi giao hàng | `/giao-hang` | `giao_hang_list` |
+
+**Nâng cấp giao diện phân hệ 1** (23/12/2026, migration 0033, chờ duyệt): chuẩn giao diện dùng chung `docs/chuan-giao-dien.md` (`src/components/chung`); tạm tắt Báo giá; ma trận nhóm khách × nhà máy và hồ sơ khách 360°; BBGH lưu nháp, vận chuyển, in; theo dõi giao hàng 3 chế độ xem; thêm dữ liệu demo (`seed/05`).
+
+**Kế hoạch, chưa làm:** áp chuẩn giao diện cho các trang Tiến độ sản xuất (`/tong-quan`, `/quet`, `/chuyen-giao`, `/lich-su`, `/bao-cao`), làm dần khi đụng tới từng trang.
 
 Chưa làm trong Mốc 4: thẻ BOM / vật tư / đề nghị mua trên chi tiết PO (thuộc phân hệ 3, 5); màn hình tạo LSX (Mốc 5).

@@ -20,6 +20,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { useSubModules } from '@/components/don-hang/common';
 import { useAuth } from '@/context/AuthContext';
 import { tenNguoiDung } from '@/lib/msnv';
 import { MENU, findMenu, itemHref, itemVisible, type MenuModule } from '@/lib/menu';
@@ -54,6 +55,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
   const pathname = usePathname();
   const { profile, isAdmin, can, logout } = useAuth();
   const cur = findMenu(pathname);
+  const sub = useSubModules();
   const [open, setOpen] = useState<Set<string>>(() => new Set(['tien-do']));
   useEffect(() => {
     if (cur) setOpen((o) => (o.has(cur.m.id) ? o : new Set(o).add(cur.m.id)));
@@ -113,6 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
               {items.map((i) => {
                 const h = itemHref(m, i);
                 const active = pathname === h || pathname.startsWith(h + '/');
+                const tat = !!i.sub && sub !== null && !sub[i.sub];
                 return (
                   <button
                     key={i.id}
@@ -121,10 +124,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
                     aria-current={active ? 'page' : undefined}
                     className={cn(
                       'w-full flex items-start justify-between gap-2 px-2.5 py-2 lg:py-1.5 rounded-md text-xs leading-snug transition text-left',
-                      active ? 'bg-sb-active text-sb-active-fg font-bold shadow-sm' : 'text-sb-muted hover:bg-sb-hover hover:text-sb-fg'
+                      active ? 'bg-sb-active text-sb-active-fg font-bold shadow-sm' : 'text-sb-muted hover:bg-sb-hover hover:text-sb-fg',
+                      tat && !active && 'opacity-50'
                     )}
                   >
                     <span className="min-w-0 break-words">{i.label}</span>
+                    {tat && <span className="text-[9px] leading-4 px-1 rounded border border-current shrink-0 whitespace-nowrap">Tạm chưa dùng</span>}
                     {!i.href && !active && (
                       <span className="text-[9px] leading-4 px-1 rounded border border-white/30 text-sb-fg/90 shrink-0 whitespace-nowrap" title="Chức năng đang chờ làm">
                         Sắp có

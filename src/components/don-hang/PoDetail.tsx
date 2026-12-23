@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Card, Empty, ErrorBox, Field, Loading, Modal, SuccessBox, Tabs, btnDanger, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
+import { DetailDrawer, PlantBadge } from '@/components/chung';
 import { useAuth } from '@/context/AuthContext';
 import { rpc } from '@/lib/supabase';
 import type { PoDetailData } from '@/types';
@@ -50,13 +51,14 @@ export function PoDetail({ id, onClose, onChanged }: { id: number; onClose: () =
 
   const canSua = can('po.s') && po?.status !== 'HUY';
   return (
-    <Modal open width="max-w-6xl" title={po ? `PO ${po.po_no} · ${po.customer_name}` : 'PO'} onClose={onClose}>
+    <DetailDrawer width="sm:max-w-5xl" title={po ? `PO ${po.po_no} · ${po.customer_name}` : 'PO'} onClose={onClose}>
       <ErrorBox message={error || act.error} onClose={() => (setError(null), act.setError(null))} />
       {!po && !error && <Loading />}
       {po && (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge map={PO_STATUS} value={po.status} />
+            <PlantBadge plant={po.plant} />
             {po.delay && po.delay !== 'HOAN_THANH' && <StatusBadge map={DELAY} value={po.delay} />}
             {po.status_reason && <span className="text-xs text-slate-500">Lý do: {po.status_reason}</span>}
             <span className="ml-auto flex flex-wrap gap-2">
@@ -328,6 +330,6 @@ export function PoDetail({ id, onClose, onChanged }: { id: number; onClose: () =
           </Modal>
         </>
       )}
-    </Modal>
+    </DetailDrawer>
   );
 }

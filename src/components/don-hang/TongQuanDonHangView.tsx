@@ -3,11 +3,12 @@
 import React, { useState } from 'react';
 import { Settings } from 'lucide-react';
 import { Card, Empty, ErrorBox, Field, Loading, Modal, PageHeader, SuccessBox, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
+import { KpiStrip, Skeleton } from '@/components/chung';
 import { useAuth } from '@/context/AuthContext';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import type { KhTree, PoRow } from '@/types';
-import { DELAY, Money, PO_STATUS, StatusBadge, flatTree, td, th, useAction, useRpc } from './common';
+import { DELAY, Money, PO_STATUS, StatusBadge, flatTree, resetSubModules, td, th, useAction, useRpc, useSubModules } from './common';
 
 interface Tq {
   can_gia: boolean;
@@ -36,22 +37,12 @@ interface Storage_ {
   warn_pct: number;
 }
 
-function Kpi({ label, value, sub, tone, href }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: string; href?: string }) {
-  const body = (
-    <Card className="p-3 h-full">
-      <div className="text-[10px] font-bold uppercase text-slate-400">{label}</div>
-      <div className={cn('text-xl font-black text-slate-900', tone)}>{value}</div>
-      {sub && <div className="text-[11px] text-slate-500">{sub}</div>}
-    </Card>
-  );
-  return href ? <a href={href}>{body}</a> : body;
-}
-
 function ThietLap({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { data, reload, error } = useRpc<Settings_>('dh_settings');
   const act = useAction();
   const [form, setForm] = useState<Settings_ | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const sub = useSubModules();
   const f = form || data;
   const put = (p: Record<string, unknown>) =>
     act.run(async () => {
@@ -79,6 +70,26 @@ function ThietLap({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
       {!f && !error && <Loading />}
       {f && (
         <>
+          {sub && (
+            <>
+              <div className="text-xs font-bold">Phân hệ con</div>
+              <label className="flex items-center gap-2 text-xs pb-3 border-b border-slate-100">
+                <input
+                  type="checkbox"
+                  checked={!!sub.bao_gia}
+                  disabled={act.busy}
+                  onChange={(e) =>
+                    act.run(async () => {
+                      await rpc('sub_module_put', { p_key: 'bao_gia', p_on: e.target.checked });
+                      resetSubModules();
+                      window.location.reload();
+                    })
+                  }
+                />
+                Dùng phân hệ Báo giá (tắt: mục menu mờ, không thao tác được; dữ liệu được giữ)
+              </label>
+            </>
+          )}
           <div className="text-xs font-bold">Cảnh báo trễ</div>
           <div className="grid sm:grid-cols-3 gap-3">
             {num('Còn lại (ngày)', 'delay', 'risk_days')}
@@ -148,6 +159,7 @@ export function TongQuanDonHangView() {
   const tree = useRpc<KhTree>('kh_tree');
   const kho = useRpc<Storage_>(isAdmin ? 'dh_storage' : null);
   const [cfg, setCfg] = useState(false);
+  const sub = useSubModules();
   const nhanh = flatTree(tree.data?.nodes || []).filter((n) => n.n_po > 0);
   return (
     <div>
@@ -177,15 +189,23 @@ export function TongQuanDonHangView() {
           </div>
         </Card>
       )}
-      {!t && !error && <Loading />}
+      {!t && !error && <Skeleton />}
       {t && (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-3">
-            <Kpi label="PO đang mở" value={t.n_open} href="/po" sub={t.can_gia ? <Money usd={t.usd_open} vnd={t.vnd_open} /> : undefined} />
-            <Kpi label="PO trễ / nguy cơ" value={`${t.n_late} / ${t.n_risk}`} tone={t.n_late ? 'text-rose-600' : t.n_risk ? 'text-amber-600' : undefined} href="/giao-hang" />
-            <Kpi label="Giao đúng hạn" value={t.n_batch_done ? `${Math.round((100 * t.n_on_time) / t.n_batch_done)}%` : '—'} sub={`${t.n_on_time}/${t.n_batch_done} đợt đã giao đủ`} />
-            <Kpi label="Chờ xử lý" value={t.n_quote_wait + t.n_note_kt + t.n_note_duyet} sub={`${t.n_quote_wait} báo giá · ${t.n_note_kt} BBGH chờ kiểm tra · ${t.n_note_duyet} chờ duyệt`} href="/bbgh" />
-          </div>
+          <KpiStrip
+            items={[
+              { id: 'mo', label: 'PO đang mở', value: t.n_open, href: '/po?status=_mo', sub: t.can_gia ? <Money usd={t.usd_open} vnd={t.vnd_open} /> : undefined },
+              { id: 'tre', label: 'PO trễ / nguy cơ', value: `${t.n_late} / ${t.n_risk}`, tone: t.n_late ? 'do' : t.n_risk ? 'cam' : undefined, href: '/giao-hang' },
+              { id: 'dh', label: 'Giao đúng hạn', value: t.n_batch_done ? `${Math.round((100 * t.n_on_time) / t.n_batch_done)}%` : '—', sub: `${t.n_on_time}/${t.n_batch_done} đợt đã giao đủ` },
+              {
+                id: 'cho',
+                label: 'Chờ xử lý',
+                value: (sub?.bao_gia ? t.n_quote_wait : 0) + t.n_note_kt + t.n_note_duyet,
+                sub: `${sub?.bao_gia ? `${t.n_quote_wait} báo giá · ` : ''}${t.n_note_kt} BBGH chờ kiểm tra · ${t.n_note_duyet} chờ duyệt`,
+                href: '/bbgh',
+              },
+            ]}
+          />
 
           <Card className="overflow-x-auto mb-3">
             <div className="px-3 py-2 text-xs font-bold border-b border-slate-100">Theo nhóm khách hàng (cộng theo mọi cấp, không tính PO hủy)</div>

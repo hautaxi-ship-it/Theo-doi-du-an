@@ -15,8 +15,9 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 4 | `migrations/0000_baseline.sql` … `migrations/0023_sl_sp_le.sql` | `sql/migrations/`, chạy lần lượt 24 file |
 | 5 | `migrations/0024_nha_may_cong_doan.sql` → `0025_ma_lsx_chung.sql` → `0026_tai_khoan_msnv.sql` → `0027_nguon_lsx.sql` → `0028_chan_tu_duyet_de_xuat.sql` → `0029_tien_do_quet.sql` → `0030_tien_do_nhu_cu.sql` | Viết mới cho phần mềm này (Mốc 1; 0027–0028 sau Mốc 1; 0029–0030 Mốc 2) |
 | 5b | `migrations/0032_don_hang.sql` (số 0031 dành cho Mốc 3 đang tạm dừng ở nhánh `moc-3-dang-lam`) | Mốc 4 |
+| 5c | `migrations/0033_giao_dien_don_hang.sql` | Nâng cấp giao diện đơn hàng |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
-| 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
+| 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` → `seed/05_don_hang_demo_them.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 
 Thứ tự này dựa trên dòng "Chạy SAU …" ghi trong từng file: v7_1 chạy sau v7, v8 chạy sau v7, 0002 (v8.1) chạy sau v8, các file còn lại nối tiếp nhau.
 Đến giờ thứ tự này **chưa chạy thử thật trên Supabase trống**, nên lần chạy đầu ở project `ke-hoach-sx-dev` cũng là lần kiểm chứng.
@@ -44,6 +45,7 @@ Thứ tự này dựa trên dòng "Chạy SAU …" ghi trong từng file: v7_1 c
 | `0030_tien_do_nhu_cu` | Sau duyệt Mốc 2: quy tắc tiến độ GIỐNG HỆT hệ thống cũ — `save_scans`, `undo_scan` trở về bản cũ (bỏ chặn nhảy cóc / chặn quét thẳng bước nhận của 0029, bỏ `tdq_step_cap`). Nhà máy theo dõi `app_settings.tracked_plants` (`track_plants`, `track_plants_put`), `tdq_esteps` (bước bên ngoài tính vào nhà máy gửi đi), `tdq_plant_of`. Dựng lại `tdq_stages`, `scan_lookup`, `cg_list` (thêm `p_plant`), `prog_log`, `bc_tien_do` (thêm `plant_real`, `ext`, `auto`, `n_auto`), `tq_nha_may`. |
 | `0026_tai_khoan_msnv` | `profiles.plant / io_title / must_change_pw`; dựng lại `is_active`, `is_admin`, `can_do`, `perm_need` để chặn khi chưa đổi mật khẩu; `my_profile`, `pw_change`; Nhân sự cơ bản `nv_list / nv_create / nv_update / nv_set_lock / nv_reset_pw` (dùng lại `admin_create_user`, `admin_reset_password`, `admin_set_lock`, `perm_put`). |
 | `0032_don_hang` | Mốc 4 Quản trị đơn hàng: cây khách hàng (`customer_node`, `customer`), `po` / `po_line` / `po_delivery`, `quote`, BBGH dùng chung (`bb_note`, loại KHACH / NOI_BO), `lsx_po_line`, trao đổi khách, hồ sơ đính kèm (bucket riêng tư `dh`), nhật ký, thông báo; quyền `po.*`, `bbgh.*` và 3 chức vụ mới; dựng lại `lsx_create` (nguồn PO phải chọn PO + hạng mục) và `perm_codes`. Bảng mới không cấp quyền đọc thẳng, chỉ qua hàm SQL. |
+| `0033_giao_dien_don_hang` | Bật / tắt phân hệ Báo giá (`sub_modules`, trigger chặn ghi báo giá khi tắt), `customer_contact`, hồ sơ khách 360° (`kh_ho_so`), BBGH lưu nháp + thông tin vận chuyển. |
 
 Bảng `lsx_plan` (đầu LSX) có từ 0025 vì `lsx_create` cần nơi lưu mã đã cấp; Mốc 5 bổ sung cột kế hoạch cho bảng này.
 

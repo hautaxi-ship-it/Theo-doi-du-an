@@ -3,10 +3,11 @@
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Card, Empty, ErrorBox, Field, Loading, Modal, PageHeader, btnDanger, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
+import { EmptyState, Skeleton } from '@/components/chung';
 import { useAuth } from '@/context/AuthContext';
 import { rpc } from '@/lib/supabase';
 import type { QuoteDetailData, QuoteRow } from '@/types';
-import { FilePanel, LogList, Money, QUOTE_STATUS, StatusBadge, td, th, useAction, useRpc } from './common';
+import { FilePanel, LogList, Money, QUOTE_STATUS, StatusBadge, td, th, useAction, useRpc, useSubModules } from './common';
 import { PoForm, today } from './PoForm';
 
 function BaoGiaDetail({ id, onClose, onChanged }: { id: number; onClose: () => void; onChanged: () => void }) {
@@ -140,6 +141,21 @@ function BaoGiaDetail({ id, onClose, onChanged }: { id: number; onClose: () => v
 }
 
 export function BaoGiaView() {
+  const sub = useSubModules();
+  if (sub === null) return <Skeleton />;
+  if (!sub.bao_gia)
+    return (
+      <div>
+        <PageHeader title="Báo giá" />
+        <Card>
+          <EmptyState text="Phân hệ Báo giá tạm chưa dùng" hint="Dữ liệu đã có được giữ nguyên. Quản trị viên bật lại ở Tổng quan đơn hàng › Thiết lập." />
+        </Card>
+      </div>
+    );
+  return <BaoGiaList />;
+}
+
+function BaoGiaList() {
   const { can } = useAuth();
   const { data, error, loading, reload } = useRpc<{ can_gia: boolean; rows: QuoteRow[] }>('bg_list');
   const [open, setOpen] = useState<number | null>(null);

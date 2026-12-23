@@ -259,6 +259,13 @@ end $$;
 -- 8. Báo giá → PO
 do $$ declare q bigint; p bigint; begin
   perform pg_temp.vai('99990011');
+  update public.app_settings set value = value || '{"bao_gia": false}' where key = 'sub_modules';
+  perform pg_temp.phai_loi(format('select public.bg_save(%L)', jsonb_build_object('quote_no', 'TEST-BG-0', 'customer_id', current_setting('test.k2'), 'quote_date', pg_temp.d(0), 'plant', 'NMK',
+        'lines', jsonb_build_array(jsonb_build_object('name', 'x', 'qty', '1', 'unit', 'bộ')))), 'tạm chưa dùng', 'báo giá tắt thì không ghi được');
+  perform pg_temp.phai_loi($q$select public.sub_module_put('bao_gia', true)$q$, 'quản trị', 'chỉ quản trị viên bật báo giá');
+  perform pg_temp.vai('QTV');
+  perform public.sub_module_put('bao_gia', true);
+  perform pg_temp.vai('99990011');
   q := (public.bg_save(jsonb_build_object('quote_no', 'TEST-BG-1', 'customer_id', current_setting('test.k2'), 'quote_date', pg_temp.d(0), 'plant', 'NMK',
         'lines', jsonb_build_array(jsonb_build_object('name', 'Khuôn', 'qty', '2', 'unit', 'bộ', 'price_vnd', '1000')))) ->> 'id')::bigint;
   perform pg_temp.phai_loi(format('select public.bg_convert(%s, %L)', q, '{"po_no":"TEST-BG-PO"}'), 'chấp nhận', 'chưa chấp nhận');
@@ -268,6 +275,36 @@ do $$ declare q bigint; p bigint; begin
   assert (public.po_get(p) ->> 'value_vnd')::numeric = 2000, 'chép giá sang PO';
   perform pg_temp.phai_loi(format('select public.bg_convert(%s, %L)', q, '{}'), 'đã chuyển', 'không chuyển 2 lần');
   raise notice 'ĐẠT 8: báo giá → PO';
+end $$;
+
+-- 9. BBGH nháp + vận chuyển; người liên hệ; hồ sơ khách
+do $$ declare p1 bigint := current_setting('test.p1')::bigint; l1 bigint; d1 bigint; n bigint; base jsonb; h jsonb; begin
+  select id into l1 from public.po_line where po_id = p1 and seq = 1;
+  select dl.delivery_id into d1 from public.po_delivery_line dl where dl.line_id = l1;
+  perform pg_temp.vai('99990012');
+  base := jsonb_build_object('delivery_id', d1, 'doc_no', 'TEST-BB-NHAP', 'deliver_date', pg_temp.d(0), 'truck_no', '51C-123.45',
+          'driver', 'Tài xế', 'receiver', 'Người nhận', 'place', 'Kho khách', 'lines', jsonb_build_array(jsonb_build_object('line_id', l1, 'qty', 4)));
+  n := (public.bbgh_save(base || '{"draft": true}') ->> 'id')::bigint;
+  assert (select status from public.bb_note where id = n) = 'NHAP' and public.bb_noted(l1) = 6, 'nháp không giữ chỗ số lượng';
+  assert public.bbgh_get(n) ->> 'truck_no' = '51C-123.45' and (public.bbgh_get(n) -> 'lines' -> 0 ->> 'before')::numeric = 6, 'vận chuyển, đã giao trước';
+  perform pg_temp.vai('99990013');
+  assert not exists (select 1 from jsonb_array_elements(public.bbgh_list()) x where (x ->> 'id')::bigint = n), 'người khác không thấy nháp';
+  perform pg_temp.phai_loi(format($q$select public.bbgh_step(%s, 'KT', true)$q$, n), 'chờ kiểm tra', 'nháp chưa kiểm tra được');
+  perform pg_temp.vai('99990012');
+  perform public.bbgh_save(base || jsonb_build_object('id', n));
+  assert (select status from public.bb_note where id = n) = 'CHO_KT' and public.bb_noted(l1) = 10, 'gửi kiểm tra thì giữ chỗ';
+  perform public.bbgh_save(base || jsonb_build_object('id', n, 'draft', true));
+  assert (select status from public.bb_note where id = n) = 'CHO_KT', 'đang chờ kiểm tra không quay về nháp';
+  perform pg_temp.phai_loi(format('select public.kh_contacts_put(%s, %L)', current_setting('test.k1'), '[{"name":"A"}]'), 'quyền', 'NV cung ứng không sửa liên hệ');
+  perform pg_temp.vai('99990011');
+  perform public.kh_contacts_put(current_setting('test.k1')::bigint, '[{"name":"Chị Một","title":"Mua hàng","phone":"090"},{"name":"Anh Hai"}]');
+  assert (select contact from public.customer where id = current_setting('test.k1')::bigint) = 'Chị Một'
+     and (select count(*) from public.customer_contact where customer_id = current_setting('test.k1')::bigint) = 2, 'nhiều người liên hệ';
+  h := public.kh_ho_so(current_setting('test.k1')::bigint);
+  assert jsonb_array_length(h -> 'notes') >= 1 and h::text !~ '987654|9876540', 'hồ sơ khách không lộ tiền';
+  perform pg_temp.vai('99990015');
+  perform pg_temp.phai_loi(format('select public.kh_ho_so(%s)', current_setting('test.k1')), 'quyền', 'không có po.x không xem hồ sơ khách');
+  raise notice 'ĐẠT 9: BBGH nháp + vận chuyển; người liên hệ; hồ sơ khách 360°';
 end $$;
 
 rollback;

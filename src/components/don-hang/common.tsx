@@ -2,47 +2,108 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, FileText, Link2, Trash2, Upload } from 'lucide-react';
-import { Badge, Empty, ErrorBox, btnSecondary, inputCls } from '@/components/common/ui';
+import { StatusChip, type Step, type Tone } from '@/components/chung/badges';
+import { Empty, ErrorBox, btnSecondary, inputCls } from '@/components/common/ui';
 import { moTep, taiTep, xoaHoSo } from '@/lib/dh-files';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
-import type { BbStatus, DelayLevel, DhFile, DhLog, KhNode, PoStatus, QuoteStatus } from '@/types';
+import type { BbRow, BbStatus, DelayLevel, DhFile, DhLog, KhAttrs, KhNode, PoStatus, QuoteStatus } from '@/types';
 
 export const th = 'px-3 py-2 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap';
 export const td = 'px-3 py-2 text-xs text-slate-700 align-top';
 export const PLANTS = ['THCK', 'NMK', 'TBCD'];
 
-export const PO_STATUS: Record<PoStatus, [string, string]> = {
-  TIEP_NHAN: ['Tiếp nhận', 'bg-slate-100 text-slate-600'],
-  DANG_SX: ['Đang sản xuất', 'bg-blue-100 text-blue-700'],
-  DANG_GIAO: ['Đang giao', 'bg-blue-100 text-blue-700'],
-  HOAN_THANH: ['Hoàn thành', 'bg-emerald-100 text-emerald-700'],
-  TAM_DUNG: ['Tạm dừng', 'bg-amber-100 text-amber-700'],
-  HUY: ['Hủy', 'bg-slate-200 text-slate-500'],
+export const PO_STATUS: Record<PoStatus, [string, Tone]> = {
+  TIEP_NHAN: ['Tiếp nhận', 'xam'],
+  DANG_SX: ['Đang sản xuất', 'xanh'],
+  DANG_GIAO: ['Đang giao', 'xanh'],
+  HOAN_THANH: ['Hoàn thành', 'xong'],
+  TAM_DUNG: ['Tạm dừng', 'cam'],
+  HUY: ['Hủy', 'mo'],
 };
-export const DELAY: Record<DelayLevel, [string, string]> = {
-  TRE: ['Trễ hạn', 'bg-rose-100 text-rose-700'],
-  NGUY_CO: ['Nguy cơ trễ', 'bg-amber-100 text-amber-700'],
-  DUNG: ['Đúng tiến độ', 'bg-slate-100 text-slate-600'],
-  HOAN_THANH: ['Hoàn thành', 'bg-emerald-100 text-emerald-700'],
+export const DELAY: Record<DelayLevel, [string, Tone]> = {
+  TRE: ['Trễ hạn', 'do'],
+  NGUY_CO: ['Nguy cơ trễ', 'cam'],
+  DUNG: ['Đúng tiến độ', 'xam'],
+  HOAN_THANH: ['Hoàn thành', 'xong'],
 };
-export const BB_STATUS: Record<BbStatus, [string, string]> = {
-  CHO_KT: ['Chờ kiểm tra', 'bg-amber-100 text-amber-700'],
-  CHO_DUYET: ['Chờ duyệt', 'bg-amber-100 text-amber-700'],
-  DA_DUYET: ['Đã duyệt', 'bg-emerald-100 text-emerald-700'],
-  TRA_LAI: ['Trả lại', 'bg-rose-100 text-rose-700'],
-  HUY: ['Đã hủy', 'bg-slate-200 text-slate-500'],
+export const BB_STATUS: Record<BbStatus, [string, Tone]> = {
+  NHAP: ['Nháp', 'xam'],
+  CHO_KT: ['Chờ kiểm tra', 'cam'],
+  CHO_DUYET: ['Chờ duyệt', 'cam'],
+  DA_DUYET: ['Đã duyệt', 'xong'],
+  TRA_LAI: ['Trả lại', 'do'],
+  HUY: ['Đã hủy', 'mo'],
 };
-export const QUOTE_STATUS: Record<QuoteStatus, [string, string]> = {
-  NHAP: ['Đang soạn', 'bg-slate-100 text-slate-600'],
-  DA_GUI: ['Đã gửi khách', 'bg-amber-100 text-amber-700'],
-  CHAP_NHAN: ['Khách chấp nhận', 'bg-emerald-100 text-emerald-700'],
-  TU_CHOI: ['Khách từ chối', 'bg-rose-100 text-rose-700'],
+export const QUOTE_STATUS: Record<QuoteStatus, [string, Tone]> = {
+  NHAP: ['Đang soạn', 'xam'],
+  DA_GUI: ['Đã gửi khách', 'cam'],
+  CHAP_NHAN: ['Khách chấp nhận', 'xong'],
+  TU_CHOI: ['Khách từ chối', 'do'],
 };
 
-export function StatusBadge<K extends string>({ map, value }: { map: Record<K, [string, string]>; value: K | null | undefined }) {
+export function StatusBadge<K extends string>({ map, value }: { map: Record<K, [string, Tone]>; value: K | null | undefined }) {
   if (!value) return null;
-  return <Badge className={map[value][1]}>{map[value][0]}</Badge>;
+  return <StatusChip tone={map[value][1]}>{map[value][0]}</StatusChip>;
+}
+
+/** Các bước Lập → Kiểm tra → Duyệt của một BBGH */
+export function bbSteps(n: BbRow): Step[] {
+  const tra = n.status === 'TRA_LAI';
+  return [
+    { label: 'Lập', state: n.status === 'NHAP' ? 'dang' : 'xong', who: n.created_name, at: n.created_at },
+    {
+      label: 'Kiểm tra',
+      state: n.checked_name ? 'xong' : tra ? 'tu_choi' : n.status === 'CHO_KT' ? 'dang' : 'cho',
+      who: n.checked_name || (tra ? 'Trả lại' : null),
+      at: n.checked_at,
+    },
+    {
+      label: 'Duyệt',
+      state: n.approved_name ? 'xong' : tra && n.checked_name ? 'tu_choi' : n.status === 'CHO_DUYET' ? 'dang' : 'cho',
+      who: n.approved_name || (tra && n.checked_name ? 'Trả lại' : null),
+      at: n.approved_at,
+    },
+  ];
+}
+
+/** Nhánh và mọi nhánh con của cây khách hàng */
+export function nodeSet(nodes: { id: number; parent_id: number | null }[], id: number): Set<number> {
+  const out = new Set([id]);
+  let them = true;
+  while (them) {
+    them = false;
+    for (const n of nodes) {
+      if (n.parent_id !== null && out.has(n.parent_id) && !out.has(n.id)) {
+        out.add(n.id);
+        them = true;
+      }
+    }
+  }
+  return out;
+}
+export const treeOptions = (nodes: KhNode[]): [string, string][] => flatTree(nodes).map((n) => [String(n.id), thut(n.depth) + n.name]);
+
+export type LoaiKhach = 'XK' | 'TN' | 'NB';
+export const LOAI_KHACH: [LoaiKhach, string][] = [
+  ['XK', 'Xuất khẩu'],
+  ['TN', 'Trong nước'],
+  ['NB', 'Nội bộ THACO'],
+];
+export const loaiKhach = (a: KhAttrs): LoaiKhach | '' => (a.thaco ? 'NB' : a.xk === true ? 'XK' : a.xk === false ? 'TN' : '');
+
+/** Phân hệ con bật / tắt (app_settings 'sub_modules'). null = đang tải */
+let subCache: Promise<{ bao_gia?: boolean }> | null = null;
+export const resetSubModules = () => {
+  subCache = null;
+};
+export function useSubModules() {
+  const [v, setV] = useState<{ bao_gia?: boolean } | null>(null);
+  useEffect(() => {
+    subCache = subCache || rpc<{ bao_gia?: boolean }>('sub_modules').catch(() => ({}));
+    subCache.then(setV);
+  }, []);
+  return v;
 }
 
 export const fmtUsd = (n: number | null | undefined) => (n === null || n === undefined ? '' : `${Number(n).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} USD`);

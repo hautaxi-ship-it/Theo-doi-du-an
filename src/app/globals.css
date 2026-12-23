@@ -71,6 +71,10 @@ html.theme-xanh-nhat {
   --plant-tbcd-soft: #a5e9f5;
   --plant-nmk: #7e3fbf;
   --plant-nmk-soft: #dcc6f5;
+  /* màu tô biểu đồ 3 nhà máy (đã kiểm bảng màu) */
+  --plant-thck-fill: #b45309;
+  --plant-tbcd-fill: #0891b2;
+  --plant-nmk-fill: #7e3fbf;
 
   --theme-accent: #00529c;
   --theme-accent-hover: #00447f;
@@ -201,6 +205,9 @@ html.theme-toi {
   --plant-tbcd-soft: #155e75;
   --plant-nmk: #c084fc;
   --plant-nmk-soft: #6b21a8;
+  --plant-thck-fill: #d97706;
+  --plant-tbcd-fill: #0891b2;
+  --plant-nmk-fill: #9333ea;
 
   --theme-accent: #1664b6;
   --theme-accent-hover: #00529c;
@@ -301,6 +308,41 @@ html.theme-toi textarea {
   background-color: #0f172a !important;
   color: #f1f5f9 !important;
   border-color: #334155 !important;
+}
+
+html.theme-toi .hover\:bg-slate-50:hover,
+html.theme-toi .hover\:bg-slate-100:hover,
+html.theme-toi .hover\:bg-blue-50:hover {
+  background-color: #1c2942 !important;
+}
+
+html.theme-toi .bg-slate-200 {
+  background-color: #2b3a5c !important;
+}
+
+html.theme-toi .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+}
+
+html.theme-toi .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+
+html.theme-toi .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.theme-toi .text-rose-800,
+html.theme-toi .text-emerald-800 {
+  color: #e2e8f0 !important;
+}
+
+html.theme-toi .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #24314d !important;
+}
+
+html.theme-toi .bg-blue-100 {
+  background-color: rgba(59, 130, 246, 0.22) !important;
 }
 
 /* Thanh cuộn */

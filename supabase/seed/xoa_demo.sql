@@ -1,5 +1,5 @@
 -- =====================================================================
--- seed/xoa_demo.sql · Xóa dữ liệu demo do seed/01 … 04 tạo. CHỈ chạy trên Supabase thử nghiệm.
+-- seed/xoa_demo.sql · Xóa dữ liệu demo do seed/01 … 05 tạo. CHỈ chạy trên Supabase thử nghiệm.
 -- Chạy: node scripts/chay-sql.mjs --chi supabase/seed/xoa_demo.sql
 --   · Xóa chi tiết và LSX demo: PO bắt đầu bằng DEMO-, số phiếu DEMO-, mục đích "DEMO · …" (lệnh F trước, LSX gốc sau),
 --     và đề xuất LSX demo (seed/02), tiến độ và chuyển giao demo (seed/03). Lịch sử nguồn (lsx_src_log) tự xóa theo LSX.
@@ -9,7 +9,7 @@
 -- =====================================================================
 begin;
 
--- Đơn hàng demo (seed/04): BBGH, PO, báo giá, khách có mã DEMO- (cây khách hàng khởi tạo giữ nguyên)
+-- Đơn hàng demo (seed/04, 05; người liên hệ xóa theo khách): BBGH, PO, báo giá, khách có mã DEMO- (cây khách hàng khởi tạo giữ nguyên)
 do $$ begin
   if to_regclass('public.po') is null then return; end if;
   delete from public.bb_note where doc_no like 'DEMO-%' or po_id in (select id from public.po where po_no like 'DEMO-%');

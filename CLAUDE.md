@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Before working on any module, read `docs/cau-truc-phan-mem.md`.** It fixes the module structure, build order, main tables, and how modules link through the LSX/IO codes. The milestone plan and the old-system feature map are in `docs/doi-chieu-chuc-nang.md`. Change those docs before changing the menu or the order.
 
+**Before building or changing any screen, read `docs/chuan-giao-dien.md`** (mandatory for every module): use the shared components in `src/components/chung` (PageHeader, KpiStrip, FilterBar, DataTable, DetailDrawer, badges); do not make per-module copies.
+
 **Before any business-logic work, read `docs/quy-tac-nghiep-vu.md`.** It is the single source of business rules (shared LSX code and its monthly sequence, IO creation, 5-level IO approval, F orders, stop and cancel). When it conflicts with existing code or older notes, the doc wins. Update the doc first when a rule changes.
 
 ## Migration in progress: Firebase → Supabase (branch `chuyen-supabase`)
@@ -18,7 +20,7 @@ This app is replacing the old "Tiến độ SX" system for all three factories. 
 - `supabase/`:
   - `nen/` holds the base schema and `migrations/` holds `0000`–`0023`, both verbatim copies. Never edit them.
   - Run order and conventions are in `supabase/README.md`.
-  - New DB changes go in `migrations/0024_*.sql` and later. `0031_quan_ly_lenh` is reserved for the paused Mốc 3 work: it is on branch `moc-3-dang-lam` (pushed; take parts from it only at milestone 5, 7 or 10) and has already run on dev. 0032 is milestone 4 (don_hang). The next free number is 0033. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
+  - New DB changes go in `migrations/0024_*.sql` and later. `0031_quan_ly_lenh` is reserved for the paused Mốc 3 work: it is on branch `moc-3-dang-lam` (pushed; take parts from it only at milestone 5, 7 or 10) and has already run on dev. 0032 is milestone 4 (don_hang), 0033 its UI upgrade. The next free number is 0034. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
   - `seed/` is for the dev project only.
 - The UI calls the old SQL through RPC. Key facts:
   - Login uses the MSNV (digits only) plus `@nhanvien.vn`. The suffix is internal: never show it or ask for it in the UI. Always display the MSNV with the full name.
@@ -77,7 +79,7 @@ Next.js 14 App Router + TypeScript + Tailwind + `@supabase/supabase-js`. Path al
       - Scan rules are identical to the old system (0030): no skip-stage block, earlier steps auto-fill from later ones (`ecum_steps`), over-quantity is checked on reported numbers. Only the plants in `app_settings.tracked_plants` (THCK, NMK, TBCD) get cards and filter options; external steps count toward the sending plant (`tdq_esteps`). See sections 6a and 6b of the business-rules doc.
       - The camera scanner uses `jsqr` + getUserMedia, which needs HTTPS or localhost.
     - `pw_change`: password change.
-- **Quản trị đơn hàng (Mốc 4, 0032; `src/components/don-hang/`, pages `/don-hang`, `/khach-hang`, `/po`, `/bao-gia`, `/bbgh`, `/giao-hang`):** rules in section 10 of the business-rules doc. The new tables have RLS with no policy and no grants: everything goes through SQL functions so money (`po.gia`) is stripped on the server. Never grant direct select on them. Only approved BBGH (`bb_note`) counts as delivered. Files live in the private bucket `dh`; limits are in `app_settings.dh_files`. Since 0032, `lsx_create` with source PO needs `lines:[{line_id, qty}]` of one PO. Tests: `supabase/tests/don_hang.sql`, `node scripts/test-don-hang.cjs`.
+- **Quản trị đơn hàng (Mốc 4, 0032; `src/components/don-hang/`, pages `/don-hang`, `/khach-hang`, `/po`, `/bao-gia`, `/bbgh`, `/giao-hang`):** rules in section 10 of the business-rules doc. The new tables have RLS with no policy and no grants: everything goes through SQL functions so money (`po.gia`) is stripped on the server. Never grant direct select on them. Only approved BBGH (`bb_note`) counts as delivered. Files live in the private bucket `dh`; limits are in `app_settings.dh_files`. Since 0032, `lsx_create` with source PO needs `lines:[{line_id, qty}]` of one PO. Since 0033: the "Báo giá" sub-module is off (`app_settings.sub_modules`, admin switch; a trigger blocks quote writes), customers have several contacts, BBGH has drafts (`NHAP`, reserves no quantity) and transport fields; the print template is only in `mau-bbgh.tsx`. Demo data: `seed/04` then `seed/05`. Tests: `supabase/tests/don_hang.sql`, `node scripts/test-don-hang.cjs`.
 - **`src/context/AuthContext.tsx`** handles login, profile and gating:
   - Login takes the MSNV and converts it to the internal email with `msnvToEmail` (`src/lib/msnv.ts`).
   - On session it loads `my_profile` and then `app_boot`. It signs out locked accounts.

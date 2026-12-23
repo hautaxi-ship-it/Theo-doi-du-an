@@ -13,6 +13,8 @@ export interface MenuItem {
   right?: string;
   /** Mô tả ngắn hiện ở trang "Sắp có" */
   desc?: string;
+  /** Phân hệ con bật / tắt được (app_settings 'sub_modules'); tắt thì mục hiện mờ */
+  sub?: 'bao_gia';
 }
 
 export interface MenuModule {
@@ -51,7 +53,7 @@ export const MENU: MenuModule[] = [
       { id: 'tong-quan', label: 'Tổng quan đơn hàng', href: '/don-hang', right: 'po.x' },
       { id: 'khach-hang', label: 'Khách hàng', href: '/khach-hang', right: 'po.x' },
       { id: 'po', label: 'PO khách hàng', href: '/po', right: 'po.x' },
-      { id: 'bao-gia', label: 'Báo giá', href: '/bao-gia', right: 'po.x' },
+      { id: 'bao-gia', label: 'Báo giá', href: '/bao-gia', right: 'po.x', sub: 'bao_gia' },
       { id: 'bbgh', label: 'Biên bản giao hàng', href: '/bbgh', right: 'bbgh.x' },
       { id: 'giao-hang', label: 'Theo dõi giao hàng', href: '/giao-hang', right: 'po.x' },
     ],

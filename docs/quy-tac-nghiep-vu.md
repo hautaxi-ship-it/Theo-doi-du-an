@@ -383,7 +383,7 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
     - THACO ID: Thaco Kính, Thaco M&E, Thaco Nhíp
     - THACO AGRI, THISO, THILOGI, THADICO
 - Khách hàng gắn vào một nút của cây; một nút cũng có thể chính là khách hàng (ví dụ Thaco Tải, THISO).
-- **Thông tin khách:** mã, tên, MST, địa chỉ, người liên hệ.
+- **Thông tin khách:** mã, tên, MST, địa chỉ, **nhiều người liên hệ** (tên, chức vụ, điện thoại, email); người đầu danh sách là liên hệ chính.
 - Xuất khẩu / trong nước, thị trường / miền, tập đoàn **suy ra từ vị trí trên cây**, không nhập lại.
 - Báo cáo và dashboard đơn hàng lọc, cộng theo **mọi cấp** của cây.
 - Khách trong hệ thống THACO đặt hàng bằng **PO** như khách ngoài, **không phải IO** (IO chỉ giữa THCK, NMK, TBCD).
@@ -391,10 +391,14 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
 ### 10.6. Báo giá
 - Báo giá đơn giản: **lập → gửi → khách chấp nhận / từ chối**. Chấp nhận thì chuyển thành PO.
 - Chưa duyệt nhiều cấp, chưa có mẫu in.
+- **Tạm chưa dùng** (23/12/2026): menu hiện mờ, không thao tác được, dashboard không tính. Giữ nguyên dữ liệu, bảng, hàm; **chỉ quản trị viên** bật lại (Tổng quan đơn hàng › Thiết lập).
 
 ### 10.7. Giao hàng cho khách bằng biên bản giao hàng (BBGH giao khách)
 - PO chia **đợt giao**, mỗi đợt có hạn riêng. **Đúng hạn tính theo hạn từng đợt.**
 - BBGH giao khách do chức danh mới **"Nhân viên cung ứng vật tư"** (nhân viên kho vật tư) lập, ghi: PO, các hạng mục và số lượng, ngày giao, đợt giao, số chứng từ, hồ sơ đính kèm.
+- **Lưu nháp được.** Nháp chỉ người lập thấy, **không giữ chỗ số lượng**; bấm "Gửi kiểm tra" mới vào quy trình. Biên bản đang chờ kiểm tra không quay về nháp.
+- Ghi thêm **thông tin vận chuyển** (không bắt buộc): biển số xe, tài xế, người nhận bên khách, địa điểm giao.
+- **In** theo mẫu: bên giao (nhà máy đầu mối) / bên nhận (khách), bảng hạng mục, 3 ô ký Bên giao, Bên nhận, Duyệt. Bản chưa duyệt in kèm dòng "BẢN CHƯA DUYỆT".
 - **3 bước tuần tự: Lập → Kiểm tra → Duyệt.**
   - Kiểm tra: tạm là Trưởng bộ phận cung ứng vật tư. Duyệt: tạm là TP kế hoạch nhà máy đầu mối.
   - Ai kiểm tra / duyệt cấu hình được theo chức danh trong phân quyền.
