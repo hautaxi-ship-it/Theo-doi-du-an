@@ -139,3 +139,5 @@ Màn hình Mốc 4 (`src/components/don-hang/`):
 **Kế hoạch, chưa làm:** áp chuẩn giao diện cho các trang Tiến độ sản xuất (`/tong-quan`, `/quet`, `/chuyen-giao`, `/lich-su`, `/bao-cao`), làm dần khi đụng tới từng trang.
 
 Chưa làm trong Mốc 4: thẻ BOM / vật tư / đề nghị mua trên chi tiết PO (thuộc phân hệ 3, 5); màn hình tạo LSX (Mốc 5).
+
+**Làm lại PO khách hàng** (23/12/2026, migration 0035, chờ duyệt): theo bố cục phần mềm cũ (`OrderList`, `OrderDetailView`) với dữ liệu thật. Danh sách thêm phân cấp khách, tiến độ kèm số LSX, người phụ trách, lọc theo NV kinh doanh / CV kế hoạch / giai đoạn / ngày đặt hàng. Chi tiết là trang riêng `/po/[id]` có vòng đời 6 giai đoạn, bản đồ PO → LSX → IO, bất cập & rủi ro. Chờ phân hệ khác: Hồ sơ KT & BOM, Vật tư & Tồn kho, Đề nghị mua, IO, nút thêm LSX / IO.

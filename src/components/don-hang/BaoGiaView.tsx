@@ -61,7 +61,7 @@ function BaoGiaDetail({ id, onClose, onChanged }: { id: number; onClose: () => v
                 </button>
               )}
               {q.po_id && (
-                <a className={btnSecondary} href={`/po?id=${q.po_id}`}>
+                <a className={btnSecondary} href={`/po/${q.po_id}`}>
                   Mở PO
                 </a>
               )}

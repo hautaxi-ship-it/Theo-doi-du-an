@@ -223,7 +223,7 @@ export function KhHoSoDrawer({
             {[...pos]
               .sort((a, b) => b.po_date.localeCompare(a.po_date))
               .map((r) => (
-                <a key={r.id} href={`/po?id=${r.id}`} className="flex flex-wrap items-center gap-2 border border-slate-200 rounded-lg px-3 py-2 text-xs hover:border-blue-400">
+                <a key={r.id} href={`/po/${r.id}`} className="flex flex-wrap items-center gap-2 border border-slate-200 rounded-lg px-3 py-2 text-xs hover:border-blue-400">
                   <b className="text-blue-700">{r.po_no}</b>
                   <span className="text-slate-500">{fmtDate(r.po_date)}</span>
                   <PlantBadge plant={r.plant} />
@@ -285,7 +285,7 @@ export function KhHoSoDrawer({
               <div key={c.id} className="border-b border-slate-100 pb-1.5 text-xs">
                 <div className="text-[11px] text-slate-400">
                   {fmtTime(c.at)} · {c.by_name} · PO{' '}
-                  <a className="text-blue-700" href={`/po?id=${c.po_id}`}>
+                  <a className="text-blue-700" href={`/po/${c.po_id}`}>
                     {c.po_no}
                   </a>
                 </div>

@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
 export const IMPORT_COLS = [
   ['po_no', 'Số PO *'],
   ['customer_code', 'Mã khách hàng *'],
-  ['po_date', 'Ngày PO *'],
+  ['po_date', 'Ngày đặt hàng *'],
   ['plant', 'Nhà máy đầu mối *'],
   ['project', 'Dự án'],
   ['line_no', 'STT hạng mục *'],
@@ -18,7 +18,16 @@ export const IMPORT_COLS = [
   ['batch_no', 'Đợt giao'],
   ['due', 'Hạn giao *'],
   ['batch_qty', 'Số lượng đợt'],
+  ['received_date', 'Ngày nhận PO'],
+  ['contract_due', 'Hạn giao theo hợp đồng'],
+  ['sales', 'NV kinh doanh (MSNV hoặc tên)'],
+  ['planner', 'CV kế hoạch (MSNV)'],
+  ['directive', 'Chỉ đạo / lưu ý'],
 ] as const;
+
+/** Các cột thêm ở 0035: file mẫu cũ không có vẫn nhập được */
+const TUY_CHON = new Set(['received_date', 'contract_due', 'sales', 'planner', 'directive']);
+const TEN_CU: Record<string, string> = { po_date: 'Ngày PO *' };
 
 export type ImportRow = Record<(typeof IMPORT_COLS)[number][0], string> & { r: number };
 
@@ -29,16 +38,17 @@ export function buildTemplate(lists: { units: string[]; customers: { code: strin
   const hd = XLSX.utils.aoa_to_sheet([
     ['HƯỚNG DẪN NHẬP PO TỪ EXCEL'],
     ['1. Nhập ở sheet "DuLieu", mỗi dòng là một hạng mục (hoặc một đợt giao của hạng mục). Không đổi dòng tiêu đề. Cột có dấu * là bắt buộc.'],
-    ['2. Các dòng cùng Mã khách hàng + Số PO gộp thành một PO; Ngày PO, Nhà máy đầu mối, Dự án phải giống nhau.'],
+    ['2. Các dòng cùng Mã khách hàng + Số PO gộp thành một PO; Ngày đặt hàng, Nhà máy đầu mối, Dự án và các cột người phụ trách, chỉ đạo phải giống nhau.'],
     ['3. Mã khách hàng, Nhà máy, ĐVT chọn trong danh sách thả xuống. Khách chưa có thì tạo ở mục "Khách hàng" rồi tải lại file mẫu.'],
     ['4. Ngày ghi dạng dd/mm/yyyy. Số lượng và đơn giá ghi số (không gõ dấu ngăn hàng nghìn). USD và VNĐ không quy đổi, không bắt buộc.'],
     ['5. Một hạng mục giao nhiều đợt: lặp lại dòng với cùng STT hạng mục, ghi Đợt giao (1, 2…), Hạn giao và Số lượng đợt; tổng số lượng đợt = Số lượng.'],
     ['6. Bỏ trống Đợt giao: các hạng mục cùng hạn giao được gộp thành một đợt.'],
+    ['7. Ngày nhận PO bỏ trống = hôm nhập. NV kinh doanh ghi MSNV (có trong Nhân sự) hoặc họ tên. CV kế hoạch ghi MSNV, bỏ trống = người nhập.'],
     [],
     ['Ví dụ (không nhập ở sheet này):'],
     IMPORT_COLS.map((c) => c[1]),
-    ['PO-2027-001', 'KH001', '05/01/2027', 'TBCD', 'Rơ moóc xuất khẩu', 1, 'Sơ mi rơ moóc 40ft', 'SMRM-40', 10, 'xe', 18500, '', 1, '15/03/2027', 4],
-    ['PO-2027-001', 'KH001', '05/01/2027', 'TBCD', 'Rơ moóc xuất khẩu', 1, 'Sơ mi rơ moóc 40ft', 'SMRM-40', 10, 'xe', 18500, '', 2, '15/04/2027', 6],
+    ['PO-2027-001', 'KH001', '05/01/2027', 'TBCD', 'Rơ moóc xuất khẩu', 1, 'Sơ mi rơ moóc 40ft', 'SMRM-40', 10, 'xe', 18500, '', 1, '15/03/2027', 4, '08/01/2027', '15/04/2027', 'Nguyễn Văn A', '', 'Ưu tiên đợt 1'],
+    ['PO-2027-001', 'KH001', '05/01/2027', 'TBCD', 'Rơ moóc xuất khẩu', 1, 'Sơ mi rơ moóc 40ft', 'SMRM-40', 10, 'xe', 18500, '', 2, '15/04/2027', 6, '08/01/2027', '15/04/2027', 'Nguyễn Văn A', '', 'Ưu tiên đợt 1'],
   ]);
   hd['!cols'] = [{ wch: 16 }, { wch: 18 }, { wch: 12 }, { wch: 18 }, { wch: 22 }, { wch: 14 }, { wch: 26 }];
   const dl = XLSX.utils.aoa_to_sheet([IMPORT_COLS.map((c) => c[1])]);
@@ -82,8 +92,9 @@ export function parseImport(data: ArrayBuffer | Uint8Array): ImportRow[] {
   const aoa = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: '', blankrows: true });
   const head = (aoa[0] || []).map((x) => String(x).trim());
   const idx = IMPORT_COLS.map(([key, label]) => {
-    const i = head.indexOf(label);
-    if (i < 0) throw new Error(`Thiếu cột "${label}". Hãy dùng file mẫu.`);
+    let i = head.indexOf(label);
+    if (i < 0 && TEN_CU[key]) i = head.indexOf(TEN_CU[key]);
+    if (i < 0 && !TUY_CHON.has(key)) throw new Error(`Thiếu cột "${label}". Hãy dùng file mẫu.`);
     return [key, i] as const;
   });
   const out: ImportRow[] = [];
@@ -92,7 +103,7 @@ export function parseImport(data: ArrayBuffer | Uint8Array): ImportRow[] {
     const row = { r: n + 2 } as ImportRow;
     for (const [key, i] of idx) {
       const v = cells[i];
-      if (typeof v === 'number' && (key === 'due' || key === 'po_date')) {
+      if (typeof v === 'number' && (key === 'due' || key === 'po_date' || key === 'received_date' || key === 'contract_due')) {
         const d = XLSX.SSF.parse_date_code(v);
         row[key] = d ? `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}` : String(v);
       } else if (typeof v === 'number') row[key] = String(Math.round(v * 1e6) / 1e6);

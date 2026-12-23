@@ -134,6 +134,12 @@ export function LenhView() {
   const [loadingMore, setLoadingMore] = useState(false);
   const reqId = useRef(0);
 
+  // Liên kết từ trang khác: ?lsx=<mã> lọc sẵn chi tiết của LSX đó
+  useEffect(() => {
+    const lsx = new URLSearchParams(window.location.search).get('lsx');
+    if (lsx) setF((o) => ({ ...o, lsx: [lsx] }));
+  }, []);
+
   useEffect(() => {
     const t = setTimeout(() => setF((o) => (o.q === qInput ? o : { ...o, q: qInput })), 350);
     return () => clearTimeout(t);

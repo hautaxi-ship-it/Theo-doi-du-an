@@ -1,7 +1,7 @@
 -- kiem_tra.sql · CHỈ ĐỌC. Chạy sau khi nâng cấp: mọi dòng phải là OK.
 with c(muc, ok) as (
   select 'Bản vá ' || v, exists (select 1 from public.app_migrations m where m.version = v)
-    from unnest(array['0000','0001','0002','0003','0004','0005','0006','0007','0008','0009','0010','0011','0012','0013','0014','0015','0016','0017','0018','0019','0020','0021','0022','0023','0024','0025','0026','0027','0028','0029','0030','0032','0033','0034']) v
+    from unnest(array['0000','0001','0002','0003','0004','0005','0006','0007','0008','0009','0010','0011','0012','0013','0014','0015','0016','0017','0018','0019','0020','0021','0022','0023','0024','0025','0026','0027','0028','0029','0030','0032','0033','0034','0035']) v
   union all select 'Ghi đạt bản cũ (qc_lot_ok_item)', to_regprocedure('public.qc_lot_ok_item(uuid, text, text)') is not null
   union all select 'Import theo BOM (import_bom)', to_regprocedure('public.import_bom(jsonb, text)') is not null
   union all select 'Ghi đạt (qc_item_ok)', to_regprocedure('public.qc_item_ok(uuid, text, integer, text)') is not null

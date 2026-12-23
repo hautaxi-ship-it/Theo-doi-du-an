@@ -4,7 +4,8 @@ import React, { useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ErrorBox, Field, Modal, btnPrimary, btnSecondary, inputCls } from '@/components/common/ui';
 import { rpc } from '@/lib/supabase';
-import type { DhLists, PoDetailData, QuoteDetailData } from '@/types';
+import { tenNguoiDung } from '@/lib/msnv';
+import type { DhLists, PoDetailData, PoPerson, QuoteDetailData } from '@/types';
 import { PLANTS, td, th, useAction, useRpc } from './common';
 
 interface Line {
@@ -76,6 +77,21 @@ export function PoForm({
     (po?.batches || []).map((b) => ({ key: b.id, id: b.id, due: b.due, note: s(b.note), qty: Object.fromEntries(b.lines.map((l) => [l.line_id, s(l.qty)])) }))
   );
   const { busy, error, setError, run } = useAction();
+  const people = useRpc<PoPerson[]>(isPo ? 'po_people' : null);
+  const me = people.data?.find((x) => x.me);
+  const [extra, setExtra] = useState({
+    received_date: po?.received_date || today(),
+    contract_due: s(po?.contract_due),
+    // NV kinh doanh: '' chưa có · 'TEN' gõ tên · còn lại là id tài khoản
+    sales: po?.sales ? po.sales.id || 'TEN' : '',
+    sales_name: po?.sales && !po.sales.id ? po.sales.name : '',
+    planner_user: s(po?.planner?.id),
+    directive: s(po?.directive),
+  });
+  const setX = (k: keyof typeof extra, v: string) => setExtra((x) => ({ ...x, [k]: v }));
+  // PO mới: CV kế hoạch mặc định là người nhập
+  const planner = extra.planner_user || (po ? '' : me?.id || '');
+  const planners = (people.data || []).filter((x) => x.planner || x.me || x.id === po?.planner?.id);
 
   const set = (k: keyof typeof head, v: string) => setHead((h) => ({ ...h, [k]: v }));
   const setLine = (key: number, k: keyof Line, v: string) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, [k]: v } : l)));
@@ -101,6 +117,12 @@ export function PoForm({
       if (isPo) {
         p.po_no = head.no;
         p.po_date = head.date;
+        p.received_date = extra.received_date;
+        p.contract_due = extra.contract_due;
+        p.sales_user = extra.sales === 'TEN' ? '' : extra.sales;
+        p.sales_name = extra.sales === 'TEN' ? extra.sales_name : '';
+        p.planner_user = planner;
+        p.directive = extra.directive;
         p.batches = chiaDot
           ? batches.map((b) => ({ id: b.id, due: b.due, note: b.note, lines: lines.map((l, idx) => ({ idx, qty: b.qty[l.key] || '' })).filter((x) => x.qty !== '') }))
           : null;
@@ -146,9 +168,19 @@ export function PoForm({
         <Field label={isPo ? 'Số PO (của khách)' : 'Số báo giá'} required>
           <input className={inputCls} value={head.no} onChange={(e) => set('no', e.target.value)} />
         </Field>
-        <Field label={isPo ? 'Ngày PO' : 'Ngày báo giá'} required>
+        <Field label={isPo ? 'Ngày đặt hàng (trên PO)' : 'Ngày báo giá'} required>
           <input type="date" className={inputCls} value={head.date} onChange={(e) => set('date', e.target.value)} />
         </Field>
+        {isPo && (
+          <>
+            <Field label="Ngày nhận PO">
+              <input type="date" className={inputCls} value={extra.received_date} onChange={(e) => setX('received_date', e.target.value)} />
+            </Field>
+            <Field label="Hạn giao theo hợp đồng" hint="Bỏ trống = hạn muộn nhất của hạng mục">
+              <input type="date" className={inputCls} value={extra.contract_due} onChange={(e) => setX('contract_due', e.target.value)} />
+            </Field>
+          </>
+        )}
         <Field label="Nhà máy đầu mối" required>
           <select className={inputCls} value={head.plant} onChange={(e) => set('plant', e.target.value)}>
             <option value="">— Chọn —</option>
@@ -179,6 +211,38 @@ export function PoForm({
           <input className={inputCls} value={head.note} onChange={(e) => set('note', e.target.value)} />
         </Field>
       </div>
+
+      {isPo && (
+        <div className="grid sm:grid-cols-3 gap-3">
+          <Field label="NV kinh doanh phụ trách">
+            <select className={inputCls} value={extra.sales} onChange={(e) => setX('sales', e.target.value)}>
+              <option value="">— Chọn —</option>
+              <option value="TEN">Người chưa có tài khoản (gõ tên)</option>
+              {people.data?.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {tenNguoiDung(x.msnv, x.name)}
+                </option>
+              ))}
+            </select>
+            {extra.sales === 'TEN' && (
+              <input className={`${inputCls} mt-1.5`} placeholder="Họ tên NV kinh doanh" maxLength={100} value={extra.sales_name} onChange={(e) => setX('sales_name', e.target.value)} />
+            )}
+          </Field>
+          <Field label="CV kế hoạch quản trị đơn hàng">
+            <select className={inputCls} value={planner} onChange={(e) => setX('planner_user', e.target.value)}>
+              <option value="">— Chọn —</option>
+              {planners.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {tenNguoiDung(x.msnv, x.name)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Chỉ đạo kế hoạch / lưu ý">
+            <textarea className={inputCls} rows={2} maxLength={1000} value={extra.directive} onChange={(e) => setX('directive', e.target.value)} />
+          </Field>
+        </div>
+      )}
 
       <datalist id="dh-dvt">
         {lists.data?.units.map((u) => (

@@ -138,7 +138,7 @@ do $$ declare p1 bigint := current_setting('test.p1')::bigint; l1 bigint; l2 big
   perform pg_temp.phai_loi(format('insert into public.lsx_po_line values (%L, %s, 1)', c, other), 'cùng một PO', 'trigger chặn ghi thẳng');
   r2 := public.lsx_create(jsonb_build_object('plant', 'TBCD', 'line', 'SMRM', 'kind', 'L', 'lines', jsonb_build_array(jsonb_build_object('line_id', l1, 'qty', 5))));
   assert jsonb_array_length(r2 -> 'warnings') = 1 and r2 -> 'warnings' ->> 0 like '%vượt số lượng PO%', 'cảnh báo vượt';
-  assert public.po_get(p1) ->> 'status' = 'DANG_SX', 'có LSX → đang sản xuất';
+  assert public.po_get(p1) ->> 'status' = 'CHUAN_BI', 'có LSX chưa quét → chuẩn bị';
   j := public.po_get(p1);
   perform pg_temp.phai_loi(format('select public.po_save(%L)', j || jsonb_build_object('batches', null,
      'lines', (select jsonb_agg(case when l ->> 'seq' = '1' then l || '{"qty":"3"}' else l end) from jsonb_array_elements(j -> 'lines') l))), 'Dừng / hủy LSX', 'giảm SL khi đã có LSX');
@@ -163,7 +163,7 @@ do $$ declare p1 bigint := current_setting('test.p1')::bigint; l1 bigint; d1 big
   n := (public.bbgh_save(base || jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', l1, 'qty', 7)))) ->> 'id')::bigint;
   perform pg_temp.phai_loi(format('select public.bbgh_save(%L)', base || jsonb_build_object('doc_no', 'TEST-BB-2',
      'lines', jsonb_build_array(jsonb_build_object('line_id', l1, 'qty', 4)))), 'vượt số còn lại', 'BBGH chờ duyệt vẫn giữ chỗ');
-  assert (public.po_get(p1) -> 'lines' -> 0 ->> 'delivered')::numeric = 0 and public.po_get(p1) ->> 'status' = 'DANG_SX', 'chưa duyệt không tính đã giao';
+  assert (public.po_get(p1) -> 'lines' -> 0 ->> 'delivered')::numeric = 0 and public.po_get(p1) ->> 'status' = 'CHUAN_BI', 'chưa duyệt không tính đã giao';
   perform pg_temp.phai_loi(format($q$select public.bbgh_step(%s, 'KT', true)$q$, n), 'tự kiểm tra', 'người lập tự kiểm tra');
   perform pg_temp.vai('99990014');
   perform pg_temp.phai_loi(format($q$select public.bbgh_step(%s, 'DUYET', true)$q$, n), 'phải kiểm tra trước', 'duyệt trước khi kiểm tra');
@@ -185,7 +185,7 @@ do $$ declare p1 bigint := current_setting('test.p1')::bigint; l1 bigint; d1 big
   assert (select sum(public.bb_done(id)) from public.po_line where po_id = p1) = 0, 'đã kiểm tra vẫn chưa tính';
   perform pg_temp.vai('99990014');
   perform public.bbgh_step(n, 'DUYET', true);
-  assert (public.po_get(p1) -> 'lines' -> 0 ->> 'delivered')::numeric = 6 and public.po_get(p1) ->> 'status' = 'DANG_GIAO', 'duyệt xong mới tính đã giao';
+  assert (public.po_get(p1) -> 'lines' -> 0 ->> 'delivered')::numeric = 6 and public.po_get(p1) ->> 'status' = 'GIAO_HANG', 'duyệt xong mới tính đã giao';
   perform pg_temp.vai('99990012');
   perform pg_temp.phai_loi(format('select public.bbgh_save(%L)', base || jsonb_build_object('id', n, 'lines', jsonb_build_array(jsonb_build_object('line_id', l1, 'qty', 1)))), 'không sửa được', 'duyệt xong khóa');
   perform pg_temp.phai_loi(format('select public.bbgh_cancel(%s)', n), 'khóa', 'duyệt xong không hủy');
@@ -307,6 +307,99 @@ do $$ declare p1 bigint := current_setting('test.p1')::bigint; l1 bigint; d1 big
   perform pg_temp.vai('99990015');
   perform pg_temp.phai_loi(format('select public.kh_ho_so(%s)', current_setting('test.k1')), 'quyền', 'không có po.x không xem hồ sơ khách');
   raise notice 'ĐẠT 9: BBGH nháp + vận chuyển; người liên hệ; hồ sơ khách 360°';
+end $$;
+
+-- 11. Vòng đời 6 giai đoạn, chỉnh tay, NM phối hợp, quyền xem tiền, bất cập, trường mới (0035)
+do $$ declare p bigint; l bigint; c text; it uuid; st text; j jsonb; n bigint; d bigint; me uuid; r jsonb; base jsonb;
+  steps jsonb := '["Cắt Laser THCK","Kho NMK","Hàn KCT TBCD"]';
+begin
+  perform pg_temp.vai('99990011');
+  me := auth.uid();
+  p := (public.po_save(jsonb_build_object('customer_id', current_setting('test.k1'), 'po_no', 'TEST-VD', 'po_date', pg_temp.d(-5), 'plant', 'TBCD',
+        'value_vnd', '987654321', 'sales_name', 'Người Chưa Có TK', 'directive', 'Làm gấp',
+        'lines', jsonb_build_array(jsonb_build_object('name', 'SP', 'qty', '4', 'unit', 'cái', 'price_vnd', '1000', 'due', pg_temp.d(20))))) ->> 'id')::bigint;
+  j := public.po_get(p);
+  assert j ->> 'status' = 'TIEP_NHAN', 'chưa có LSX → tiếp nhận';
+  assert j ->> 'received_date' = pg_temp.d(0) and j -> 'planner' ->> 'id' = me::text and j -> 'sales' ->> 'name' = 'Người Chưa Có TK'
+     and j -> 'sales' ->> 'id' is null and j ->> 'due' = pg_temp.d(20) and j ->> 'contract_due' is null, 'mặc định: ngày nhận, CV kế hoạch là người nhập, hạn lấy theo hạng mục';
+  perform pg_temp.phai_loi(format('select public.po_save(%L)', j || jsonb_build_object('batches', null, 'planner_user', (select id from public.profiles where email = '99990015@nhanvien.vn'))),
+    'chức danh', 'CV kế hoạch sai chức danh');
+  -- gắn lại tài khoản cho NV kinh doanh; không gửi trường thì giữ nguyên
+  perform public.po_save((j - 'directive') || jsonb_build_object('batches', null, 'sales_user', (select id from public.profiles where email = '99990015@nhanvien.vn'), 'sales_name', ''));
+  j := public.po_get(p);
+  assert j -> 'sales' ->> 'msnv' = '99990015' and j ->> 'directive' = 'Làm gấp', 'gắn lại tài khoản, giữ trường không gửi';
+  assert exists (select 1 from public.dh_log where ent = 'po' and ent_id = p and detail like '%NV kinh doanh:%'), 'nhật ký đổi người phụ trách';
+
+  select id into l from public.po_line where po_id = p;
+  perform pg_temp.vai('QTV');
+  c := public.lsx_create(jsonb_build_object('plant', 'TBCD', 'line', 'SMRM', 'kind', 'L', 'lines', jsonb_build_array(jsonb_build_object('line_id', l, 'qty', 4)))) ->> 'code';
+  assert public.po_get(p) ->> 'status' = 'CHUAN_BI', 'LSX chưa có chi tiết → chuẩn bị';
+  insert into public.items (lsx, po, item_no, part_code, part_name, qty_required, qty_per_product, steps, order_name)
+  values (c, 'TEST-VD', '1', 'TEST-CT', 'Chi tiết thử', 4, 1, steps, 'thử') returning id into it;
+  j := public.po_get(p);
+  assert j ->> 'status' = 'CHUAN_BI' and j -> 'co_plants' = '["NMK","THCK"]'::jsonb, 'NM phối hợp suy từ công đoạn, không gồm đầu mối: ' || (j ->> 'co_plants');
+  perform set_config('app.ho_skip', '', true);
+  perform public.save_scans(jsonb_build_array(jsonb_build_object('item_id', it, 'stage', 'Cắt Laser THCK', 'visit', 1, 'qty', 2)));
+  assert public.po_get(p) ->> 'status' = 'SAN_XUAT', 'đã quét → sản xuất';
+  raise notice 'ĐẠT 11a: tiếp nhận → chuẩn bị → sản xuất; NM phối hợp; người phụ trách';
+
+  -- chỉnh tay
+  perform pg_temp.vai('99990015');
+  perform pg_temp.phai_loi(format($q$select public.po_stage_set(%s, 'CHUAN_BI', 'x')$q$, p), 'quyền', 'không có po.s không chỉnh giai đoạn');
+  perform pg_temp.vai('99990011');
+  perform pg_temp.phai_loi(format($q$select public.po_stage_set(%s, 'CHUAN_BI', '  ')$q$, p), 'lý do', 'chỉnh tay phải có lý do');
+  perform public.po_stage_set(p, 'CHUAN_BI', 'Chờ vật tư bổ sung');
+  j := public.po_get(p);
+  assert j ->> 'status' = 'CHUAN_BI' and j ->> 'stage_auto' = 'SAN_XUAT' and not (j ->> 'stage_suggest')::boolean, 'chỉnh tay, dữ liệu chưa đổi thì chưa gợi ý';
+  assert exists (select 1 from public.dh_log where ent = 'po' and ent_id = p and action = 'Chỉnh tay giai đoạn' and detail like '%Chờ vật tư%' and by_id = me), 'nhật ký chỉnh tay';
+  perform pg_temp.vai('QTV');
+  foreach st in array array['Cắt Laser THCK', 'Kho NMK', 'Hàn KCT TBCD'] loop
+    perform set_config('app.ho_skip', '', true);
+    perform public.save_scans(jsonb_build_array(jsonb_build_object('item_id', it, 'stage', st, 'visit', 1,
+      'qty', case when st = 'Cắt Laser THCK' then 2 else 4 end)));
+  end loop;
+  perform pg_temp.vai('99990011');
+  j := public.po_get(p);
+  assert j ->> 'status' = 'CHUAN_BI' and j ->> 'stage_auto' = 'NGHIEM_THU' and (j ->> 'stage_suggest')::boolean, 'dữ liệu đổi → gợi ý quay về tự tính: ' || (j ->> 'stage_auto');
+  perform public.po_stage_set(p, null);
+  assert public.po_get(p) ->> 'status' = 'NGHIEM_THU', 'xong công đoạn cuối, chưa có BBGH → nghiệm thu';
+  raise notice 'ĐẠT 11b: chỉnh tay cần lý do, có nhật ký, gợi ý quay về; nghiệm thu';
+
+  select id into d from public.po_delivery where po_id = p limit 1;
+  insert into public.bb_note (doc_no, po_id, delivery_id, deliver_date, status, created_name) values ('TEST-VD-1', p, d, public.v8_today() - 1, 'DA_DUYET', 'thử') returning id into n;
+  insert into public.bb_note_line (note_id, po_line_id, qty) values (n, l, 1);
+  j := public.po_get(p);
+  assert j ->> 'status' = 'GIAO_HANG' and j ->> 'done_date' is null, 'giao một phần → đang giao';
+  insert into public.bb_note (doc_no, po_id, delivery_id, deliver_date, status, created_name) values ('TEST-VD-2', p, d, public.v8_today(), 'DA_DUYET', 'thử') returning id into n;
+  insert into public.bb_note_line (note_id, po_line_id, qty) values (n, l, 3);
+  j := public.po_get(p);
+  assert j ->> 'status' = 'HOAN_THANH' and j ->> 'done_date' = pg_temp.d(0) and j -> 'stage_dates' ->> 'GIAO_HANG' = pg_temp.d(-1)
+     and j -> 'stage_dates' ->> 'HOAN_THANH' = pg_temp.d(0) and j -> 'stage_dates' ? 'SAN_XUAT', 'giao đủ → hoàn thành, ngày giao thực tế, ngày vào giai đoạn';
+  raise notice 'ĐẠT 11c: đang giao → hoàn thành, ngày giao thực tế';
+
+  -- bất cập
+  n := (public.po_risk_save(jsonb_build_object('po_id', p, 'content', 'Thiếu vật tư', 'level', 'CAO', 'owner_name', 'Anh Ba', 'due', pg_temp.d(3))) ->> 'id')::bigint;
+  assert (public.po_get(p) ->> 'n_risk_open')::int = 1, 'đếm bất cập mở';
+  perform public.po_risk_save(jsonb_build_object('id', n, 'content', 'Thiếu vật tư', 'status', 'XONG'));
+  assert (public.po_get(p) ->> 'n_risk_open')::int = 0 and jsonb_array_length(public.po_get(p) -> 'risks') = 1, 'đã xong không tính là mở';
+  -- quyền xem tiền: danh sách và chi tiết
+  perform pg_temp.vai('99990012');
+  j := public.po_get(p);
+  r := public.po_list('{}');
+  assert not (j ->> 'can_gia')::boolean and j ->> 'value_vnd' is null and j ->> 'input_vnd' is null and j -> 'lines' -> 0 ->> 'price_vnd' is null
+     and not (r ->> 'can_gia')::boolean and j::text !~ '987654321' and r::text !~ '987654321', 'không có po.gia không thấy giá trị';
+  perform pg_temp.phai_loi(format('select public.po_risk_save(%L)', jsonb_build_object('po_id', p, 'content', 'x')), 'quyền', 'không có po.t / po.s không ghi bất cập');
+  raise notice 'ĐẠT 11d: bất cập; ẩn giá trị ở danh sách và chi tiết';
+
+  -- nhập Excel trường mới
+  perform pg_temp.vai('99990011');
+  base := jsonb_build_object('customer_code', 'TEST-K1', 'po_date', '01/12/2026', 'plant', 'TBCD', 'unit', 'cái', 'line_no', '1', 'name', 'A', 'qty', '1', 'due', '15/02/2027');
+  r := public.po_import(jsonb_build_array(base || '{"r":2,"po_no":"TEST-N1","received_date":"03/12/2026","contract_due":"28/02/2027","sales":"99990015","planner":"99990011","directive":"Chỉ đạo thử"}',
+        base || '{"r":3,"po_no":"TEST-N2","sales":"Chị Tư"}', base || '{"r":4,"po_no":"TEST-N3","sales":"88887777"}', base || '{"r":5,"po_no":"TEST-N4","planner":"99990015"}'), false, true);
+  assert (r ->> 'saved_po')::int = 2 and r -> 'errors' ? '4' and r -> 'errors' ? '5', 'nhập trường mới: ' || r::text;
+  assert exists (select 1 from public.po where po_no = 'TEST-N1' and received_date = '2026-12-03' and contract_due = '2027-02-28' and directive = 'Chỉ đạo thử'
+      and sales_user is not null and planner_user = auth.uid()) and exists (select 1 from public.po where po_no = 'TEST-N2' and sales_name = 'Chị Tư' and planner_user = auth.uid()), 'lưu đúng';
+  raise notice 'ĐẠT 11e: nhập Excel các trường mới';
 end $$;
 
 -- 10. Mã tự đặt, nhiều người liên hệ khi thêm khách, cờ demo, xóa dữ liệu demo

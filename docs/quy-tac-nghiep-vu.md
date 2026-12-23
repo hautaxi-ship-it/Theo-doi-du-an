@@ -347,6 +347,7 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
 | File BOM_DEMO / BOM_DEMO_OK.xlsx, dữ liệu mẫu 10 PO trong `mock-data.ts` | Seed SQL trên Supabase thử nghiệm |
 | Giữ dữ liệu Firestore cũ, gắn nhãn "kiểu cũ" | Bỏ Firebase; dữ liệu Firestore không chuyển |
 | Chặn nhảy cóc công đoạn; bước nhận hàng từ nhà máy khác / bên ngoài / THCK ↔ Xưởng Dân dụng không quét thẳng, phải nhận qua Chuyển giao; chặn hoàn tác làm công đoạn trước ít hơn công đoạn sau (0029, Mốc 2) | Giống hệt hệ thống cũ: không chặn nhảy cóc, bước trước tự bù theo công đoạn sau, mọi bước quét thẳng được, chặn vượt SL/ĐH theo số báo thật; hoàn tác như cũ (mục 6a, chốt 23/12/2026, 0030) |
+| Trạng thái PO 4 bước: Tiếp nhận → Đang sản xuất → Đang giao → Hoàn thành (Mốc 4, 0032) | **Vòng đời 6 giai đoạn**, tự tính từ dữ liệu, chỉnh tay được kèm lý do (mục 10.8, chốt 23/12/2026, 0035) |
 | Khối "TCT Thiết bị Cơ khí Dân dụng" là mã công đoạn riêng `THCK.DD_*` trong `process-stages.ts` | Vẫn thuộc THCK, đặt là **Xưởng Dân dụng** (`DD`), dùng công đoạn trong danh mục chung; chuyển với THCK không lập IO (mục 1, chốt 22/12/2026) |
 
 ## 10. Quản trị đơn hàng (phân hệ 1; chốt 23/12/2026)
@@ -412,10 +413,24 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
 - Dùng **chung một mô hình BBGH** với BBGH nội bộ của IO (phân hệ 4), phân biệt bằng loại "giao khách" / "giao nội bộ". Mốc 4 ký 3 bước ngay trong phần mềm; khi làm E-Sign dùng chung thì chuyển sang E-Sign.
 - Số đã làm xong ở công đoạn cuối (phân hệ Tiến độ) chỉ để **gợi ý "sẵn sàng giao"**, không tính là đã giao.
 
-### 10.8. Trạng thái PO
-- Tự tính: **Tiếp nhận → Đang sản xuất → Đang giao → Hoàn thành**.
-- "Tạm dừng", "Hủy" chọn tay, bắt buộc lý do.
-- Trễ hạn là cảnh báo, không phải trạng thái.
+### 10.8. Vòng đời PO 6 giai đoạn (chốt 23/12/2026, migration 0035)
+**Tiếp nhận PO → Chuẩn bị KT & Vật tư → Đang sản xuất → Nghiệm thu / Đóng gói → Đang giao hàng → Hoàn thành**, cộng "Tạm dừng", "Hủy".
+
+Tự xác định từ dữ liệu thật, xét từ dưới lên (điều kiện đầu tiên đúng thì lấy):
+
+| Giai đoạn | Điều kiện |
+|---|---|
+| Hoàn thành | Giao đủ mọi hạng mục (BBGH đã duyệt) |
+| Đang giao hàng | Có BBGH đã duyệt nhưng chưa giao đủ |
+| Nghiệm thu / Đóng gói | Mọi LSX của PO (không hủy) đều có chi tiết, và mọi chi tiết đã đủ số lượng ở công đoạn cuối |
+| Đang sản xuất | Đã có ít nhất một lần quét tiến độ trên chi tiết của PO |
+| Chuẩn bị KT & Vật tư | Đã có LSX nhưng chưa có lần quét nào |
+| Tiếp nhận PO | Chưa có LSX |
+
+- Người có quyền **`po.s`** được **chỉnh tay giai đoạn**, bắt buộc lý do, ghi nhật ký. Khi dữ liệu thay đổi làm giai đoạn tự tính khác lúc chỉnh thì phần mềm **gợi ý quay về giai đoạn tự tính** (không tự đổi).
+- "Tạm dừng", "Hủy" chọn tay, bắt buộc lý do; khi đó hiện thay cho giai đoạn.
+- Ngày vào giai đoạn: ngày nhận PO, ngày lập LSX đầu tiên, lần quét đầu tiên, lần quét cuối cùng khi đã xong, BBGH duyệt đầu tiên, BBGH duyệt cuối cùng khi giao đủ; giai đoạn chỉnh tay lấy ngày chỉnh.
+- Trễ hạn là cảnh báo, không phải giai đoạn.
 
 ### 10.9. Sửa PO khi đã có LSX
 - Mọi lần sửa ghi nhật ký.
@@ -442,3 +457,19 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
 
 ### 10.14. Trao đổi với khách
 - Ghi chú theo PO, có người và ngày.
+
+### 10.15. Ngày, người phụ trách, chỉ đạo của PO (chốt 23/12/2026, migration 0035)
+- **Ngày đặt hàng** (ngày ghi trên PO của khách, bắt buộc) và **Ngày nhận PO** (mặc định hôm nhập).
+- **Hạn giao theo hợp đồng** (cấp PO, không bắt buộc; bỏ trống thì hiện hạn muộn nhất của hạng mục). Hạn từng đợt giữ như cũ; cảnh báo trễ vẫn tính theo đợt.
+- **Ngày giao thực tế** tự lấy: ngày giao của BBGH đã duyệt cuối cùng khi đã giao đủ. Không nhập tay.
+- **NV kinh doanh phụ trách:** chọn từ Nhân sự, hoặc gõ tên nếu người đó chưa có tài khoản; sau này sửa PO để gắn lại tài khoản.
+- **CV kế hoạch quản trị đơn hàng phụ trách:** chọn từ Nhân sự có chức danh "CV kế hoạch quản trị đơn hàng"; mặc định là người nhập PO.
+- **Chỉ đạo kế hoạch / lưu ý:** văn bản ngắn, tối đa 1.000 ký tự.
+- File Excel mẫu có đủ các cột này; NV kinh doanh ghi MSNV hoặc tên, CV kế hoạch ghi MSNV.
+
+### 10.16. Nhà máy phối hợp
+- Suy ra từ trình tự công đoạn của các chi tiết trong các LSX của PO: mọi nhà máy xuất hiện trong trình tự, trừ nhà máy đầu mối. Không nhập tay.
+
+### 10.17. Bất cập & Rủi ro của PO
+- Mỗi vấn đề: nội dung, mức độ (Thấp / Trung bình / Cao), người xử lý (chọn từ Nhân sự hoặc gõ tên), hạn xử lý, trạng thái (Mở / Đang xử lý / Đã xong), ghi chú.
+- Người có quyền lập hoặc sửa PO (`po.t`, `po.s`) ghi và cập nhật; không xóa, đóng bằng trạng thái "Đã xong". Mọi lần ghi có nhật ký.

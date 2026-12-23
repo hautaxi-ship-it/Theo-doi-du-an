@@ -125,7 +125,7 @@ function BbDetail({ id, onClose, onChanged, onEdit }: { id: number; onClose: () 
           <Card className="p-3 grid sm:grid-cols-2 gap-1.5 text-xs">
             <div>
               PO:{' '}
-              <a className="text-blue-700 font-semibold" href={`/po?id=${n.po_id}`}>
+              <a className="text-blue-700 font-semibold" href={`/po/${n.po_id}`}>
                 {n.po_no}
               </a>
             </div>

@@ -3,20 +3,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, FileText, Link2, Trash2, Upload } from 'lucide-react';
 import { StatusChip, type Step, type Tone } from '@/components/chung/badges';
-import { Empty, ErrorBox, btnSecondary, inputCls } from '@/components/common/ui';
+import { Empty, ErrorBox, btnSecondary, fmtNum, inputCls } from '@/components/common/ui';
 import { moTep, taiTep, xoaHoSo } from '@/lib/dh-files';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
-import type { BbRow, BbStatus, DelayLevel, DhFile, DhLog, KhAttrs, KhNode, PoStatus, QuoteStatus } from '@/types';
+import { tenNguoiDung } from '@/lib/msnv';
+import type { BbRow, BbStatus, DelayLevel, DhFile, DhLog, KhAttrs, KhNode, PoNguoi, PoStage, PoStatus, QuoteStatus } from '@/types';
 
 export const th = 'px-3 py-2 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap';
 export const td = 'px-3 py-2 text-xs text-slate-700 align-top';
 export const PLANTS = ['THCK', 'NMK', 'TBCD'];
 
+export const PO_STAGES: PoStage[] = ['TIEP_NHAN', 'CHUAN_BI', 'SAN_XUAT', 'NGHIEM_THU', 'GIAO_HANG', 'HOAN_THANH'];
 export const PO_STATUS: Record<PoStatus, [string, Tone]> = {
-  TIEP_NHAN: ['Tiếp nhận', 'xam'],
-  DANG_SX: ['Đang sản xuất', 'xanh'],
-  DANG_GIAO: ['Đang giao', 'xanh'],
+  TIEP_NHAN: ['Tiếp nhận PO', 'xam'],
+  CHUAN_BI: ['Chuẩn bị KT & Vật tư', 'xanh'],
+  SAN_XUAT: ['Đang sản xuất', 'xanh'],
+  NGHIEM_THU: ['Nghiệm thu / Đóng gói', 'xanh'],
+  GIAO_HANG: ['Đang giao hàng', 'xanh'],
   HOAN_THANH: ['Hoàn thành', 'xong'],
   TAM_DUNG: ['Tạm dừng', 'cam'],
   HUY: ['Hủy', 'mo'],
@@ -46,6 +50,18 @@ export function StatusBadge<K extends string>({ map, value }: { map: Record<K, [
   if (!value) return null;
   return <StatusChip tone={map[value][1]}>{map[value][0]}</StatusChip>;
 }
+
+/** Phân cấp khách: Xuất khẩu / Trong nước / Nội bộ THACO, kèm thị trường / miền / tập đoàn (suy từ cây khách hàng) */
+export function phanCap(a: KhAttrs): { label: string; tone: Tone; sub: string } {
+  if (a.thaco) return { label: 'Nội bộ THACO', tone: 'cam', sub: a.tap_doan || '' };
+  if (a.xk) return { label: 'Xuất khẩu', tone: 'xanh', sub: a.thi_truong || '' };
+  if (a.xk === false) return { label: 'Trong nước', tone: 'xong', sub: a.mien || '' };
+  return { label: 'Chưa phân loại', tone: 'xam', sub: '' };
+}
+export const tenPhuTrach = (n: PoNguoi | null | undefined) => (n ? tenNguoiDung(n.msnv, n.name) : '—');
+export const soLuong = (units: { unit: string; qty: number }[]) => units.map((u) => `${fmtNum(u.qty, 2)} ${u.unit}`).join(' + ');
+/** Màu tiến độ: dưới 30% đỏ, 30–79% cam, từ 80% xanh */
+export const mauPct = (p: number) => (p < 30 ? { chu: 'text-rose-600', nen: 'bg-rose-500' } : p < 80 ? { chu: 'text-amber-600', nen: 'bg-amber-500' } : { chu: 'text-emerald-600', nen: 'bg-emerald-500' });
 
 /** Các bước Lập → Kiểm tra → Duyệt của một BBGH */
 export function bbSteps(n: BbRow): Step[] {

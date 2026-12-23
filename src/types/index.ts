@@ -416,7 +416,35 @@ export interface OvwStats {
 // ---------------------------------------------------------------------------------------------------------------------
 // Quản trị đơn hàng (0032). Số tiền = null khi người dùng không có quyền po.gia (máy chủ không trả).
 // ---------------------------------------------------------------------------------------------------------------------
-export type PoStatus = 'TIEP_NHAN' | 'DANG_SX' | 'DANG_GIAO' | 'HOAN_THANH' | 'TAM_DUNG' | 'HUY';
+/** Giai đoạn vòng đời PO (mục 10.8) */
+export type PoStage = 'TIEP_NHAN' | 'CHUAN_BI' | 'SAN_XUAT' | 'NGHIEM_THU' | 'GIAO_HANG' | 'HOAN_THANH';
+export type PoStatus = PoStage | 'TAM_DUNG' | 'HUY';
+/** Người phụ trách: id rỗng khi chỉ gõ tên (chưa có tài khoản) */
+export interface PoNguoi {
+  id: string | null;
+  msnv: string | null;
+  name: string;
+}
+export interface PoPerson {
+  id: string;
+  msnv: string;
+  name: string;
+  planner: boolean;
+  me: boolean;
+}
+export type RiskLevel = 'THAP' | 'TB' | 'CAO';
+export type RiskStatus = 'MO' | 'DANG_XL' | 'XONG';
+export interface PoRisk {
+  id: number;
+  content: string;
+  level: RiskLevel;
+  owner: PoNguoi | null;
+  due: string | null;
+  status: RiskStatus;
+  note: string | null;
+  at: string;
+  by_name: string | null;
+}
 export type DelayLevel = 'TRE' | 'NGUY_CO' | 'DUNG' | 'HOAN_THANH';
 export type BbStatus = 'NHAP' | 'CHO_KT' | 'CHO_DUYET' | 'DA_DUYET' | 'TRA_LAI' | 'HUY';
 export type QuoteStatus = 'NHAP' | 'DA_GUI' | 'CHAP_NHAN' | 'TU_CHOI';
@@ -511,6 +539,21 @@ export interface PoRow {
   n_on_time: number;
   value_usd: number | null;
   value_vnd: number | null;
+  stage: PoStage;
+  stage_auto: PoStage;
+  stage_manual: PoStage | null;
+  received_date: string;
+  contract_due: string | null;
+  /** hạn giao hiển thị: theo hợp đồng, không có thì hạn muộn nhất của hạng mục */
+  due: string | null;
+  done_date: string | null;
+  sales: PoNguoi | null;
+  planner: PoNguoi | null;
+  directive: string | null;
+  units: { unit: string; qty: number }[];
+  main_line: string | null;
+  lsx_n: { n: number; l: number; m: number; f: number };
+  n_risk_open: number;
 }
 export interface PoLine {
   id: number;
@@ -559,7 +602,25 @@ export interface PoDetailData extends PoRow {
   input_vnd: number | null;
   lines: PoLine[];
   batches: PoBatch[];
-  lsx: { code: string; kind: string; src: string; status: string; order_name: string | null; pct: number; lines: { line_id: number; qty: number }[] }[];
+  stage_reason: string | null;
+  stage_at: string | null;
+  stage_by_name: string | null;
+  stage_suggest: boolean;
+  stage_dates: Partial<Record<PoStage, string>>;
+  co_plants: string[];
+  risks: PoRisk[];
+  lsx: {
+    code: string;
+    kind: string;
+    src: string;
+    status: string;
+    order_name: string | null;
+    plant: string;
+    pct: number;
+    n_items: number;
+    late: boolean;
+    lines: { line_id: number; qty: number }[];
+  }[];
   notes: { id: number; doc_no: string; status: BbStatus; deliver_date: string; qty: number; created_name: string | null }[];
   comms: { id: number; content: string; at: string; by_name: string | null }[];
   files: DhFile[];

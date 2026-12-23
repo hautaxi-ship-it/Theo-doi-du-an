@@ -315,7 +315,7 @@ export function TongQuanDonHangView() {
                   {t.open.map((r) => (
                     <tr key={r.id} className="border-b border-slate-100">
                       <td className={td}>
-                        <a className="text-blue-700 font-bold" href={`/po?id=${r.id}`}>
+                        <a className="text-blue-700 font-bold" href={`/po/${r.id}`}>
                           {r.po_no}
                         </a>
                       </td>

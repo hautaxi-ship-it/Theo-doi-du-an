@@ -136,20 +136,23 @@ export function Tabs<T extends string>({
   tabs,
   value,
   onChange,
+  cuon,
 }: {
   tabs: { id: T; label: string; count?: number }[];
   value: T;
   onChange: (id: T) => void;
+  /** một hàng, cuộn ngang (nhiều tab) */
+  cuon?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 mb-4">
+    <div className={cn('flex gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 mb-4', cuon ? 'overflow-x-auto' : 'flex-wrap')}>
       {tabs.map((t) => (
         <button
           key={t.id}
           type="button"
           onClick={() => onChange(t.id)}
           className={cn(
-            'px-3 py-1.5 text-xs font-bold rounded-lg transition flex items-center gap-1.5',
+            'px-3 py-1.5 text-xs font-bold rounded-lg transition flex items-center gap-1.5 whitespace-nowrap',
             value === t.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'
           )}
         >

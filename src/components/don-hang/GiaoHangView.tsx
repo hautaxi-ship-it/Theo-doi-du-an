@@ -174,7 +174,7 @@ export function GiaoHangView() {
       value: (r) => `${r.po_no} · ${r.customer_name}`,
       cell: (r) => (
         <>
-          <a className="text-blue-700 font-bold" href={`/po?id=${r.po_id}`}>
+          <a className="text-blue-700 font-bold" href={`/po/${r.po_id}`}>
             {r.po_no}
           </a>
           <div className="text-[11px] text-slate-400">{r.customer_name}</div>
@@ -299,7 +299,7 @@ export function GiaoHangView() {
                     </div>
                     {trong.length === 0 && <div className="text-[11px] text-slate-300">—</div>}
                     {trong.map((r) => (
-                      <a key={r.id} href={`/po?id=${r.po_id}`} className={cn('block border rounded-md px-1.5 py-1 mb-1 text-[11px] leading-tight', MAU[tinhTrang(r)])}>
+                      <a key={r.id} href={`/po/${r.po_id}`} className={cn('block border rounded-md px-1.5 py-1 mb-1 text-[11px] leading-tight', MAU[tinhTrang(r)])}>
                         <b className="block truncate">{r.po_no}</b>
                         <span className="block truncate">{r.customer_name}</span>
                         <span>
@@ -342,7 +342,7 @@ export function GiaoHangView() {
                       .map((r, i) => (
                         <a
                           key={r.id}
-                          href={`/po?id=${r.po_id}`}
+                          href={`/po/${r.po_id}`}
                           title={`${r.po_no} · đợt ${r.no} · hạn ${fmtDate(r.due)} · đã giao ${fmtNum(r.delivered, 2)}/${fmtNum(r.qty, 2)}`}
                           className={cn('absolute -translate-x-1/2 border rounded px-1 text-[9px] font-bold whitespace-nowrap', MAU[tinhTrang(r)], i % 2 ? 'top-6' : 'top-1')}
                           style={{ left: viTri(r.due) }}
