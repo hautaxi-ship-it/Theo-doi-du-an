@@ -27,3 +27,10 @@ Thứ tự này dựa trên dòng "Chạy SAU …" ghi trong từng file: v7_1 c
   - giữ dòng kiểm quyền `perm_need(...)` ở đầu mọi hàm được dựng lại. Bỏ dòng này đồng nghĩa với mở quyền cho mọi người.
 - **Thư mục `migrations/`:** chỉ chứa file bản vá `.sql`. `kiem_tra.sql` để riêng ở thư mục `supabase/`.
 - **Thư mục `seed/` (sẽ có từ Mốc 1):** dữ liệu demo, chỉ dùng cho Supabase thử nghiệm. Tuyệt đối không chạy trên máy chủ thật.
+
+## Chạy tự động bằng script
+
+Lệnh `node scripts/chay-sql.mjs` chạy các file từ bước 2 đến bước 5. Script không chạy file 01.
+- Kết nối tới Supabase thử nghiệm qua Session pooler. Mật khẩu lấy từ `SUPABASE_DB_PASSWORD` trong `.env.local` và không bao giờ được in ra.
+- Nếu gặp lỗi, script dừng ngay. Thêm `--tu 0007` để chạy tiếp từ file có tên chứa `0007`.
+- Ngày 23/12/2026 đã chạy trên `ke-hoach-sx-dev`. Mọi file đều thành công. `kiem_tra.sql` có 92 dòng OK và 1 dòng THIẾU; dòng THIẾU là "Hạng mục LSX", đúng như dự kiến khi project còn trống.
