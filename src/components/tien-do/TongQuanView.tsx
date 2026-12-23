@@ -128,7 +128,7 @@ export function TongQuanView() {
                     <XAxis dataKey="n" tick={{ fontSize: 10 }} interval={1} />
                     <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
                     <Tooltip formatter={(v: number) => [fmtNum(v), 'Số lượng']} labelFormatter={(l) => `Ngày ${l}`} />
-                    <Bar dataKey="q" fill="#2563eb" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="q" fill="rgb(var(--acc-600))" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

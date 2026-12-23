@@ -4,6 +4,7 @@
 
 /* =====================================================================================================================
  * MÀU GIAO DIỆN — khai báo MỘT CHỖ. Đổi màu chỉ sửa ở đây, không sửa từng màn hình.
+ *   Thanh menu dọc (--sb-*) cùng kiểu ở cả 3 giao diện: nền xanh THACO #00529C, chữ trắng.
  *   3 giao diện: theme-xanh-nhat (mặc định), theme-sang (trắng xám trung tính), theme-toi (tối).
  *   tailwind.config.ts trỏ dải màu `blue-*` (màu nhấn) vào --acc-*, `slate-*` (trung tính) vào --neu-*  (giá trị: "R G B").
  *   Màu trạng thái giữ cố định theo Tailwind: emerald = xong, amber = đang làm / sắp trễ, rose = trễ.
@@ -13,17 +14,17 @@
 :root,
 html.theme-xanh-nhat {
   /* Màu nhấn: xanh dương #2F80ED */
-  --acc-50: 234 243 252;
-  --acc-100: 213 231 250;
-  --acc-200: 174 207 245;
-  --acc-300: 127 178 239;
-  --acc-400: 83 152 239;
-  --acc-500: 59 139 240;
-  --acc-600: 47 128 237;
-  --acc-700: 31 103 201;
-  --acc-800: 26 82 160;
-  --acc-900: 23 63 120;
-  --acc-950: 15 42 80;
+  --acc-50: 230 240 250;
+  --acc-100: 204 224 243;
+  --acc-200: 153 189 225;
+  --acc-300: 102 151 204;
+  --acc-400: 51 117 181;
+  --acc-500: 20 98 170;
+  --acc-600: 0 82 156;
+  --acc-700: 0 68 130;
+  --acc-800: 0 56 107;
+  --acc-900: 0 44 84;
+  --acc-950: 0 30 58;
   /* Trung tính: xám xanh, chữ đậm đủ tương phản trên nền trắng */
   --neu-50: 245 249 254;
   --neu-100: 234 241 250;
@@ -47,15 +48,17 @@ html.theme-xanh-nhat {
   --header-line: #d6e2f0;
   --header-fg: #111f34;
 
-  --sb-bg: #eaf3fc;
-  --sb-fg: #12355e;
-  --sb-muted: #4a6688;
-  --sb-hover: #d8e8f9;
-  --sb-open: #f4f9fe;
-  --sb-active: #2f80ed;
-  --sb-active-fg: #ffffff;
-  --sb-line: #cfe0f3;
-  --sb-card: #ffffff;
+  /* Thanh menu dọc: nền xanh THACO, chữ trắng */
+  --sb-bg: #00529c;
+  --sb-fg: #ffffff;
+  --sb-muted: rgba(255, 255, 255, 0.85);
+  --sb-hover: rgba(255, 255, 255, 0.1);
+  --sb-open: rgba(255, 255, 255, 0.05);
+  --sb-active: #ffffff;
+  --sb-active-fg: #00529c;
+  --sb-line: rgba(255, 255, 255, 0.18);
+  --sb-card: rgba(255, 255, 255, 0.12);
+  --sb-mark: #ffffff;
 
   --brand: #0a3d78;
   --brand-accent: #c8102e;
@@ -69,8 +72,8 @@ html.theme-xanh-nhat {
   --plant-nmk: #7e3fbf;
   --plant-nmk-soft: #dcc6f5;
 
-  --theme-accent: #2f80ed;
-  --theme-accent-hover: #1f67c9;
+  --theme-accent: #00529c;
+  --theme-accent-hover: #00447f;
   --scroll-track: #eaf1fa;
   --scroll-thumb: #b9c9dd;
   --radius: 0.5rem;
@@ -78,17 +81,17 @@ html.theme-xanh-nhat {
 
 /* ---------- 2. Sáng (trắng xám trung tính) ---------- */
 html.theme-sang {
-  --acc-50: 236 244 253;
-  --acc-100: 216 232 251;
-  --acc-200: 178 210 247;
-  --acc-300: 127 178 239;
-  --acc-400: 83 152 239;
-  --acc-500: 59 139 240;
-  --acc-600: 47 128 237;
-  --acc-700: 31 103 201;
-  --acc-800: 26 82 160;
-  --acc-900: 23 63 120;
-  --acc-950: 15 42 80;
+  --acc-50: 230 240 250;
+  --acc-100: 204 224 243;
+  --acc-200: 153 189 225;
+  --acc-300: 102 151 204;
+  --acc-400: 51 117 181;
+  --acc-500: 20 98 170;
+  --acc-600: 0 82 156;
+  --acc-700: 0 68 130;
+  --acc-800: 0 56 107;
+  --acc-900: 0 44 84;
+  --acc-950: 0 30 58;
   --neu-50: 249 249 250;
   --neu-100: 243 243 245;
   --neu-200: 228 228 232;
@@ -111,15 +114,17 @@ html.theme-sang {
   --header-line: #e4e4e8;
   --header-fg: #18181c;
 
-  --sb-bg: #ffffff;
-  --sb-fg: #27272c;
-  --sb-muted: #63636c;
-  --sb-hover: #f0f0f2;
-  --sb-open: #f8f8f9;
-  --sb-active: #2f80ed;
-  --sb-active-fg: #ffffff;
-  --sb-line: #e4e4e8;
-  --sb-card: #f6f6f7;
+  /* Thanh menu dọc: nền xanh THACO, chữ trắng */
+  --sb-bg: #00529c;
+  --sb-fg: #ffffff;
+  --sb-muted: rgba(255, 255, 255, 0.85);
+  --sb-hover: rgba(255, 255, 255, 0.1);
+  --sb-open: rgba(255, 255, 255, 0.05);
+  --sb-active: #ffffff;
+  --sb-active-fg: #00529c;
+  --sb-line: rgba(255, 255, 255, 0.18);
+  --sb-card: rgba(255, 255, 255, 0.12);
+  --sb-mark: #ffffff;
 
   --brand: #0a3d78;
   --brand-accent: #c8102e;
@@ -132,8 +137,8 @@ html.theme-sang {
   --plant-nmk: #7e3fbf;
   --plant-nmk-soft: #dcc6f5;
 
-  --theme-accent: #2f80ed;
-  --theme-accent-hover: #1f67c9;
+  --theme-accent: #00529c;
+  --theme-accent-hover: #00447f;
   --scroll-track: #f3f3f5;
   --scroll-thumb: #d2d2d8;
 }
@@ -141,17 +146,17 @@ html.theme-sang {
 /* ---------- 3. Tối ---------- */
 /* Trung tính giữ dải slate chuẩn; các mảng sáng được đổi bằng luật ghi đè phía dưới (như bản trước). */
 html.theme-toi {
-  --acc-50: 239 246 255;
-  --acc-100: 219 234 254;
-  --acc-200: 191 219 254;
-  --acc-300: 147 197 253;
-  --acc-400: 96 165 250;
-  --acc-500: 59 130 246;
-  --acc-600: 47 128 237;
-  --acc-700: 29 78 216;
-  --acc-800: 30 64 175;
-  --acc-900: 30 58 138;
-  --acc-950: 23 37 84;
+  --acc-50: 230 240 250;
+  --acc-100: 204 224 243;
+  --acc-200: 160 196 232;
+  --acc-300: 120 170 225;
+  --acc-400: 80 145 215;
+  --acc-500: 40 115 195;
+  --acc-600: 22 100 182;
+  --acc-700: 0 82 156;
+  --acc-800: 0 68 130;
+  --acc-900: 0 52 100;
+  --acc-950: 0 34 66;
   --neu-50: 248 250 252;
   --neu-100: 241 245 249;
   --neu-200: 226 232 240;
@@ -174,15 +179,17 @@ html.theme-toi {
   --header-line: #1e293b;
   --header-fg: #f8fafc;
 
-  --sb-bg: #090e1a;
-  --sb-fg: #e2e8f0;
-  --sb-muted: #94a3b8;
-  --sb-hover: rgba(255, 255, 255, 0.08);
-  --sb-open: rgba(255, 255, 255, 0.04);
-  --sb-active: #2f80ed;
-  --sb-active-fg: #ffffff;
-  --sb-line: #1e293b;
-  --sb-card: #111a2e;
+  /* Thanh menu dọc: nền xanh THACO đậm hơn cho giao diện Tối, chữ trắng */
+  --sb-bg: #0a2b4e;
+  --sb-fg: #ffffff;
+  --sb-muted: rgba(255, 255, 255, 0.85);
+  --sb-hover: rgba(255, 255, 255, 0.1);
+  --sb-open: rgba(255, 255, 255, 0.05);
+  --sb-active: #ffffff;
+  --sb-active-fg: #0a2b4e;
+  --sb-line: rgba(255, 255, 255, 0.18);
+  --sb-card: rgba(255, 255, 255, 0.12);
+  --sb-mark: #ffffff;
 
   --brand: #e2ecfa;
   --brand-accent: #ff6b7f;
@@ -195,8 +202,8 @@ html.theme-toi {
   --plant-nmk: #c084fc;
   --plant-nmk-soft: #6b21a8;
 
-  --theme-accent: #2f80ed;
-  --theme-accent-hover: #1f67c9;
+  --theme-accent: #1664b6;
+  --theme-accent-hover: #00529c;
   --scroll-track: #111a2e;
   --scroll-thumb: #334155;
 }
@@ -225,6 +232,17 @@ header.thaco-header {
 
 .thaco-btn-primary:hover {
   background-color: var(--theme-accent-hover) !important;
+}
+
+/* Thanh menu dọc + ngăn kéo điện thoại: nền đặc, không phụ thuộc lớp Tailwind */
+.app-sb {
+  background-color: var(--sb-bg);
+  color: var(--sb-fg);
+}
+
+.app-sb-overlay {
+  background-color: rgba(2, 10, 24, 0.55);
+  backdrop-filter: blur(2px);
 }
 
 /* ---------- Giao diện Tối: đổi các mảng sáng ---------- */

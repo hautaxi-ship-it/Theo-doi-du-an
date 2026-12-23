@@ -37,9 +37,9 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-page flex flex-col lg:flex-row">
-      <div className="lg:w-[46%] bg-sb text-sb-fg border-b lg:border-b-0 lg:border-r border-sb-line p-6 sm:p-8 lg:p-12 flex flex-col justify-between relative overflow-hidden">
+      <div className="app-sb lg:w-[46%] bg-sb text-sb-fg border-b lg:border-b-0 lg:border-r border-sb-line p-6 sm:p-8 lg:p-12 flex flex-col justify-between relative overflow-hidden">
         <div className="relative z-10 space-y-8">
-          <ThacoLogo />
+          <ThacoLogo variant="light" />
           <div className="space-y-4 pt-4 lg:pt-10">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-blue-200 text-blue-700 text-xs font-semibold">
               <Factory className="w-3.5 h-3.5" />
@@ -53,11 +53,11 @@ export default function LoginPage() {
         </div>
         <div className="relative z-10 mt-8 pt-6 border-t border-sb-line grid grid-cols-3 gap-2 sm:gap-3">
           {[
-            ['THCK', 'text-plant-thck border-t-plant-thck-soft', 'Cơ khí'],
-            ['TBCD', 'text-plant-tbcd border-t-plant-tbcd-soft', 'Thiết bị chuyên dụng'],
-            ['NMK', 'text-plant-nmk border-t-plant-nmk-soft', 'Khuôn, gá'],
+            ['THCK', 'border-t-amber-300', 'Cơ khí'],
+            ['TBCD', 'border-t-cyan-300', 'Thiết bị chuyên dụng'],
+            ['NMK', 'border-t-purple-300', 'Khuôn, gá'],
           ].map(([c, cls, t]) => (
-            <div key={c} className={`bg-sb-card border border-sb-line border-t-2 rounded-xl p-3 ${cls}`}>
+            <div key={c} className={`bg-sb-card border border-sb-line border-t-2 rounded-xl p-3 text-sb-fg ${cls}`}>
               <div className="text-xs font-bold">{c}</div>
               <div className="text-[11px] text-sb-muted mt-0.5">{t}</div>
             </div>

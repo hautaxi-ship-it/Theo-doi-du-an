@@ -94,7 +94,7 @@ Next.js 14 App Router + TypeScript + Tailwind + `@supabase/supabase-js`. Path al
   - Every color lives in one place, `src/app/globals.css`, as CSS variables:
     - `--acc-*`: accent; Tailwind `blue-*` points to it.
     - `--neu-*`: neutral; Tailwind `slate-*` points to it.
-    - `--sb-*`: menu. Also `--page-bg`, `--header-*`, `--brand*`, and `--plant-*` for the THCK / TBCD / NMK colors.
+    - `--sb-*`: the vertical menu, the same style in all 3 themes: THACO blue `#00529C` with white text (a darker blue in `toi`). The classes `.app-sb` / `.app-sb-overlay` in globals.css give the menu and the mobile drawer a solid background that does not depend on Tailwind. The accent `--acc-600` is `#00529C` too. Also `--page-bg`, `--header-*`, `--brand*`, and `--plant-*` for the THCK / TBCD / NMK colors.
   - `tailwind.config.ts` maps the variables to classes (`bg-sb`, `text-sb-fg`, `bg-page`, `text-plant-thck`, …). Do not hard-code theme colors in screens.
   - Status colors are fixed: emerald = done, amber = in progress / at risk, rose = late.
 - Shared UI pieces live in `src/components/common/ui.tsx`: Card, Modal, Tabs, Field, ErrorBox, and the button/input classes. RPC result types are in `src/types/index.ts` and keep SQL field names.

@@ -79,7 +79,7 @@ export function Pct({ value }: { value: number }) {
   return (
     <div className="flex items-center gap-2 min-w-[90px]">
       <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-        <div className={v >= 100 ? 'h-full bg-emerald-500' : 'h-full bg-blue-500'} style={{ width: `${v}%` }} />
+        <div className={v >= 100 ? 'h-full bg-emerald-500' : 'h-full bg-blue-600'} style={{ width: `${v}%` }} />
       </div>
       <span className="text-[10px] font-bold text-slate-600 w-8 text-right">{Math.round(v)}%</span>
     </div>

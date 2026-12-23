@@ -29,6 +29,7 @@ const config: Config = {
           "active-fg": "var(--sb-active-fg)",
           line: "var(--sb-line)",
           card: "var(--sb-card)",
+          mark: "var(--sb-mark)",
         },
         brand: {
           DEFAULT: "var(--brand)",

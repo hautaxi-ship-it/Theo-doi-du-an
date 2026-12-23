@@ -16,9 +16,9 @@ export interface ThemeMeta {
 }
 
 export const APP_THEMES: Record<AppTheme, ThemeMeta> = {
-  'xanh-nhat': { id: 'xanh-nhat', label: 'Xanh nhạt', description: 'Mặc định, sáng sủa tông xanh dương nhạt', swatch: ['#eaf3fc', '#f5f9fe', '#2f80ed'] },
-  sang: { id: 'sang', label: 'Sáng', description: 'Trắng xám trung tính', swatch: ['#ffffff', '#f6f6f7', '#2f80ed'] },
-  toi: { id: 'toi', label: 'Tối', description: 'Nền tối dịu mắt', swatch: ['#090e1a', '#0b1220', '#2f80ed'] },
+  'xanh-nhat': { id: 'xanh-nhat', label: 'Xanh nhạt', description: 'Mặc định, sáng sủa tông xanh dương nhạt', swatch: ['#00529c', '#f5f9fe', '#00529c'] },
+  sang: { id: 'sang', label: 'Sáng', description: 'Trắng xám trung tính', swatch: ['#00529c', '#f6f6f7', '#00529c'] },
+  toi: { id: 'toi', label: 'Tối', description: 'Nền tối dịu mắt', swatch: ['#0a2b4e', '#0b1220', '#1664b6'] },
 };
 export const THEME_ORDER: AppTheme[] = ['xanh-nhat', 'sang', 'toi'];
 export { DEFAULT_THEME };
