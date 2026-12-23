@@ -103,7 +103,25 @@ export interface LsxPlanRow {
   created_name: string | null;
   n_items: number;
   pct: number | null;
+  /** 0027: nguồn phát sinh */
+  src: LsxSrc;
+  req_no: string | null;
+  req_approver: string | null;
+  req_date: string | null;
+  req_file: string | null;
+  purpose: string | null;
+  note: string | null;
+  /** Nguồn BLD: TP KH đã duyệt đề xuất */
+  approved_name: string | null;
+  approved_at: string | null;
+  n_po_changes: number;
 }
+export type LsxSrc = 'PO' | 'PHIEU' | 'BLD';
+export const LSX_SRC_LABEL: Record<LsxSrc, string> = {
+  PO: 'PO khách hàng',
+  PHIEU: 'Phiếu yêu cầu BLĐ',
+  BLD: 'Chỉ đạo BLĐ',
+};
 export const LSX_KIND_LABEL: Record<string, string> = { L: 'Hàng loạt', M: 'Mẫu', F: 'Lỗi (F)' };
 export const LSX_STATUS_LABEL: Record<string, string> = {
   DANG_CHAY: 'Đang chạy',

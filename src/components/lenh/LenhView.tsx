@@ -8,8 +8,10 @@ import {
   DataPage,
   DataRow,
   LSX_KIND_LABEL,
+  LSX_SRC_LABEL,
   LSX_STATUS_LABEL,
   LsxPlanRow,
+  LsxSrc,
   STEP_STATUS_LABEL,
   StepStatus,
 } from '@/types';
@@ -44,6 +46,43 @@ interface Filters {
 
 const th = 'px-3 py-2 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wider bg-slate-50 border-b border-slate-200 whitespace-nowrap';
 const td = 'px-3 py-2 text-xs text-slate-700 border-b border-slate-100 align-top';
+
+const SRC_CLS: Record<LsxSrc, string> = {
+  PO: 'bg-emerald-50 text-emerald-700',
+  PHIEU: 'bg-amber-50 text-amber-700',
+  BLD: 'bg-indigo-50 text-indigo-700',
+};
+
+/** Cột "Nguồn" (0027): nguồn phát sinh và chi tiết của nguồn — chỉ xem */
+function NguonCell({ p }: { p: LsxPlanRow }) {
+  const src = p.src || 'PO';
+  let detail: React.ReactNode = null;
+  if (src === 'PHIEU') {
+    detail = (
+      <>
+        Phiếu <span className="font-semibold">{p.req_no}</span>
+        <div>
+          Duyệt: {p.req_approver}
+          {p.req_date ? ` · ${fmtDate(p.req_date)}` : ''}
+        </div>
+      </>
+    );
+  } else if (src === 'BLD') {
+    detail = (
+      <>
+        <div className="max-w-[260px]">{p.purpose}</div>
+        {p.approved_name && <div>TP KH duyệt: {p.approved_name}</div>}
+      </>
+    );
+  }
+  return (
+    <div className="space-y-0.5">
+      <Badge className={SRC_CLS[src]}>{LSX_SRC_LABEL[src]}</Badge>
+      {detail && <div className="text-[10px] text-slate-500 leading-snug">{detail}</div>}
+      {p.kind === 'F' && <div className="text-[10px] text-slate-400">lấy theo LSX gốc</div>}
+    </div>
+  );
+}
 
 function buildFilter(f: Filters): Record<string, unknown> {
   const o: Record<string, unknown> = {};
@@ -171,7 +210,7 @@ export function LenhView() {
           </div>
           <div className="relative w-72">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input value={planQ} onChange={(e) => setPlanQ(e.target.value)} placeholder="Tìm mã LSX, PO, tên đơn hàng…" className={cn(inputCls, 'pl-8')} />
+            <input value={planQ} onChange={(e) => setPlanQ(e.target.value)} placeholder="Tìm mã LSX, PO, số phiếu, mục đích, đơn hàng…" className={cn(inputCls, 'pl-8')} />
           </div>
         </div>
         <ErrorBox message={planErr} />
@@ -181,6 +220,7 @@ export function LenhView() {
               <tr>
                 <th className={th}>Mã LSX</th>
                 <th className={th}>Loại</th>
+                <th className={th}>Nguồn</th>
                 <th className={th}>PO</th>
                 <th className={th}>Đơn hàng</th>
                 <th className={th}>LSX gốc</th>
@@ -199,7 +239,13 @@ export function LenhView() {
                     <td className={td}>
                       <Badge className={KIND_CLS[p.kind]}>{LSX_KIND_LABEL[p.kind]}</Badge>
                     </td>
-                    <td className={cn(td, 'whitespace-nowrap')}>{p.po}</td>
+                    <td className={td}>
+                      <NguonCell p={p} />
+                    </td>
+                    <td className={cn(td, 'whitespace-nowrap')}>
+                      {p.po || <span className="text-slate-400">Chưa có</span>}
+                      {p.src !== 'PO' && p.po && <div className="text-[10px] text-slate-400">PO bổ sung</div>}
+                    </td>
                     <td className={td}>{p.order_name || '—'}</td>
                     <td className={cn(td, 'font-mono text-[11px]')}>{p.origin_code || '—'}</td>
                     <td className={td}>{p.n_items}</td>

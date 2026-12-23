@@ -1,18 +1,25 @@
 -- =====================================================================
 -- seed/xoa_demo.sql · Xóa dữ liệu demo do seed/01_danh_muc_lenh.sql tạo. CHỈ chạy trên Supabase thử nghiệm.
 -- Chạy: node scripts/chay-sql.mjs --chi supabase/seed/xoa_demo.sql
---   · Xóa chi tiết và LSX có PO bắt đầu bằng DEMO- (lệnh F trước, LSX gốc sau).
+--   · Xóa chi tiết và LSX demo: PO bắt đầu bằng DEMO-, số phiếu DEMO-, mục đích "DEMO · …" (lệnh F trước, LSX gốc sau),
+--     và đề xuất LSX demo (seed/02). Lịch sử nguồn (lsx_src_log) tự xóa theo LSX.
 --   · Xóa quy trình "DEMO · …", danh mục stage_groups / units chỉ khi còn cờ "demo": true (chưa bị sửa thành dữ liệu thật),
 --     và các công đoạn demo không còn chi tiết nào dùng.
 --   · Bảng đếm STT (lsx_seq) GIỮ NGUYÊN: số đã cấp không cấp lại (docs/quy-tac-nghiep-vu.md mục 2.1).
 -- =====================================================================
 begin;
 
-delete from public.items where po like 'DEMO-%';
+create temp table demo_lsx on commit drop as
+  select x.code from public.lsx_plan x
+   where x.po like 'DEMO-%' or coalesce(x.req_no, '') like 'DEMO-%' or coalesce(x.purpose, '') like 'DEMO%';
+delete from public.items where po like 'DEMO-%' or lsx in (select code from demo_lsx);
 delete from public.lsx_summary s where not exists (select 1 from public.items i where i.lsx = s.lsx)
-  and exists (select 1 from public.lsx_plan x where x.code = s.lsx and x.po like 'DEMO-%');
-delete from public.lsx_plan where po like 'DEMO-%' and kind = 'F';
-delete from public.lsx_plan where po like 'DEMO-%';
+  and s.lsx in (select code from demo_lsx);
+do $$ begin
+  if to_regclass('public.lsx_proposal') is not null then delete from public.lsx_proposal where purpose like 'DEMO%'; end if;
+end $$;
+delete from public.lsx_plan where code in (select code from demo_lsx) and kind = 'F';
+delete from public.lsx_plan where code in (select code from demo_lsx);
 delete from public.processes where name like 'DEMO · %';
 delete from public.app_settings where key in ('stage_groups', 'units') and value -> 'demo' = 'true'::jsonb;
 delete from public.stages s
@@ -24,5 +31,6 @@ delete from public.stages s
 
 commit;
 
-select 'LSX demo còn lại' as muc, count(*)::text as so_luong from public.lsx_plan where po like 'DEMO-%'
+select 'LSX demo còn lại' as muc, count(*)::text as so_luong from public.lsx_plan
+ where po like 'DEMO-%' or coalesce(req_no, '') like 'DEMO-%' or coalesce(purpose, '') like 'DEMO%'
 union all select 'Chi tiết demo còn lại', count(*)::text from public.items where po like 'DEMO-%';

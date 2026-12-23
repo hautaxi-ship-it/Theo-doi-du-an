@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Migration in progress: Firebase → Supabase (branch `chuyen-supabase`)
 
-This app is replacing the old "Tiến độ SX" system for all three factories. The backend is **Supabase (PostgreSQL)**. Firebase and the mock/localStorage mode were removed in milestone 1. The work goes milestone by milestone: after each one, run tsc and build, report in Vietnamese, commit, and wait for approval. Never push.
+This app is replacing the old "Tiến độ SX" system for all three factories. The backend is **Supabase (PostgreSQL)**. Firebase and the mock/localStorage mode were removed in milestone 1. The work goes milestone by milestone: after each one, run tsc and build, report in Vietnamese, commit, and wait for approval. Push (branch `chuyen-supabase` only) only when the user asks in that milestone; never merge into `main`.
 
 - `BaoCaoTienDoSanXuat/` is the old system. It is git-ignored and **read-only**:
   - Never modify it, never connect to its database, and never run its `web/` bundle (its `config.js` may point to production).
@@ -30,7 +30,7 @@ This app is replacing the old "Tiến độ SX" system for all three factories. 
 
 Order & production tracking for THACO Industries (mechanical / special-equipment block), coordinating three internal factories: **THCK** (which includes the Xưởng Dân dụng workshop, DD), **TBCD**, and **NMK**. There are also external plants (KTV, SMRM, NMKHAC, NCC). UI text, comments and domain terms are in Vietnamese; keep new UI strings and comments in Vietnamese to match.
 
-Domain hierarchy: customer PO → shared LSX (code `PLANT-LINE-YYYYMM-SEQ-L|M|F`, sequence issued by the server via `lsx_create`) → items with a route of stages (`items.steps`). An IO arises only where the plant code changes along a route, and is never created automatically (milestone 6). The full rules are in `docs/quy-tac-nghiep-vu.md`.
+Domain hierarchy: source → shared LSX (code `PLANT-LINE-YYYYMM-SEQ-L|M|F`, sequence issued by the server) → items with a route of stages (`items.steps`). Every LSX has exactly one source (`lsx_plan.src`, 0027): `PO` (customer PO) or `PHIEU` (BLĐ-approved request) get a number at once via `lsx_create`; `BLD` (board directive) goes through `lsx_proposal_create` and gets its number only when the lead plant's TP KH approves (`lsx_proposal_approve`; profile `io_title = 'TP_KH'` and matching `plant`, no admin bypass). A PO can be attached later (`lsx_attach_po`, logged in `lsx_src_log`). F orders inherit the origin's source. All numbering goes through the internal `lsx_issue`. An IO arises only where the plant code changes along a route, and is never created automatically (milestone 6). The full rules are in `docs/quy-tac-nghiep-vu.md`.
 
 ## Commands
 
@@ -45,6 +45,7 @@ node scripts/chay-sql.mjs                 # nen/02, 03, migrations/*, kiem_tra (
 node scripts/chay-sql.mjs --tu 0024       # resume from a file
 node scripts/chay-sql.mjs --chi <file>... # run only these files (seed/, tests/)
 node scripts/chay-sql.mjs --chi supabase/tests/lsx_seq.sql   # SQL tests (rolled back)
+node scripts/chay-sql.mjs --chi supabase/tests/lsx_nguon.sql # LSX source / proposal tests (rolled back)
 node scripts/test-lsx-seq.mjs             # 50 parallel lsx_create: no duplicates or gaps
 node scripts/test-tai-khoan.cjs           # MSNV account flow via supabase-js
 ```
@@ -60,7 +61,7 @@ Next.js 14 App Router + TypeScript + Tailwind + `@supabase/supabase-js`. Path al
     - `my_profile` and `app_boot`: profile and boot data, including the stage list.
     - `cat_view`: the Danh mục screen.
     - `data_page`: the items list. Filters are q, qf, stage, st, sort, f_lsx; paging uses the cursor in `next`.
-    - `lsx_plan_list`: the LSX list.
+    - `lsx_plan_list`: the LSX list, including the source fields shown in the "Nguồn" column.
     - `nv_*`: Nhân sự.
     - `pw_change`: password change.
 - **`src/context/AuthContext.tsx`** handles login, profile and gating:

@@ -1,6 +1,6 @@
 -- =====================================================================
 -- seed/01_danh_muc_lenh.sql · DỮ LIỆU DEMO — CHỈ chạy trên Supabase thử nghiệm (ke-hoach-sx-dev). KHÔNG chạy trên máy chủ thật.
--- Chạy SAU 0026. Chạy lại an toàn: phần nào đã có thì bỏ qua. Xóa demo: seed/xoa_demo.sql.
+-- Chạy SAU 0026. Chạy lại an toàn: phần nào đã có thì bỏ qua. Sau đó chạy seed/02_nguon_lsx_demo.sql (cần 0027). Xóa demo: seed/xoa_demo.sql.
 -- Chạy: node scripts/chay-sql.mjs --chi supabase/seed/01_danh_muc_lenh.sql
 -- Nội dung:
 --   · Danh mục: 8 tên nhà máy (đúng tên hệ thống cũ), nhóm công đoạn, 23 công đoạn (THCK, Xưởng Dân dụng, NMK, TBCD, bước bên ngoài),

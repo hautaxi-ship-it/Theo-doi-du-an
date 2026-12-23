@@ -88,17 +88,44 @@
   - Lưu bị lỗi thì giao dịch hoàn tác, nên số không bị mất.
   - LSX đã tạo rồi bị hủy hoặc xóa thì **vẫn giữ số**, không cấp lại.
   - Phải có kiểm thử: nhiều lệnh tạo đồng thời không sinh trùng số.
-- **Liên kết M / L / F** của cùng một đơn hàng đi qua PO và LSX gốc, **không** qua số thứ tự.
-- **Cách làm trong phần mềm (0025, chờ duyệt):**
-  - Hàm cấp số là `lsx_create`. Bảng đếm là `lsx_seq`, bảng đầu LSX là `lsx_plan`. Số dự kiến hiện qua `lsx_next_preview`, hàm này không cấp số.
-  - Điều kiện để tạo LSX:
-    - Phải có PO.
-    - Đầu mối phải là nhà máy nội bộ (THCK / NMK / TBCD).
-    - Dòng sản phẩm phải thuộc 12 dòng.
-    - Người tạo phải có quyền nhập lệnh.
-  - Lệnh F phải chọn LSX gốc chưa hủy. Lệnh F lấy đầu mối và dòng SP của LSX gốc; nếu bỏ trống PO thì lấy luôn PO của LSX gốc.
-  - Chi tiết chỉ nhập được vào LSX đã tạo bằng `lsx_create`. LSX đã hủy không nhận thêm chi tiết.
-  - Mã cũ dạng `HẠNG_MỤC.STT/Tháng` vẫn đọc được trong lịch sử, nhưng không dùng để nhập chi tiết mới.
+- **Liên kết M / L / F** của cùng một đơn hàng đi qua nguồn phát sinh (PO / phiếu yêu cầu) và LSX gốc, **không** qua số thứ tự.
+- **Điều kiện tạo LSX** (đã duyệt 23/12/2026):
+  - Đầu mối phải là nhà máy nội bộ (THCK / NMK / TBCD).
+  - Dòng sản phẩm phải thuộc 12 dòng.
+  - Người tạo phải có quyền nhập lệnh.
+  - Phải có đúng 1 nguồn phát sinh, đủ trường bắt buộc của nguồn đó (mục 2.1a).
+- **Chi tiết** chỉ nhập được vào LSX đã tạo trong phần mềm. **LSX đã hủy** không nhận thêm chi tiết. (Duyệt 23/12/2026.)
+- Mã cũ dạng `HẠNG_MỤC.STT/Tháng` vẫn đọc được trong lịch sử, nhưng không dùng để nhập chi tiết mới.
+- **Cách làm trong phần mềm (0025, 0027):**
+  - Hàm cấp số dùng chung là `lsx_issue` (nội bộ, không gọi thẳng). Bảng đếm là `lsx_seq`, bảng đầu LSX là `lsx_plan`.
+  - Cấp số ngay: `lsx_create` (nguồn PO, nguồn Phiếu, lệnh F). Cấp số lúc duyệt: `lsx_proposal_approve` (nguồn chỉ đạo BLĐ).
+  - Số dự kiến hiện qua `lsx_next_preview`, hàm này không cấp số.
+
+### 2.1a. Nguồn phát sinh LSX (chốt 23/12/2026)
+
+Mỗi LSX phải có **đúng 1 trong 3 nguồn**:
+
+| Nguồn | Trường bắt buộc | Cấp số STT |
+|---|---|---|
+| **1. PO từ khách hàng** (kể cả PO mẫu) | Số PO | Ngay khi tạo |
+| **2. Phiếu yêu cầu đã được BLĐ duyệt** | Số phiếu, người duyệt bên BLĐ, ngày duyệt (không sau hôm nay). Đính kèm phiếu nếu có | Ngay khi tạo |
+| **3. Chỉ đạo của BLĐ** | "Mục đích / phục vụ hạng mục" (không để trống). Ghi chú tự động "Theo yêu cầu BLĐ" | Khi TP KH duyệt đề xuất |
+
+- **Nguồn 3 đi qua "Đề xuất LSX":**
+  - CV KH lập Đề xuất LSX (đầu mối, dòng SP, loại L/M, tên đơn hàng, mục đích). Đề xuất **chưa có số**.
+  - **TP KH của nhà máy đầu mối** duyệt thì LSX mới được phát hành và cấp số STT tại thời điểm duyệt.
+    - "TP KH" = tài khoản có chức danh duyệt IO là TP kế hoạch **và** thuộc đúng nhà máy đầu mối. Quản trị viên không được miễn.
+  - TP KH từ chối thì **bắt buộc ghi lý do**; đề xuất bị từ chối **không tốn số**. Đề xuất đã duyệt / từ chối không xử lý lại.
+  - Lưu người tạo, người duyệt / từ chối, thời điểm. Người tạo LSX là người lập đề xuất.
+  - Đề xuất không áp dụng cho lệnh F.
+- **PO bổ sung:** LSX nguồn 2 hoặc 3 được gắn PO khi khách gửi PO chính thức.
+  - Nguồn phát sinh ban đầu **giữ nguyên** (vẫn là Phiếu / chỉ đạo BLĐ); PO hiện thêm là "PO bổ sung".
+  - Mỗi lần gắn / đổi PO được ghi vào lịch sử nguồn (giá trị cũ, giá trị mới, người, thời điểm, ghi chú).
+  - LSX nguồn PO không gắn PO bổ sung; LSX đã hủy không gắn PO.
+- **Lệnh F** lấy nguồn phát sinh của LSX gốc (kể cả số phiếu / mục đích). PO của lệnh F lấy theo LSX gốc nếu bỏ trống.
+- **Cách làm trong phần mềm (0027):** cột `lsx_plan.src` (`PO` / `PHIEU` / `BLD`) và các trường theo nguồn, có ràng buộc ở bảng;
+  bảng `lsx_proposal` (đề xuất), `lsx_src_log` (lịch sử nguồn); hàm `lsx_proposal_create / _approve / _reject / _list`,
+  `lsx_attach_po`, `lsx_src_history`. Màn hình tạo / duyệt làm ở Mốc 5; hiện chỉ có cột "Nguồn" trên màn hình Lệnh.
 
 ### 2.2. Dòng sản phẩm
 
@@ -276,6 +303,7 @@ Theo quy trình thực tế:
 
 | Quyết định cũ (LSX chung, 22/12/2026) | Thay bằng |
 |---|---|
+| LSX luôn gắn với một PO khách hàng, bắt buộc có PO (0025, 23/12/2026) | Mỗi LSX có đúng 1 trong 3 nguồn phát sinh: PO khách hàng / Phiếu yêu cầu BLĐ đã duyệt / Chỉ đạo BLĐ qua Đề xuất LSX do TP KH đầu mối duyệt; PO gắn bổ sung sau (mục 2.1a, chốt 23/12/2026) |
 | Chỉ nhà máy đầu mối được đặt IO | Nhà máy nào cũng được lập IO; đầu mối chỉ là bên đặt **được đề xuất** (mục 4.1) |
 | Mỗi IO = 1 LSX × 1 nhà máy thực hiện × **1 đợt giao** | Một IO giao được nhiều lần, mỗi lần một biên bản (mục 4.5) |
 | Phiếu cấp vật tư gia công là chứng từ riêng | BBGH (phôi) gắn với IO, không xuất hóa đơn (mục 4.5) |
