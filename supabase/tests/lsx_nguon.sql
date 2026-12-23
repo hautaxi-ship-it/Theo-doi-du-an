@@ -102,8 +102,18 @@ do $$ declare n0 int := pg_temp.so_da_cap(); p1 jsonb; p2 jsonb; r jsonb; me uui
   update public.profiles set must_change_pw = true where id = me;
   perform pg_temp.phai_loi(format('select public.lsx_proposal_approve(%L)', p1 ->> 'id'), 'đổi mật khẩu', 'TP KH chưa đổi mật khẩu');
   update public.profiles set must_change_pw = false where id = me;
+  -- 0028: người lập đề xuất không tự duyệt được, kể cả khi đang là TP KH đúng nhà máy đầu mối
+  perform pg_temp.phai_loi(format('select public.lsx_proposal_approve(%L)', p1 ->> 'id'), 'tự duyệt', 'TP KH tự duyệt đề xuất của mình');
+  assert not (select (e ->> 'can_approve')::boolean from jsonb_array_elements(public.lsx_proposal_list('CHO_DUYET')) e where e ->> 'id' = p1 ->> 'id'),
+         'can_approve = false với đề xuất của mình';
+  assert pg_temp.so_da_cap() = n0, 'tự duyệt bị chặn không tốn số';
+  assert (select status from public.lsx_proposal where id = (p1 ->> 'id')::uuid) = 'CHO_DUYET', 'đề xuất vẫn chờ duyệt';
+  -- Giả lập đề xuất do một CV KH khác lập (để bước 4 duyệt hợp lệ)
+  update public.lsx_proposal set created_by = gen_random_uuid(), created_name = 'TEST · CV KH khác' where id = (p1 ->> 'id')::uuid;
+  assert (select (e ->> 'can_approve')::boolean from jsonb_array_elements(public.lsx_proposal_list('CHO_DUYET')) e where e ->> 'id' = p1 ->> 'id'),
+         'can_approve = true với đề xuất của người khác';
   perform set_config('test.p1', p1 ->> 'id', true);
-  raise notice 'ĐẠT 3: đề xuất không cấp số; QTV / TBP KH / TP KH nhà máy khác không duyệt được; từ chối có lý do, không tốn số (vẫn %)', n0;
+  raise notice 'ĐẠT 3: đề xuất không cấp số; QTV / TBP KH / TP KH nhà máy khác / người lập (tự duyệt) không duyệt được; từ chối có lý do, không tốn số (vẫn %)', n0;
 end $$;
 
 -- 4. TP KH nhà máy đầu mối duyệt → phát hành, cấp đúng số tiếp theo

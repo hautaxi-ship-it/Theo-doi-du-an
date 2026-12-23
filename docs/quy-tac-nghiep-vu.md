@@ -115,6 +115,7 @@ Mỗi LSX phải có **đúng 1 trong 3 nguồn**:
   - CV KH lập Đề xuất LSX (đầu mối, dòng SP, loại L/M, tên đơn hàng, mục đích). Đề xuất **chưa có số**.
   - **TP KH của nhà máy đầu mối** duyệt thì LSX mới được phát hành và cấp số STT tại thời điểm duyệt.
     - "TP KH" = tài khoản có chức danh duyệt IO là TP kế hoạch **và** thuộc đúng nhà máy đầu mối. Quản trị viên không được miễn.
+  - **Người lập đề xuất không được tự duyệt đề xuất của chính mình**, kể cả khi người đó là TP KH của nhà máy đầu mối (chốt 23/12/2026, 0028).
   - TP KH từ chối thì **bắt buộc ghi lý do**; đề xuất bị từ chối **không tốn số**. Đề xuất đã duyệt / từ chối không xử lý lại.
   - Lưu người tạo, người duyệt / từ chối, thời điểm. Người tạo LSX là người lập đề xuất.
   - Đề xuất không áp dụng cho lệnh F.
