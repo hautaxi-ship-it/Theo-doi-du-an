@@ -32,6 +32,8 @@ interface FormState {
   plant: PlantCode;
   cv: string;
   io_title: string;
+  /** phạm vi xem số liệu cấp riêng; rỗng = theo nhà máy */
+  xem: string[];
 }
 
 type Confirm = { kind: 'lock' | 'unlock' | 'reset'; row: NhanSuRow } | null;
@@ -47,7 +49,7 @@ export function NhanSuView() {
 
   const [formOpen, setFormOpen] = useState<'create' | 'edit' | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>({ msnv: '', full_name: '', plant: 'THCK', cv: 'nv', io_title: '' });
+  const [form, setForm] = useState<FormState>({ msnv: '', full_name: '', plant: 'THCK', cv: 'nv', io_title: '', xem: [] });
   const [formErr, setFormErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -79,13 +81,13 @@ export function NhanSuView() {
     setData((d) => (d ? { ...d, rows: d.rows.some((x) => x.id === r.id) ? d.rows.map((x) => (x.id === r.id ? r : x)) : [...d.rows, r] } : d));
 
   const openCreate = () => {
-    setForm({ msnv: '', full_name: '', plant: 'THCK', cv: 'nv', io_title: '' });
+    setForm({ msnv: '', full_name: '', plant: 'THCK', cv: 'nv', io_title: '', xem: [] });
     setFormErr(null);
     setEditId(null);
     setFormOpen('create');
   };
   const openEdit = (r: NhanSuRow) => {
-    setForm({ msnv: r.msnv, full_name: r.full_name, plant: r.plant, cv: r.cv || 'nv', io_title: r.io_title || '' });
+    setForm({ msnv: r.msnv, full_name: r.full_name, plant: r.plant, cv: r.cv || 'nv', io_title: r.io_title || '', xem: r.xem_nm || [] });
     setFormErr(null);
     setEditId(r.id);
     setFormOpen('edit');
@@ -100,11 +102,14 @@ export function NhanSuView() {
     try {
       const payload = { full_name: form.full_name.trim(), plant: form.plant, cv: form.cv, io_title: form.io_title || null };
       if (formOpen === 'create') {
-        const r = await rpc<NhanSuRow>('nv_create', { p: { ...payload, msnv: form.msnv } });
+        let r = await rpc<NhanSuRow>('nv_create', { p: { ...payload, msnv: form.msnv } });
+        if (form.xem.length) r = await rpc<NhanSuRow>('nv_xem_put', { p_id: r.id, p_nm: form.xem });
         replaceRow(r);
         setOk(`Đã tạo tài khoản ${tenNguoiDung(r.msnv, r.full_name)}. Mật khẩu ban đầu: MSNV + 123 — người dùng phải đổi ở lần đăng nhập đầu.`);
       } else if (editId) {
-        const r = await rpc<NhanSuRow>('nv_update', { p_id: editId, p: payload });
+        let r = await rpc<NhanSuRow>('nv_update', { p_id: editId, p: payload });
+        const moi = form.xem.length ? [...form.xem].sort() : null;
+        if (JSON.stringify(moi) !== JSON.stringify(r.xem_nm ? [...r.xem_nm].sort() : null)) r = await rpc<NhanSuRow>('nv_xem_put', { p_id: editId, p_nm: moi });
         replaceRow(r);
         setOk(`Đã cập nhật ${tenNguoiDung(r.msnv, r.full_name)}.`);
       }
@@ -298,6 +303,16 @@ export function NhanSuView() {
             </select>
           </Field>
         </div>
+        <Field label="Được xem số liệu nhà máy" hint="Không tick ô nào: theo nhà máy ở trên (Khối xem cả 3). Đủ 3 nhà máy mới xem được Toàn khối. Quản trị viên luôn xem tất cả.">
+          <div className="flex flex-wrap gap-4 text-xs">
+            {['THCK', 'NMK', 'TBCD'].map((p) => (
+              <label key={p} className="flex items-center gap-1.5">
+                <input type="checkbox" checked={form.xem.includes(p)} onChange={(e) => setForm((o) => ({ ...o, xem: e.target.checked ? [...o.xem, p] : o.xem.filter((x) => x !== p) }))} />
+                {p}
+              </label>
+            ))}
+          </div>
+        </Field>
         <Field label="Chức danh duyệt IO" hint="Dùng cho luồng duyệt IO 5 cấp (Mốc 6). Để trống nếu không tham gia duyệt.">
           <select value={form.io_title} onChange={(e) => setForm((o) => ({ ...o, io_title: e.target.value }))} className={inputCls}>
             <option value="">— Không —</option>

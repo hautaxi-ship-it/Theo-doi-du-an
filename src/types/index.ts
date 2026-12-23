@@ -29,6 +29,8 @@ export function plantLabel(code: string | null | undefined): string {
 
 /** my_profile() */
 export interface MyProfile {
+  /** nhà máy được xem số liệu (0036) */
+  nm: string[];
   id: string;
   msnv: string;
   full_name: string;
@@ -176,6 +178,8 @@ export const STEP_STATUS_LABEL: Record<StepStatus, string> = {
 
 /** nv_list() */
 export interface NhanSuRow {
+  /** phạm vi được cấp riêng; null = theo nhà máy của người dùng */
+  xem_nm: string[] | null;
   id: string;
   msnv: string;
   full_name: string;

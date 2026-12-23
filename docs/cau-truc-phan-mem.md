@@ -29,6 +29,7 @@
 7. **Thứ tự xây:** làm hết Giai đoạn 1, đi từ trên xuống theo số phân hệ (1 → 7), rồi làm Trung tâm điều hành.
    - Phân hệ 6 (Tiến độ) đã làm ở Mốc 1–2 và được giữ nguyên.
 8. **Không làm:** kế toán, lương, chấm công.
+9. **Khối chung, số liệu tách theo nhà máy** (bắt buộc cho mọi phân hệ): mọi trang có số liệu chọn được Toàn khối / THCK / NMK / TBCD, mọi báo cáo có cột Nhà máy, phạm vi xem do máy chủ kiểm. Quy tắc: `docs/quy-tac-nghiep-vu.md` mục 11; thành phần dùng chung: `docs/chuan-giao-dien.md` mục 6.
 
 ## 2. Tổng thể
 

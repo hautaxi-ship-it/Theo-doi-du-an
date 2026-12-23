@@ -44,3 +44,17 @@ Máy tính và khổ điện thoại (~390px), đủ 3 giao diện **Xanh nhạt
 ## 5. In chứng từ
 
 Trang in riêng (ví dụ `/bbgh/in?id=`), **mẫu nằm một file riêng** (`src/components/don-hang/mau-bbgh.tsx`) để thay bằng mẫu công ty. Màu cố định trên nền trắng, in / lưu PDF bằng trình duyệt.
+
+## 6. Khối chung, số liệu tách theo nhà máy (bắt buộc)
+
+Quy tắc nghiệp vụ: `docs/quy-tac-nghiep-vu.md` mục 11. Mọi phân hệ làm theo từ đầu.
+
+| Thành phần | Quy định |
+|---|---|
+| `ScopeSwitcher` + `usePhamVi()` | Đặt **đầu mọi trang có số liệu**. Lọc dòng bằng `trongPv(plant)`; không làm ô lọc "Nhà máy" riêng trong trang. |
+| `KpiStrip` / `KpiCard` | Ở Toàn khối, mỗi thẻ có dòng 3 nhà máy (`tach={tachNhaMay(pv, …)}`). So kỳ trước dùng `soSanh` (mũi tên; `tot` = tăng hay giảm là tốt). |
+| `PlantCompareTable` | Mỗi dashboard có một bảng: chỉ số × THCK / NMK / TBCD / Toàn khối; tốt nhất nền xanh nhạt, kém nhất đỏ nhạt; điện thoại cuộn ngang. |
+| `DataTable` `plantOf` | Mọi danh sách xuất Excel có cột **Nhà máy**, chọn được một sheet hoặc mỗi nhà máy một sheet; đang chọn một nhà máy thì chỉ xuất nhà máy đó. |
+| Biểu đồ | Màu nhà máy `plantFill()`; lưới, nền, chữ dùng `--chart-grid`, `--chart-surface`, `--chart-ink`, `--chart-muted`. |
+
+Ẩn trên giao diện là chưa đủ: hàm SQL trả số liệu phải lọc theo `nm_duoc()` / `nm_ok()`.

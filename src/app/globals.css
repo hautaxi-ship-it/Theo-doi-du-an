@@ -75,6 +75,11 @@ html.theme-xanh-nhat {
   --plant-thck-fill: #b45309;
   --plant-tbcd-fill: #0891b2;
   --plant-nmk-fill: #7e3fbf;
+  /* lưới, nền, chữ của biểu đồ */
+  --chart-grid: #e2e8f0;
+  --chart-surface: #ffffff;
+  --chart-ink: #334155;
+  --chart-muted: #64748b;
 
   --theme-accent: #00529c;
   --theme-accent-hover: #00447f;
@@ -208,6 +213,10 @@ html.theme-toi {
   --plant-thck-fill: #d97706;
   --plant-tbcd-fill: #0891b2;
   --plant-nmk-fill: #9333ea;
+  --chart-grid: #26324a;
+  --chart-surface: #111a2e;
+  --chart-ink: #cbd5e1;
+  --chart-muted: #94a3b8;
 
   --theme-accent: #1664b6;
   --theme-accent-hover: #00529c;

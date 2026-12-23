@@ -36,6 +36,8 @@ do $$ declare x record; begin
   end loop;
   update public.profiles set must_change_pw = false where email like '999900%@nhanvien.vn';
   update public.profiles set io_title = 'TP_KH', plant = 'TBCD' where email = '99990014@nhanvien.vn';
+  -- các nhóm 1–11 dùng cả NMK, THCK: cấp phạm vi đủ 3 nhà máy (giới hạn theo nhà máy kiểm ở nhóm 12)
+  update public.profiles set xem_nm = array['THCK','NMK','TBCD'] where email like '999900%@nhanvien.vn';
 end $$;
 
 -- 0. Cây khách hàng khởi tạo + cây nhánh riêng để kiểm cộng theo cấp
@@ -88,7 +90,7 @@ end $$;
 -- 2. Không có po.gia: không thấy tiền ở bất kỳ hàm nào; không đọc thẳng được bảng / hàm nội bộ
 do $$ declare t text; p1 bigint := current_setting('test.p1')::bigint; begin
   perform pg_temp.vai('99990012');
-  t := public.po_get(p1)::text || public.po_list('{}')::text || public.kh_tree()::text || public.dh_tong_quan()::text || public.bg_list()::text;
+  t := public.po_get(p1)::text || public.po_list('{}')::text || public.kh_tree()::text || public.dh_tong_quan('{}')::text || public.bg_list()::text;
   assert t !~ '987654|5555555|9876540|111111100', 'không lộ số tiền';
   assert (public.po_get(p1) ->> 'value_usd') is null and (public.po_get(p1) -> 'lines' -> 0 ->> 'price_usd') is null and not (public.po_get(p1) ->> 'can_gia')::boolean, 'giá = null';
   perform pg_temp.phai_loi(format('select public.po_save(%L)', jsonb_build_object('id', p1)), 'quyền', 'NV cung ứng không sửa PO');
@@ -400,6 +402,86 @@ begin
   assert exists (select 1 from public.po where po_no = 'TEST-N1' and received_date = '2026-12-03' and contract_due = '2027-02-28' and directive = 'Chỉ đạo thử'
       and sales_user is not null and planner_user = auth.uid()) and exists (select 1 from public.po where po_no = 'TEST-N2' and sales_name = 'Chị Tư' and planner_user = auth.uid()), 'lưu đúng';
   raise notice 'ĐẠT 11e: nhập Excel các trường mới';
+end $$;
+
+-- 12. Số liệu tách theo nhà máy: phạm vi xem (máy chủ kiểm), cộng 3 nhà máy = Toàn khối, so với kỳ trước (0036)
+do $$
+declare ca bigint := current_setting('test.k1')::bigint; a bigint; b bigint; c bigint; la bigint; r jsonb; t jsonb; x text; n bigint; dv bigint;
+begin
+  perform pg_temp.vai('QTV');
+  perform public.nv_create(jsonb_build_object('msnv', '99990016', 'full_name', 'Thử NMK', 'plant', 'NMK', 'cv', 'khdh'));
+  perform public.nv_create(jsonb_build_object('msnv', '99990017', 'full_name', 'Thử Khối', 'plant', 'KHOI', 'cv', 'khdh'));
+  update public.profiles set must_change_pw = false where email in ('99990016@nhanvien.vn', '99990017@nhanvien.vn');
+  update public.profiles set perms = jsonb_set(perms, '{r}', (perms -> 'r') || '["rep.x","ovw.x"]') where email = '99990016@nhanvien.vn';
+
+  -- ba PO trong quá khứ để không lẫn dữ liệu khác: A (NMK) nhận 10/02/2020, B (THCK) 05/03/2020, C (TBCD) 06/03/2020
+  a := (public.po_save(jsonb_build_object('customer_id', ca, 'po_no', 'TEST-NM-A', 'po_date', '2020-02-10', 'received_date', '2020-02-10', 'plant', 'NMK',
+         'lines', jsonb_build_array(jsonb_build_object('name', 'A', 'qty', 10, 'unit', 'cái', 'price_usd', 10, 'due', '2020-03-15')))) ->> 'id')::bigint;
+  b := (public.po_save(jsonb_build_object('customer_id', ca, 'po_no', 'TEST-NM-B', 'po_date', '2020-03-05', 'received_date', '2020-03-05', 'plant', 'THCK',
+         'lines', jsonb_build_array(jsonb_build_object('name', 'B', 'qty', 5, 'unit', 'cái', 'price_usd', 10, 'due', '2030-01-01')))) ->> 'id')::bigint;
+  c := (public.po_save(jsonb_build_object('customer_id', ca, 'po_no', 'TEST-NM-C', 'po_date', '2020-03-06', 'received_date', '2020-03-06', 'plant', 'TBCD',
+         'lines', jsonb_build_array(jsonb_build_object('name', 'C', 'qty', 2, 'unit', 'cái', 'price_vnd', 1000, 'due', '2030-01-01')))) ->> 'id')::bigint;
+  -- BBGH đã duyệt 10/03/2020 giao đủ PO A; BBGH của B còn chờ kiểm tra từ 20/03/2020
+  select id into la from public.po_line where po_id = a;
+  select id into dv from public.po_delivery where po_id = a;
+  insert into public.bb_note (doc_no, po_id, delivery_id, deliver_date, status, approved_at, created_at)
+    values ('TEST-NM-BB1', a, dv, '2020-03-10', 'DA_DUYET', '2020-03-11', '2020-03-09') returning id into n;
+  insert into public.bb_note_line (note_id, po_line_id, qty) values (n, la, 10);
+  insert into public.bb_note (doc_no, po_id, delivery_id, deliver_date, status, created_at)
+    values ('TEST-NM-BB2', b, (select id from public.po_delivery where po_id = b), '2020-03-21', 'CHO_KT', '2020-03-20') returning id into n;
+  insert into public.bb_note_line (note_id, po_line_id, qty) select n, id, 1 from public.po_line where po_id = b;
+
+  perform pg_temp.vai('99990017');
+  r := public.dh_tong_quan('{"ky":"tuy","tu":"2020-03-01","den":"2020-03-31"}');
+  assert r -> 'allowed' = '["THCK","NMK","TBCD"]'::jsonb, 'người Khối xem đủ 3';
+  foreach x in array array['open', 'usd', 'vnd', 'remain', 'late', 'dh_done', 'dh_ok', 'bb', 'rr'] loop
+    assert (r #>> array['cur', 'TONG', x])::numeric = (r #>> array['cur', 'THCK', x])::numeric + (r #>> array['cur', 'NMK', x])::numeric + (r #>> array['cur', 'TBCD', x])::numeric,
+      'tổng 3 nhà máy = Toàn khối: ' || x;
+  end loop;
+  assert r #>> '{cur,TONG,join}' is null, '"PO có tham gia" không có số Toàn khối';
+  -- cuối kỳ 31/03: A đã giao đủ, còn B và C mở; kỳ trước 30/01–29/02: chỉ A mở, chưa trễ
+  assert (r ->> 'ptu') = '2020-01-30' and (r ->> 'pden') = '2020-02-29', 'kỳ trước dài bằng kỳ chọn: ' || (r ->> 'ptu') || ' ' || (r ->> 'pden');
+  assert (r #>> '{cur,TONG,open}')::int = 2 and (r #>> '{prev,TONG,open}')::int = 1, 'PO mở: ' || (r -> 'cur' -> 'TONG')::text || (r -> 'prev' -> 'TONG')::text;
+  assert (r #>> '{cur,TONG,usd}')::numeric = 50 and (r #>> '{prev,TONG,usd}')::numeric = 100 and (r #>> '{cur,TONG,vnd}')::numeric = 2000, 'giá trị PO mở';
+  assert (r #>> '{cur,TONG,remain}')::numeric = 7 and (r #>> '{prev,TONG,remain}')::numeric = 10, 'còn phải giao';
+  assert (r #>> '{cur,NMK,dh_done}')::int = 1 and (r #>> '{cur,NMK,dh_ok}')::int = 1 and (r #>> '{prev,NMK,dh_done}')::int = 0, 'giao đúng hạn theo kỳ';
+  assert (r #>> '{cur,THCK,bb}')::int = 1 and (r #>> '{prev,THCK,bb}')::int = 0, 'BBGH chờ tại mốc';
+  assert r #>> '{cur,TONG,risk}' is null, 'nguy cơ không dựng lại cho quá khứ';
+  t := public.dh_tong_quan('{"ky":"tuy","tu":"2020-03-01","den":"2020-03-09"}');
+  assert (t #>> '{cur,NMK,open}')::int = 1 and (t #>> '{cur,NMK,late}')::int = 0, 'trước ngày giao thì A còn mở';
+  t := public.dh_tong_quan('{}');
+  assert (t ->> 'tu')::date = date_trunc('month', public.v8_today())::date and (t ->> 'ptu')::date = ((t ->> 'tu')::date - interval '1 month')::date
+     and (t ->> 'pden')::date = least((public.v8_today() - interval '1 month')::date, (t ->> 'tu')::date - 1), 'tháng này so với cùng khoảng của tháng trước';
+  -- PO có tham gia: PO TEST-VD do TBCD chủ trì có công đoạn THCK, NMK
+  assert (t #>> '{cur,NMK,join}')::int >= 1 and (t #>> '{cur,THCK,join}')::int >= 1, 'đếm PO tham gia';
+  raise notice 'ĐẠT 12a: 3 nhà máy cộng đúng bằng Toàn khối; PO có tham gia không cộng; so với kỳ trước đúng';
+
+  perform pg_temp.vai('99990016');
+  assert public.my_profile() -> 'nm' = '["NMK"]'::jsonb, 'người NMK mặc định chỉ thấy NMK';
+  r := public.dh_tong_quan('{"ky":"tuy","tu":"2020-03-01","den":"2020-03-31"}');
+  assert (select jsonb_agg(k) from jsonb_object_keys(r -> 'cur') k) = '["NMK"]'::jsonb and (select jsonb_agg(k) from jsonb_object_keys(r -> 'prev') k) = '["NMK"]'::jsonb, 'không có số nhà máy khác, không có Toàn khối';
+  assert not exists (select 1 from jsonb_array_elements(r -> 'months') m where m ->> 'plant' <> 'NMK'), 'biểu đồ chỉ NMK';
+  assert not exists (select 1 from jsonb_array_elements(public.po_list('{}') -> 'rows') z where z ->> 'plant' <> 'NMK'), 'danh sách PO';
+  assert jsonb_array_length(public.po_list('{"plant":"THCK"}') -> 'rows') = 0, 'lọc THCK không ra gì';
+  assert not exists (select 1 from jsonb_array_elements(public.giao_hang_list()) z where z ->> 'plant' <> 'NMK'), 'theo dõi giao hàng';
+  assert not exists (select 1 from jsonb_array_elements(public.bbgh_list()) z where z ->> 'plant' <> 'NMK'), 'danh sách BBGH';
+  assert not exists (select 1 from jsonb_array_elements(public.kh_ho_so(ca) -> 'notes') z where z ->> 'plant' <> 'NMK'), 'hồ sơ khách';
+  perform pg_temp.phai_loi(format('select public.po_get(%s)', b), 'không có quyền xem PO', 'mở PO nhà máy khác');
+  perform pg_temp.phai_loi(format('select public.bbgh_get(%s)', (select id from public.bb_note where doc_no = 'TEST-NM-BB2')), 'Không tìm thấy', 'mở BBGH nhà máy khác');
+  perform pg_temp.phai_loi(format('select public.po_risk_save(%L)', jsonb_build_object('po_id', b, 'content', 'x')), 'nhà máy THCK', 'ghi bất cập PO nhà máy khác');
+  perform pg_temp.phai_loi($q$select public.tq_san_luong('THCK')$q$, 'không có quyền', 'sản lượng nhà máy khác');
+  perform public.tq_san_luong('NMK');
+  assert not exists (select 1 from jsonb_array_elements(public.tq_nha_may() -> 'plants') z where z ->> 'plant' <> 'NMK'), 'tổng quan sản xuất';
+  assert not exists (select 1 from jsonb_array_elements(public.bc_tien_do('{"plant":"THCK"}') -> 'rows') z), 'báo cáo tiến độ nhà máy khác';
+
+  perform pg_temp.vai('QTV');
+  perform public.nv_xem_put((select id from public.profiles where email = '99990016@nhanvien.vn'), '["NMK","THCK"]');
+  perform pg_temp.vai('99990016');
+  r := public.dh_tong_quan('{}');
+  assert r -> 'allowed' = '["THCK","NMK"]'::jsonb and r #> '{cur,TONG}' is null and r #> '{cur,TBCD}' is null, 'được cấp 2 nhà máy: chưa có Toàn khối';
+  perform public.po_get(b);
+  perform pg_temp.phai_loi(format('select public.nv_xem_put(%L, null)', (select id from public.profiles where email = '99990016@nhanvien.vn')), 'quản trị', 'không tự cấp phạm vi');
+  raise notice 'ĐẠT 12b: phạm vi nhà máy do máy chủ kiểm (xem, ghi, gọi thẳng hàm SQL); quản trị cấp thêm được';
 end $$;
 
 -- 10. Mã tự đặt, nhiều người liên hệ khi thêm khách, cờ demo, xóa dữ liệu demo

@@ -209,7 +209,7 @@ export const MENU: MenuModule[] = [
       { id: 'esign', label: 'E-Sign', desc: 'Ký điện tử dùng chung cho IO, BBGH, phiếu lỗi…' },
       { id: 'thong-bao', label: 'Thông báo' },
       { id: 'nhat-ky', label: 'Nhật ký hệ thống' },
-      { id: 'thiet-lap', label: 'Thiết lập' },
+      { id: 'thiet-lap', label: 'Thiết lập', href: '/thiet-lap', right: 'admin' },
       { id: 'doi-mat-khau', label: 'Đổi mật khẩu', href: '/doi-mat-khau' },
     ],
   },

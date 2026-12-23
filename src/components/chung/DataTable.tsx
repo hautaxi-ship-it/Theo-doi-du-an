@@ -6,6 +6,7 @@ import { btnSecondary, inputCls } from '@/components/common/ui';
 import { cn } from '@/lib/utils';
 import { EmptyState, Skeleton } from './badges';
 import { useLuu } from './luu';
+import { usePhamVi } from './pham-vi';
 
 export interface Col<R> {
   id: string;
@@ -34,6 +35,7 @@ export function DataTable<R>({
   loading,
   empty = 'Không có dữ liệu',
   actions,
+  plantOf,
 }: {
   /** khóa để nhớ cột hiển thị */
   id: string;
@@ -50,11 +52,15 @@ export function DataTable<R>({
   empty?: string;
   /** nút phụ ở mỗi dòng */
   actions?: (r: R) => React.ReactNode;
+  /** nhà máy của dòng: file Excel luôn có cột Nhà máy và tách được mỗi nhà máy một sheet */
+  plantOf?: (r: R) => string | string[];
 }) {
   const [an, setAn] = useLuu<Record<string, boolean>>(`${id}:cot`, {});
   const [sort, setSort] = useState<{ id: string; desc?: boolean } | null>(initialSort || null);
   const [page, setPage] = useState(0);
   const [chon, setChon] = useState(false);
+  const [kieuXuat, setKieuXuat] = useState(false);
+  const pv = usePhamVi();
   const cols = columns.filter((c) => !(an[c.id] ?? c.hidden));
 
   const sorted = useMemo(() => {
@@ -82,14 +88,20 @@ export function DataTable<R>({
   const p = Math.min(page, pages - 1);
   const shown = sorted.slice(p * pageSize, (p + 1) * pageSize);
 
-  const xuat = async () => {
+  const tachSheet = !!plantOf && !pv.nm && pv.duoc.length > 1;
+  const xuat = async (moiNm = false) => {
+    setKieuXuat(false);
     const xl = await import('@/lib/dh-excel');
     const ex = cols.filter((c) => c.export || c.value);
-    xl.exportSheet(
-      sorted.map((r) => Object.fromEntries(ex.map((c) => [c.label, (c.export || c.value)!(r) ?? '']))),
-      'Du lieu',
-      `${exportName}-${new Date().toLocaleDateString('en-CA')}.xlsx`
-    );
+    const nmCua = (r: R) => ([] as string[]).concat(plantOf?.(r) || []);
+    const dong = (r: R) => {
+      const o = Object.fromEntries(ex.map((c) => [c.label, (c.export || c.value)!(r) ?? '']));
+      if (plantOf && !ex.some((c) => c.label === 'Nhà máy')) o['Nhà máy'] = nmCua(r).join(', ');
+      return o;
+    };
+    const ten = `${exportName}${plantOf && pv.nm ? `-${pv.nm}` : ''}-${new Date().toLocaleDateString('en-CA')}.xlsx`;
+    if (moiNm) xl.exportSheets(pv.duoc.map((p) => [p, sorted.filter((r) => nmCua(r).includes(p)).map(dong)]), ten);
+    else xl.exportSheet(sorted.map(dong), 'Du lieu', ten);
   };
   const show = (c: Col<R>, r: R) => (c.cell ? c.cell(r) : c.value?.(r));
   const nhom = (r: R, i: number) => (groupBy && (i === 0 || groupBy(shown[i - 1]) !== groupBy(r)) ? groupBy(r) : null);
@@ -118,9 +130,24 @@ export function DataTable<R>({
             )}
           </span>
           {exportName && (
-            <button type="button" className={btnSecondary} disabled={!sorted.length} onClick={xuat}>
-              <FileSpreadsheet className="w-3.5 h-3.5" /> Xuất Excel
-            </button>
+            <span className="relative">
+              <button type="button" className={btnSecondary} disabled={!sorted.length} aria-expanded={tachSheet ? kieuXuat : undefined} onClick={() => (tachSheet ? setKieuXuat(!kieuXuat) : xuat())}>
+                <FileSpreadsheet className="w-3.5 h-3.5" /> Xuất Excel
+              </button>
+              {kieuXuat && (
+                <>
+                  <span className="fixed inset-0 z-20" onClick={() => setKieuXuat(false)} />
+                  <span className="absolute right-0 mt-1 z-30 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1 flex flex-col">
+                    <button type="button" className="text-left text-xs px-2 py-1.5 rounded hover:bg-slate-50" onClick={() => xuat()}>
+                      Một sheet (có cột Nhà máy)
+                    </button>
+                    <button type="button" className="text-left text-xs px-2 py-1.5 rounded hover:bg-slate-50" onClick={() => xuat(true)}>
+                      Mỗi nhà máy một sheet
+                    </button>
+                  </span>
+                </>
+              )}
+            </span>
           )}
         </span>
       </div>

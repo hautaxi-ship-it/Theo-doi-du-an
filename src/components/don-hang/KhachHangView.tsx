@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Pencil, Plus } from 'lucide-react';
-import { Col, DataTable, FilterBar, KpiStrip, PageHeader, ProgressBar, Skeleton, StatusChip, plantFill, useFilters } from '@/components/chung';
+import { Col, DataTable, FilterBar, KpiStrip, PageHeader, ProgressBar, ScopeSwitcher, Skeleton, StatusChip, plantFill, tachNhaMay, useFilters, usePhamVi } from '@/components/chung';
 import { ErrorBox, Field, Modal, btnPrimary, inputCls } from '@/components/common/ui';
 import { useAuth } from '@/context/AuthContext';
 import { rpc } from '@/lib/supabase';
@@ -35,6 +35,7 @@ export function KhachHangView() {
   const po = useRpc<{ rows: PoRow[] }>('po_list', { p: {} });
   const gh = useRpc<DeliveryRow[]>('giao_hang_list');
   const act = useAction();
+  const pv = usePhamVi();
   const { filters: f, set, replace, reset } = useFilters('khach-hang', MAC_DINH);
   const sel = f.node_id ? Number(f.node_id) : null;
   const setSel = (v: number | null) => set('node_id', v === null ? '' : String(v));
@@ -47,7 +48,9 @@ export function KhachHangView() {
 
   const nodes = flatTree(data?.nodes || []);
   const nhom = useMemo(() => (sel === null ? null : nodeSet(data?.nodes || [], sel)), [data, sel]);
-  const pos = useMemo(() => (po.data?.rows || []).filter((r) => r.status !== 'HUY'), [po.data]);
+  const tatCa = useMemo(() => (po.data?.rows || []).filter((r) => r.status !== 'HUY'), [po.data]);
+  const pos = useMemo(() => tatCa.filter((r) => pv.trongPv(r.plant)), [tatCa, pv.nm]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dots = (gh.data || []).filter((b) => pv.trongPv(b.plant));
   const td = today();
   const sauThang = useMemo(() => {
     const d = new Date(td);
@@ -63,7 +66,7 @@ export function KhachHangView() {
       .map((c) => {
         const cp = pos.filter((r) => r.customer_id === c.id);
         const theoNm = NM_NHOM.map((nm) => ({ nm, v: giaTri(cp.filter((r) => (NM_NHOM.includes(r.plant) ? r.plant : 'Ngoài') === nm), metric) }));
-        const dh = tiLeDungHan((gh.data || []).filter((b) => khachCuaPo.get(b.po_id) === c.id), sauThang);
+        const dh = tiLeDungHan(dots.filter((b) => khachCuaPo.get(b.po_id) === c.id), sauThang);
         return {
           ...c,
           po_moi: cp.map((r) => r.po_date).sort().pop() || '',
@@ -72,6 +75,7 @@ export function KhachHangView() {
           vnd: cp.reduce((s, r) => s + Number(r.value_vnd || 0), 0),
           theoNm,
           dh,
+          nms: Array.from(new Set(cp.map((r) => r.plant))),
         };
       })
       .filter(
@@ -80,11 +84,14 @@ export function KhachHangView() {
           (!q || `${c.code} ${c.name} ${c.contact || ''}`.toLowerCase().includes(q)) &&
           (!f.gd || (f.gd === 'mo' ? c.mo > 0 : f.gd === 'moi' ? c.created_at.slice(0, 4) === td.slice(0, 4) : f.gd === 'ngung' ? !c.active : c.active))
       );
-  }, [data, pos, gh.data, nhom, f.q, f.gd, metric, sauThang, td]);
+  }, [data, pos, gh.data, nhom, f.q, f.gd, metric, sauThang, td, pv.nm]); // eslint-disable-line react-hooks/exhaustive-deps
   type Row = NonNullable<typeof rows>[number];
 
-  const dhChung = tiLeDungHan(gh.data || [], sauThang);
-  const coMo = new Set(pos.filter((r) => r.status !== 'HOAN_THANH').map((r) => r.customer_id)).size;
+  const dhChung = tiLeDungHan(dots, sauThang);
+  const demKhach = (ds: PoRow[]) => new Set(ds.map((r) => r.customer_id)).size;
+  const dangMo = (r: PoRow) => r.status !== 'HOAN_THANH';
+  const coMo = demKhach(pos.filter(dangMo));
+  const cuaNm = (p: string) => tatCa.filter((r) => r.plant === p);
 
   const run = (fn: string, args: Record<string, unknown>, after?: () => void) => act.run(() => rpc(fn, args)).then((ok) => {
     if (!ok) return;
@@ -185,6 +192,7 @@ export function KhachHangView() {
 
   return (
     <div>
+      <ScopeSwitcher />
       <PageHeader
         title="Khách hàng"
         subtitle="Xuất khẩu / trong nước, thị trường, miền, tập đoàn suy ra từ vị trí trên cây."
@@ -200,13 +208,24 @@ export function KhachHangView() {
       <KpiStrip
         loading={!data || !po.data || !gh.data}
         items={[
-          { id: 'all', label: 'Khách hàng', value: data?.customers.length || 0, onClick: reset },
-          { id: 'mo', label: 'Có PO đang mở', value: coMo, active: f.gd === 'mo', onClick: () => replace(f.gd === 'mo' ? {} : { gd: 'mo' }) },
+          {
+            id: 'all',
+            label: pv.nm ? `Khách có PO tại ${pv.nm}` : 'Khách hàng',
+            value: pv.nm ? demKhach(pos) : data?.customers.length || 0,
+            sub: pv.nm ? `Tổng ${data?.customers.length || 0} khách` : pv.duoc.length > 1 ? 'Dưới: số khách có PO ở từng nhà máy' : undefined,
+            tach: tachNhaMay(pv, (p) => demKhach(cuaNm(p))),
+            onClick: reset,
+          },
+          { id: 'mo', label: 'Có PO đang mở', value: coMo, tach: tachNhaMay(pv, (p) => demKhach(cuaNm(p).filter(dangMo))), active: f.gd === 'mo', onClick: () => replace(f.gd === 'mo' ? {} : { gd: 'mo' }) },
           {
             id: 'dh',
             label: 'Giao đúng hạn 6 tháng',
             value: dhChung.pct === null ? '—' : `${dhChung.pct}%`,
             sub: `${dhChung.dung}/${dhChung.tong} đợt đã giao đủ`,
+            tach: tachNhaMay(pv, (p) => {
+              const x = tiLeDungHan((gh.data || []).filter((b) => b.plant === p), sauThang);
+              return x.pct === null ? '—' : `${x.pct}%`;
+            }),
             tone: dhChung.pct !== null && dhChung.pct < 80 ? 'do' : undefined,
           },
           {
@@ -254,6 +273,7 @@ export function KhachHangView() {
               onRowClick={(c) => setHoSo(c.id)}
               loading={!po.data}
               exportName={can('po.xl') ? 'Khach-hang' : undefined}
+              plantOf={(c) => c.nms}
               empty="Chưa có khách hàng phù hợp"
               actions={
                 canSua

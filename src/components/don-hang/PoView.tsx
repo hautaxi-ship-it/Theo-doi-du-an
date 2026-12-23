@@ -4,18 +4,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, Eye, Plus, Upload } from 'lucide-react';
-import { Col, Countdown, DataTable, FilterBar, KpiStrip, PageHeader, PlantBadge, ProgressBar, StatusChip, WarningChip, soNgay, useFilters } from '@/components/chung';
+import { Col, Countdown, DataTable, FilterBar, KpiStrip, PageHeader, PlantBadge, ProgressBar, ScopeSwitcher, StatusChip, WarningChip, soNgay, tachNhaMay, useFilters, usePhamVi } from '@/components/chung';
+import type { PhamVi } from '@/components/chung';
 import { ErrorBox, btnPrimary, btnSecondary, fmtDate } from '@/components/common/ui';
 import { useAuth } from '@/context/AuthContext';
 import { buildTemplate, downloadBytes } from '@/lib/dh-excel';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import type { DhLists, KhTree, PoNguoi, PoRow } from '@/types';
-import { DELAY, PLANTS, PO_STATUS, StatusBadge, fmtUsd, fmtVnd, mauPct, nodeSet, phanCap, soLuong, tenPhuTrach, treeOptions, useAction, useRpc } from './common';
+import { DELAY, PO_STATUS, StatusBadge, fmtUsd, fmtVnd, mauPct, nodeSet, phanCap, soLuong, tenPhuTrach, treeOptions, useAction, useRpc } from './common';
 import { PoForm, today } from './PoForm';
 import { PoImport } from './PoImport';
 
-const MAC_DINH = { q: '', node_id: '', kh: '', plant: '', status: '', delay: '', nvkd: '', cvkh: '', tu: '', den: '' };
+const MAC_DINH = { q: '', node_id: '', kh: '', status: '', delay: '', nvkd: '', cvkh: '', tu: '', den: '' };
 const dangMo = (r: PoRow) => r.status !== 'HOAN_THANH' && r.status !== 'HUY';
 const khopTrangThai = (r: PoRow, s: string) => !s || (s === '_mo' ? dangMo(r) : s === '_khong_huy' ? r.status !== 'HUY' : r.status === s);
 const khoaNguoi = (n: PoNguoi | null) => (n ? n.id || `ten:${n.name}` : '');
@@ -33,6 +34,7 @@ export function PoView() {
   const [add, setAdd] = useState(false);
   const [imp, setImp] = useState(false);
   const act = useAction();
+  const pv = usePhamVi();
   const mo = (id: number) => router.push(`/po/${id}`);
 
   // Liên kết từ trang khác: ?id= mở chi tiết; ?node_id=&kh=&plant=&delay=&status= áp bộ lọc
@@ -42,6 +44,9 @@ export function PoView() {
     if (id) return router.replace(`/po/${id}`);
     const loc = Object.fromEntries(Object.keys(MAC_DINH).filter((k) => u.get(k)).map((k) => [k, u.get(k)!]));
     if (Object.keys(loc).length) replace(loc);
+    // ?plant= (bấm ô ma trận): chuyển thanh phạm vi sang nhà máy đó
+    const nm = u.get('plant');
+    if (nm) pv.chon(nm as PhamVi);
     // chỉ đọc đường dẫn một lần khi mở trang
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -55,7 +60,7 @@ export function PoView() {
         (!q || `${r.po_no} ${r.customer_name} ${r.customer_code} ${r.project} ${r.main_line} ${r.sales?.name || ''} ${r.planner?.name || ''}`.toLowerCase().includes(q)) &&
         (!nhom || nhom.has(r.node_id)) &&
         (!f.kh || String(r.customer_id) === f.kh) &&
-        (!f.plant || r.plant === f.plant) &&
+        pv.trongPv(r.plant) &&
         khopTrangThai(r, f.status) &&
         (!f.delay || r.delay === f.delay) &&
         (!f.nvkd || khoaNguoi(r.sales) === f.nvkd) &&
@@ -63,13 +68,13 @@ export function PoView() {
         (!f.tu || r.po_date >= f.tu) &&
         (!f.den || r.po_date <= f.den)
     );
-  }, [all, f, tree.data]);
+  }, [all, f, tree.data, pv.nm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mau = () => act.run(async () => downloadBytes(buildTemplate(await rpc<DhLists>('dh_lists')), 'mau-nhap-PO.xlsx'));
-  const dem = (g: (r: PoRow) => boolean) => (all || []).filter(g).length;
+  const dem = (g: (r: PoRow) => boolean, nm?: string) => (all || []).filter((r) => (nm ? r.plant === nm : pv.trongPv(r.plant)) && g(r)).length;
   const kpi = (id: string, label: string, g: (r: PoRow) => boolean, loc: Partial<typeof MAC_DINH>, tone?: 'do' | 'cam' | 'xong') => {
     const active = Object.entries(loc).every(([k, v]) => f[k as keyof typeof MAC_DINH] === v);
-    return { id, label, value: dem(g), tone, active, onClick: () => replace(active ? {} : loc) };
+    return { id, label, value: dem(g), tach: tachNhaMay(pv, (p) => dem(g, p)), tone, active, onClick: () => replace(active ? {} : loc) };
   };
 
   const td = today();
@@ -188,6 +193,7 @@ export function PoView() {
 
   return (
     <div>
+      <ScopeSwitcher />
       <PageHeader
         title="PO khách hàng"
         subtitle="Phân cấp: Xuất khẩu / Trong nước / Nội bộ THACO → khách hàng → nhà máy. Bấm một dòng để mở chi tiết."
@@ -233,7 +239,6 @@ export function PoView() {
         defs={[
           { key: 'node_id', label: 'Nhóm khách', options: treeOptions(tree.data?.nodes || []) },
           { key: 'kh', label: 'Khách hàng', options: (tree.data?.customers || []).map((c) => [String(c.id), c.name]) },
-          { key: 'plant', label: 'Nhà máy', options: PLANTS.map((p) => [p, p]) },
           {
             key: 'status',
             label: 'Giai đoạn',
@@ -267,6 +272,7 @@ export function PoView() {
         loading={loading}
         exportName={can('po.xl') ? 'PO' : undefined}
         empty="Không có PO phù hợp"
+        plantOf={(r) => r.plant}
       />
       {add && <PoForm kind="po" canGia={!!data?.can_gia} onClose={() => setAdd(false)} onSaved={(id) => (setAdd(false), reload(), mo(id))} />}
       {imp && <PoImport onClose={() => setImp(false)} onSaved={reload} />}

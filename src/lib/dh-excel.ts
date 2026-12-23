@@ -123,6 +123,12 @@ export function downloadBytes(bytes: Uint8Array, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+export function exportSheets(sheets: [string, Record<string, unknown>[]][], file: string) {
+  const wb = XLSX.utils.book_new();
+  for (const [ten, rows] of sheets) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), ten);
+  XLSX.writeFile(wb, file);
+}
+
 export function exportSheet(rows: Record<string, unknown>[], sheet: string, file: string) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), sheet);

@@ -5,6 +5,8 @@ import { RefreshCw } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { rpc } from '@/lib/supabase';
 import { btnSecondary, Card, Empty, ErrorBox, fmtNum, Loading, PageHeader } from '@/components/common/ui';
+import { KpiStrip, PlantCompareTable, ScopeSwitcher, tachNhaMay, usePhamVi } from '@/components/chung';
+import type { SoSanhHang } from '@/components/chung';
 import { cn } from '@/lib/utils';
 import { CG_KIND_LABEL, plantTqLabel, type OvwStats, type TqNhaMay } from '@/types';
 import { KindBadge, Pct } from './common';
@@ -26,11 +28,12 @@ export function TongQuanView() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
+  const pv = usePhamVi();
   const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
     try {
-      const [a, b] = await Promise.all([rpc<TqNhaMay>('tq_nha_may'), rpc<OvwStats>('ovw_stats', {})]);
+      const [a, b] = await Promise.all([rpc<TqNhaMay>('tq_nha_may'), pv.nm ? rpc<OvwStats>('tq_san_luong', { p_nm: pv.nm }) : rpc<OvwStats>('ovw_stats', {})]);
       setTq(a);
       setOv(b);
     } catch (e) {
@@ -38,16 +41,42 @@ export function TongQuanView() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [pv.nm]);
   useEffect(() => {
     load();
   }, [load]);
 
-  const it = tq?.items;
+  // chỉ số của phạm vi đang chọn: một nhà máy lấy dòng của nhà máy đó, Toàn khối lấy số chung (chi tiết đếm một lần)
+  const cuaNm = (p: string) => tq?.plants.find((x) => x.plant === p);
+  const it = pv.nm ? cuaNm(pv.nm) : tq?.items;
+  const nhaMay = (tq?.plants || []).filter((p) => pv.trongPv(p.plant));
+  const hoCho = (tq?.handover || []).filter((h) => pv.trongPv(h.plant));
+  type So = 'total' | 'doing' | 'late' | 'done' | 'todo' | 'ho_wait';
+  const CHI_SO: [So, string, ('do' | 'cam' | 'xong')?][] = [
+    ['total', 'Tổng chi tiết'],
+    ['doing', 'Chi tiết đang làm', 'cam'],
+    ['late', 'Chi tiết trễ hạn', 'do'],
+    ['done', 'Chi tiết hoàn thành', 'xong'],
+    ['todo', 'Chi tiết chưa bắt đầu'],
+  ];
+  const tong = (k: So) => (k === 'ho_wait' ? (tq?.plants || []).reduce((s, p) => s + p.ho_wait, 0) : tq?.items[k]);
+  const hang = (id: string, label: string, lay: (p: string) => number | undefined, ca: number | undefined, them: Partial<SoSanhHang> = {}): SoSanhHang => ({
+    id,
+    label,
+    values: { ...Object.fromEntries(pv.duoc.map((p) => [p, lay(p)])), TONG: ca },
+    ...them,
+  });
+  const tyLe = (x?: { total: number; done: number }) => (x?.total ? Math.round((100 * x.done) / x.total) : undefined);
+  const soSanh: SoSanhHang[] = [
+    ...CHI_SO.map(([k, t]) => hang(k, t, (p) => cuaNm(p)?.[k], tong(k), k === 'late' ? { tot: 'thap' } : {})),
+    hang('pct', 'Tỷ lệ hoàn thành', (p) => tyLe(cuaNm(p)), tyLe(tq?.items), { tot: 'cao', dinhDang: (v) => `${v}%` }),
+    hang('ho', 'Dòng chờ nhận từ nơi khác', (p) => cuaNm(p)?.ho_wait, tong('ho_wait'), { tot: 'thap' }),
+  ];
   const days = (ov?.days || []).map((d) => ({ ...d, n: d.d.slice(8, 10) + '/' + d.d.slice(5, 7) }));
 
   return (
     <div className="max-w-6xl">
+      <ScopeSwitcher />
       <PageHeader
         title="Tổng quan sản xuất"
         subtitle={`Theo các công đoạn bạn được xem. Ngày ${tq?.today ? tq.today.split('-').reverse().join('/') : '—'}.`}
@@ -63,33 +92,23 @@ export function TongQuanView() {
       ) : !tq ? null : (
         <div className="space-y-4">
           {it && (
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {[
-                ['Tổng chi tiết', it.total, 'text-slate-900'],
-                ['Chi tiết đang làm', it.doing, 'text-amber-700'],
-                ['Chi tiết trễ hạn', it.late, 'text-rose-700'],
-                ['Chi tiết hoàn thành', it.done, 'text-emerald-700'],
-                ['Chi tiết chưa bắt đầu', it.todo, 'text-slate-500'],
-              ].map(([t, v, c]) => (
-                <Card key={String(t)} className="p-3">
-                  <div className="text-[10px] text-slate-500 uppercase font-semibold">{t}</div>
-                  <div className={cn('text-2xl font-black', String(c))}>{fmtNum(Number(v))}</div>
-                </Card>
-              ))}
-            </div>
+            <KpiStrip
+              items={CHI_SO.map(([k, label, tone]) => ({ id: k, label, tone, value: fmtNum(it[k as keyof typeof it] as number), tach: tachNhaMay(pv, (p) => fmtNum(cuaNm(p)?.[k] ?? 0)) }))}
+            />
           )}
+          <PlantCompareTable rows={soSanh} exportName="Tien-do-so-sanh-nha-may" title="So sánh các nhà máy (số chi tiết; một chi tiết qua 2 nhà máy tính ở cả 2)" />
 
           <div>
             <div className="text-xs font-bold text-slate-700 mb-2">
               Theo nhà máy <span className="font-normal text-slate-500">(số chi tiết; trễ hạn = chi tiết có công đoạn của nhà máy đã quá hạn mà chưa xong)</span>
             </div>
-            {tq.plants.length === 0 ? (
+            {nhaMay.length === 0 ? (
               <Card>
                 <Empty text="Chưa có chi tiết nào." />
               </Card>
             ) : (
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {tq.plants.map((p) => (
+                {nhaMay.map((p) => (
                   <Card key={p.plant} className={cn('p-4 border-t-4', PLANT_CLS[p.plant] || 'border-t-slate-300')}>
                     <div className="flex items-baseline justify-between gap-2">
                       <div className="text-sm font-black text-slate-900">{p.plant}</div>
@@ -158,7 +177,7 @@ export function TongQuanView() {
 
           <Card className="p-4">
             <div className="text-xs font-bold text-slate-700 mb-2">Hàng đang chờ nhận</div>
-            {tq.handover.length === 0 ? (
+            {hoCho.length === 0 ? (
               <Empty text="Không có hàng chờ nhận." />
             ) : (
               <table className="w-full text-xs">
@@ -171,7 +190,7 @@ export function TongQuanView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {tq.handover.map((h) => (
+                  {hoCho.map((h) => (
                     <tr key={`${h.plant}-${h.kind}`} className="border-b border-slate-50">
                       <td className="py-1.5 font-semibold">{plantTqLabel(h.plant)}</td>
                       <td title={CG_KIND_LABEL[h.kind]}>

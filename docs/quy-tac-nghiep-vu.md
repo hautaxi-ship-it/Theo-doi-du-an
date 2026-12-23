@@ -473,3 +473,26 @@ Tự xác định từ dữ liệu thật, xét từ dưới lên (điều kiệ
 ### 10.17. Bất cập & Rủi ro của PO
 - Mỗi vấn đề: nội dung, mức độ (Thấp / Trung bình / Cao), người xử lý (chọn từ Nhân sự hoặc gõ tên), hạn xử lý, trạng thái (Mở / Đang xử lý / Đã xong), ghi chú.
 - Người có quyền lập hoặc sửa PO (`po.t`, `po.s`) ghi và cập nhật; không xóa, đóng bằng trạng thái "Đã xong". Mọi lần ghi có nhật ký.
+
+## 11. Khối chung, số liệu tách theo nhà máy (bắt buộc cho mọi phân hệ; chốt 23/12/2026, migration 0036)
+
+### 11.1. Phạm vi xem
+- Mọi trang có số liệu có thanh phạm vi **Toàn khối | THCK | NMK | TBCD**. Lựa chọn giữ nguyên khi chuyển trang, chuyển phân hệ (lưu theo người dùng trên máy).
+- Mặc định: thuộc nhà máy nào thì thấy nhà máy đó; người thuộc Khối thấy Toàn khối.
+- Được xem nhà máy nào: quản trị viên xem tất cả; còn lại theo **phạm vi được cấp riêng** (`profiles.xem_nm`, cấp ở trang Nhân sự); không cấp riêng thì theo nhà máy của người dùng (Khối = cả 3).
+- **Toàn khối** chỉ dành cho người được xem đủ 3 nhà máy (người xem 2 nhà máy không có, để không suy ra số của nhà máy còn lại).
+- **Máy chủ kiểm**: các hàm đọc đơn hàng chỉ trả dữ liệu trong phạm vi; không ghi được PO, báo giá, BBGH, bất cập, trao đổi, tệp của nhà máy ngoài phạm vi.
+- Chứng từ đơn hàng thuộc **nhà máy chủ trì**: nhà máy chỉ tham gia công đoạn không mở được PO của nhà máy chủ trì (chỉ thấy số đếm "PO có tham gia").
+
+### 11.2. Cách tính
+- Số PO, giá trị PO, giao đúng hạn, BBGH, bất cập, số lượng còn phải giao tính cho **nhà máy chủ trì**, nên 3 nhà máy cộng đúng bằng Toàn khối. Không tính PO hủy. Không cộng lẫn USD và VNĐ.
+- **PO có tham gia**: PO đang mở có ít nhất một công đoạn của nhà máy trong các LSX của PO (kể cả PO do nhà máy đó chủ trì). **Không cộng thành tổng khối.**
+- Sau này khi có IO: thêm **Giá trị gia công nội bộ** theo nhà máy thực hiện.
+- Sản xuất: đơn vị đếm là chi tiết; một chi tiết qua 2 nhà máy tính ở cả 2, nên 3 nhà máy không cộng thành Toàn khối.
+
+### 11.3. Kỳ và so với kỳ trước (Tổng quan đơn hàng)
+- Kỳ: Tháng này, Quý này, Năm nay, Tùy chọn. **Mốc** = ngày cuối kỳ, không quá hôm nay.
+- Kỳ trước: cùng khoảng đã trôi qua của tháng / quý / năm trước (đến cùng ngày); kỳ tùy chọn thì là khoảng dài bằng, liền trước.
+- Số tại mốc (PO mở, giá trị, trễ, còn phải giao, BBGH chờ, bất cập mở) dựng lại theo ngày nhận PO, ngày giao của BBGH đã duyệt, ngày lập / đóng chứng từ. **Nguy cơ trễ** chỉ có cho hôm nay (không dựng lại được tiến độ quá khứ).
+- Giao đúng hạn %: các đợt giao đủ có ngày giao trong kỳ.
+- Bảng so sánh chỉ tô tốt / kém ở chỉ số hiệu quả (trễ, nguy cơ, đúng hạn, BBGH chờ, bất cập); số quy mô (số PO, giá trị, số lượng) không tô.

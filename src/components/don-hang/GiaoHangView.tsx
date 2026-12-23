@@ -2,16 +2,16 @@
 
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, FileSpreadsheet, Plus } from 'lucide-react';
-import { Col, Countdown, DataTable, EmptyState, FilterBar, KpiStrip, PageHeader, PlantBadge, ProgressBar, Skeleton, Tabs, WarningChip, StatusChip, soNgay, useFilters, useLuu } from '@/components/chung';
+import { Col, Countdown, DataTable, EmptyState, FilterBar, KpiStrip, PageHeader, PlantBadge, ProgressBar, ScopeSwitcher, Skeleton, Tabs, WarningChip, StatusChip, soNgay, tachNhaMay, useFilters, useLuu, usePhamVi } from '@/components/chung';
 import { Card, ErrorBox, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { useAuth } from '@/context/AuthContext';
-import { exportSheet } from '@/lib/dh-excel';
+import { exportSheet, exportSheets } from '@/lib/dh-excel';
 import { cn } from '@/lib/utils';
 import type { DeliveryRow, KhTree, PoRow } from '@/types';
-import { LOAI_KHACH, PLANTS, loaiKhach, nodeSet, treeOptions, useRpc } from './common';
+import { LOAI_KHACH, loaiKhach, nodeSet, treeOptions, useRpc } from './common';
 import { today } from './PoForm';
 
-const MAC_DINH = { q: '', node_id: '', loai: '', plant: '', tinh: '', tu: '', den: '' };
+const MAC_DINH = { q: '', node_id: '', loai: '', tinh: '', tu: '', den: '' };
 type Che = 'ds' | 'lich' | 'khach';
 type Nhom = '' | 'tuan' | 'khach' | 'nm';
 type Dot = DeliveryRow & { customer_id: number; node_id: number; loai: string; san: Record<number, number> };
@@ -84,6 +84,7 @@ export function GiaoHangView() {
   const [nhom, setNhom] = useLuu<Nhom>('giao-hang:nhom', '');
   const [moc, setMoc] = useState(() => thuHai(today()));
   const td = today();
+  const pv = usePhamVi();
 
   const all = useMemo<Dot[] | null>(() => {
     if (!gh.data || !po.data) return null;
@@ -114,21 +115,26 @@ export function GiaoHangView() {
         (!q || r.po_no.toLowerCase().includes(q)) &&
         (!nh || nh.has(r.node_id)) &&
         (!f.loai || r.loai === f.loai) &&
-        (!f.plant || r.plant === f.plant) &&
+        pv.trongPv(r.plant) &&
         (!f.tinh || (f.tinh === 'CHUA' ? !r.done : tinhTrang(r) === f.tinh)) &&
         (!f.tu || r.due >= f.tu) &&
         (!f.den || r.due <= f.den)
     );
-  }, [all, tree.data, f.q, f.node_id, f.loai, f.plant, f.tinh, f.tu, f.den]);
+  }, [all, tree.data, f.q, f.node_id, f.loai, pv.nm, f.tinh, f.tu, f.den]);
 
   const den7 = (r: Dot) => !r.done && soNgay(r.due, td) >= 0 && soNgay(r.due, td) <= 7;
-  const xongThang = (all || []).filter((r) => r.done && (r.done_date || '').slice(0, 7) === td.slice(0, 7));
-  const conGiao = (all || []).filter((r) => !r.done).reduce((s, r) => s + (r.qty - r.delivered), 0);
+  const trong = (all || []).filter((r) => pv.trongPv(r.plant));
+  const cua = (p: string) => (all || []).filter((r) => r.plant === p);
+  const trongThang = (ds: Dot[]) => ds.filter((r) => r.done && (r.done_date || '').slice(0, 7) === td.slice(0, 7));
+  const tyLe = (ds: Dot[]) => (ds.length ? `${Math.round((100 * ds.filter((r) => r.on_time).length) / ds.length)}%` : '—');
+  const chuaGiao = (ds: Dot[]) => ds.filter((r) => !r.done).reduce((s, r) => s + (r.qty - r.delivered), 0);
+  const laTre = (r: Dot) => tinhTrang(r) === 'TRE';
+  const xongThang = trongThang(trong);
+  const conGiao = chuaGiao(trong);
   const bat7 = f.tinh === 'CHUA' && f.tu === td && f.den === cong(td, 7);
 
-  const xuat = () =>
-    exportSheet(
-      (rows || []).flatMap((r) =>
+  const dongXuat = (ds: Dot[]) =>
+      ds.flatMap((r) =>
         r.lines.map((l) => ({
           'Hạn giao': fmtDate(r.due),
           'Số PO': r.po_no,
@@ -143,10 +149,13 @@ export function GiaoHangView() {
           'Còn phải giao': Math.max(0, l.qty - l.delivered),
           'Tình trạng': r.done ? 'Đã giao đủ' : r.delay === 'TRE' ? 'Trễ hạn' : r.delay === 'NGUY_CO' ? 'Nguy cơ trễ' : r.status_manual ? 'PO tạm dừng' : 'Đúng tiến độ',
         }))
-      ),
-      'Giao hang',
-      `Giao-hang-${td}.xlsx`
-    );
+      );
+  // Toàn khối: mỗi nhà máy một sheet kèm sheet gộp; đang chọn một nhà máy: một sheet của nhà máy đó
+  const xuat = () => {
+    const ten = `Giao-hang${pv.nm ? `-${pv.nm}` : ''}-${td}.xlsx`;
+    if (pv.nm || pv.duoc.length < 2) return exportSheet(dongXuat(rows || []), 'Giao hang', ten);
+    exportSheets([['Tat ca', dongXuat(rows || [])], ...pv.duoc.map((p): [string, Record<string, unknown>[]] => [p, dongXuat((rows || []).filter((r) => r.plant === p))])], ten);
+  };
 
   const lapBb = (r: Dot) =>
     can('bbgh.lap') && !r.done && !r.status_manual ? (
@@ -197,6 +206,7 @@ export function GiaoHangView() {
 
   return (
     <div>
+      <ScopeSwitcher />
       <PageHeader
         title="Theo dõi giao hàng"
         subtitle="Đúng hạn tính theo hạn của từng đợt; chỉ BBGH đã duyệt mới tính là đã giao."
@@ -212,15 +222,16 @@ export function GiaoHangView() {
       <KpiStrip
         loading={!all}
         items={[
-          { id: '7', label: 'Đến hạn trong 7 ngày', value: (all || []).filter(den7).length, tone: 'cam', active: bat7, onClick: () => replace(bat7 ? {} : { tinh: 'CHUA', tu: td, den: cong(td, 7) }) },
-          { id: 'tre', label: 'Đợt trễ', value: (all || []).filter((r) => tinhTrang(r) === 'TRE').length, tone: 'do', active: f.tinh === 'TRE', onClick: () => replace(f.tinh === 'TRE' ? {} : { tinh: 'TRE' }) },
+          { id: '7', label: 'Đến hạn trong 7 ngày', value: trong.filter(den7).length, tach: tachNhaMay(pv, (p) => cua(p).filter(den7).length), tone: 'cam', active: bat7, onClick: () => replace(bat7 ? {} : { tinh: 'CHUA', tu: td, den: cong(td, 7) }) },
+          { id: 'tre', label: 'Đợt trễ', value: trong.filter(laTre).length, tach: tachNhaMay(pv, (p) => cua(p).filter(laTre).length), tone: 'do', active: f.tinh === 'TRE', onClick: () => replace(f.tinh === 'TRE' ? {} : { tinh: 'TRE' }) },
           {
             id: 'dh',
             label: 'Đúng hạn trong tháng',
-            value: xongThang.length ? `${Math.round((100 * xongThang.filter((r) => r.on_time).length) / xongThang.length)}%` : '—',
+            value: tyLe(xongThang),
+            tach: tachNhaMay(pv, (p) => tyLe(trongThang(cua(p)))),
             sub: `${xongThang.filter((r) => r.on_time).length}/${xongThang.length} đợt giao đủ trong tháng`,
           },
-          { id: 'con', label: 'Số lượng còn phải giao', value: fmtNum(conGiao, 2), sub: 'cộng các đợt chưa đủ (nhiều ĐVT)', onClick: () => replace({ tinh: 'CHUA' }) },
+          { id: 'con', label: 'Số lượng còn phải giao', value: fmtNum(conGiao, 2), tach: tachNhaMay(pv, (p) => fmtNum(chuaGiao(cua(p)), 2)), sub: 'cộng các đợt chưa đủ (nhiều ĐVT)', onClick: () => replace({ tinh: 'CHUA' }) },
         ]}
       />
       <Tabs<Che>
@@ -242,7 +253,6 @@ export function GiaoHangView() {
         defs={[
           { key: 'node_id', label: 'Khách hàng', options: treeOptions(tree.data?.nodes || []) },
           { key: 'loai', label: 'Loại hình', options: LOAI_KHACH },
-          { key: 'plant', label: 'Nhà máy', options: PLANTS.map((p) => [p, p]) },
           {
             key: 'tinh',
             label: 'Tình trạng',

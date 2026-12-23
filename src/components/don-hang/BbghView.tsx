@@ -2,19 +2,19 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Eye, Paperclip, Plus, Printer, Undo2 } from 'lucide-react';
-import { ApprovalStepper, Col, DataTable, DetailDrawer, FilterBar, KpiStrip, PageHeader, PlantBadge, Skeleton, Tabs, useFilters } from '@/components/chung';
+import { ApprovalStepper, Col, DataTable, DetailDrawer, FilterBar, KpiStrip, PageHeader, PlantBadge, ScopeSwitcher, Skeleton, Tabs, tachNhaMay, useFilters, usePhamVi } from '@/components/chung';
 import { Card, ErrorBox, Field, Modal, btnDanger, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { useAuth } from '@/context/AuthContext';
 import { rpc } from '@/lib/supabase';
 import type { BbDetailData, BbRow, KhTree } from '@/types';
-import { BB_STATUS, FilePanel, LogList, PLANTS, StatusBadge, bbSteps, nodeSet, td, th, treeOptions, useAction, useRpc } from './common';
+import { BB_STATUS, FilePanel, LogList, StatusBadge, bbSteps, nodeSet, td, th, treeOptions, useAction, useRpc } from './common';
 import { BbWizard } from './BbWizard';
 import { today } from './PoForm';
 
 type TabId = 'toi' | 'CHO_KT' | 'CHO_DUYET' | 'DA_DUYET' | 'TRA_LAI' | 'HUY' | 'tat';
 const viecToi = (n: BbRow) => n.can_check || n.can_approve || (n.mine && (n.status === 'TRA_LAI' || n.status === 'NHAP'));
 const inBb = (id: number) => window.open(`/bbgh/in?id=${id}`, '_blank', 'noopener');
-const MAC_DINH = { q: '', node_id: '', plant: '', po: '', dot: '', nguoi: '', tu: '', den: '' };
+const MAC_DINH = { q: '', node_id: '', po: '', dot: '', nguoi: '', tu: '', den: '' };
 
 interface Buoc {
   id: number;
@@ -190,6 +190,7 @@ export function BbghView() {
   const [wizard, setWizard] = useState<{ note?: BbDetailData; initial?: { po_id: number; delivery_id: number } } | null>(null);
   const [ver, setVer] = useState(0);
   const d = useDuyet(reload);
+  const pv = usePhamVi();
 
   useEffect(() => {
     const u = new URLSearchParams(window.location.search);
@@ -208,28 +209,33 @@ export function BbghView() {
       (n) =>
         (!q || n.doc_no.toLowerCase().includes(q)) &&
         (!nhom || nhom.has(n.node_id)) &&
-        (!f.plant || n.plant === f.plant) &&
+        pv.trongPv(n.plant) &&
         (!f.po || String(n.po_id) === f.po) &&
         (!f.dot || String(n.batch_no) === f.dot) &&
         (!f.nguoi || n.created_name === f.nguoi) &&
         (!f.tu || n.deliver_date >= f.tu) &&
         (!f.den || n.deliver_date <= f.den)
     );
-  }, [data, tree.data, f.q, f.node_id, f.plant, f.po, f.dot, f.nguoi, f.tu, f.den]);
+  }, [data, tree.data, f.q, f.node_id, pv.nm, f.po, f.dot, f.nguoi, f.tu, f.den]);
   const trongTab = (n: BbRow, t: TabId) => (t === 'tat' ? true : t === 'toi' ? viecToi(n) : n.status === t);
   const rows = loc?.filter((n) => trongTab(n, tab));
   const dem = (t: TabId) => (loc || []).filter((n) => trongTab(n, t)).length;
 
   const thang = today().slice(0, 7);
-  const all = data || [];
-  const duyetThang = all.filter((n) => n.status === 'DA_DUYET' && (n.approved_at || '').slice(0, 7) === thang);
-  const giaoThang = all.filter((n) => n.status === 'DA_DUYET' && n.deliver_date.slice(0, 7) === thang).reduce((s, n) => s + Number(n.qty), 0);
+  const all = (data || []).filter((n) => pv.trongPv(n.plant));
+  const duyet = (n: BbRow) => n.status === 'DA_DUYET' && (n.approved_at || '').slice(0, 7) === thang;
+  const duyetThang = all.filter(duyet);
+  const slGiao = (ds: BbRow[]) => ds.filter((n) => n.status === 'DA_DUYET' && n.deliver_date.slice(0, 7) === thang).reduce((s, n) => s + Number(n.qty), 0);
+  const giaoThang = slGiao(all);
+  const cua = (p: string) => (data || []).filter((n) => n.plant === p);
+  const theoNm = (g: (n: BbRow) => boolean) => tachNhaMay(pv, (p) => cua(p).filter(g).length);
   const the = (id: TabId, label: string, value: number, tone?: 'do' | 'cam' | 'xong') => ({
     id,
     label,
     value,
     tone,
     active: tab === id,
+    tach: theoNm((n) => n.status === id),
     onClick: () => setTab(tab === id ? 'tat' : id),
   });
 
@@ -287,6 +293,7 @@ export function BbghView() {
 
   return (
     <div>
+      <ScopeSwitcher />
       <PageHeader
         title="Biên bản giao hàng khách"
         subtitle="Lập → Kiểm tra → Duyệt. Chỉ biên bản đã duyệt mới tính là đã giao."
@@ -305,8 +312,8 @@ export function BbghView() {
           the('CHO_KT', 'Chờ kiểm tra', all.filter((n) => n.status === 'CHO_KT').length, 'cam'),
           the('CHO_DUYET', 'Chờ duyệt', all.filter((n) => n.status === 'CHO_DUYET').length, 'cam'),
           the('TRA_LAI', 'Bị trả lại', all.filter((n) => n.status === 'TRA_LAI').length, 'do'),
-          { id: 'thang', label: 'Đã duyệt trong tháng', value: duyetThang.length, tone: 'xong', onClick: () => setTab('DA_DUYET') },
-          { id: 'sl', label: 'Số lượng đã giao trong tháng', value: fmtNum(giaoThang, 2), sub: 'theo ngày giao' },
+          { id: 'thang', label: 'Đã duyệt trong tháng', value: duyetThang.length, tach: theoNm(duyet), tone: 'xong', onClick: () => setTab('DA_DUYET') },
+          { id: 'sl', label: 'Số lượng đã giao trong tháng', value: fmtNum(giaoThang, 2), sub: 'theo ngày giao', tach: tachNhaMay(pv, (p) => fmtNum(slGiao(cua(p)), 2)) },
         ]}
       />
       <Tabs<TabId>
@@ -333,7 +340,6 @@ export function BbghView() {
         search={{ key: 'q', placeholder: 'Tìm số chứng từ…' }}
         defs={[
           { key: 'node_id', label: 'Khách hàng', options: treeOptions(tree.data?.nodes || []) },
-          { key: 'plant', label: 'Nhà máy', options: PLANTS.map((p) => [p, p]) },
           { key: 'po', label: 'PO', options: uniq((n) => [String(n.po_id), n.po_no]) },
           { key: 'dot', label: 'Đợt', options: uniq((n) => [String(n.batch_no), String(n.batch_no)]) },
           { key: 'nguoi', label: 'Người lập', options: uniq((n) => [n.created_name || '', n.created_name || '—']) },
@@ -349,6 +355,7 @@ export function BbghView() {
         onRowClick={(n) => setOpen(n.id)}
         loading={loading}
         exportName="BBGH"
+        plantOf={(n) => n.plant}
         empty={tab === 'toi' ? 'Không có biên bản nào chờ bạn xử lý' : 'Không có biên bản phù hợp'}
         actions={(n) => (
           <span className="inline-flex gap-1">

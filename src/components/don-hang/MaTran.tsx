@@ -3,15 +3,17 @@
 // Ma trận "Nhóm khách hàng × Nhà máy": ô tô đậm nhạt theo mức (một màu), bấm ô mở danh sách PO đã lọc.
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { EmptyState, PlantBadge } from '@/components/chung';
+import { EmptyState, PlantBadge, usePhamVi } from '@/components/chung';
 import { Card } from '@/components/common/ui';
 import { cn } from '@/lib/utils';
 import type { Customer, KhNode, PoRow } from '@/types';
-import { PLANTS, flatTree, nodeSet } from './common';
+import { flatTree, nodeSet } from './common';
 import { CHI_SO, ChiSo, giaTri, soGon } from './kh-chung';
 
 export function MaTran({ nodes, customers, pos, sel, metric, chon }: { nodes: KhNode[]; customers: Customer[]; pos: PoRow[]; sel: number | null; metric: ChiSo; chon: React.ReactNode }) {
   const [mo, setMo] = useState<Set<number>>(new Set());
+  // cột theo phạm vi: một nhà máy, hoặc mọi nhà máy được xem
+  const PLANTS = usePhamVi().hien;
   const all = flatTree(nodes);
   const byId = new Map(all.map((n) => [n.id, n]));
   const goc = sel === null ? null : byId.get(sel) || null;

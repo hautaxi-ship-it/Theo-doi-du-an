@@ -18,6 +18,7 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 5c | `migrations/0033_giao_dien_don_hang.sql` | Nâng cấp giao diện đơn hàng |
 | 5d | `migrations/0034_khach_hang_cay.sql` | Cây khách hàng, dữ liệu demo |
 | 5e | `migrations/0035_po_vong_doi.sql` | Trường mới của PO, vòng đời 6 giai đoạn, bất cập & rủi ro |
+| 5f | `migrations/0036_pham_vi_nha_may.sql` | Phạm vi xem số liệu theo nhà máy, tổng quan đơn hàng theo nhà máy |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
 | 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` → `seed/05_don_hang_demo_them.sql` → `seed/06_demo_po_vong_doi.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 
@@ -50,6 +51,7 @@ Thứ tự này dựa trên dòng "Chạy SAU …" ghi trong từng file: v7_1 c
 | `0033_giao_dien_don_hang` | Bật / tắt phân hệ Báo giá (`sub_modules`, trigger chặn ghi báo giá khi tắt), `customer_contact`, hồ sơ khách 360° (`kh_ho_so`), BBGH lưu nháp + thông tin vận chuyển. |
 | `0034_khach_hang_cay` | Nhánh lá đứng thay khách → bản ghi khách; mã khách tự đặt; `kh_delete`; cờ `is_demo`, `demo_preview` / `demo_delete` / `demo_purge`. |
 | `0035_po_vong_doi` | PO: ngày nhận, hạn hợp đồng, NV kinh doanh, CV kế hoạch, chỉ đạo (`po_write`, `po_import` dựng lại); giai đoạn vòng đời tự tính `po_stage_auto`, chỉnh tay `po_stage_set`; `po_risk` + `po_risk_save`; `po_people`; dựng lại `po_row`, `po_get`. |
+| `0036_pham_vi_nha_may` | `profiles.xem_nm` + `nm_duoc` / `nm_ok` / `nv_xem_put`; trigger chặn ghi chứng từ nhà máy ngoài phạm vi; hàm đọc đơn hàng và tổng quan sản xuất lọc theo phạm vi; `dh_tong_quan(p)` viết lại; `tq_san_luong`. |
 
 Bảng `lsx_plan` (đầu LSX) có từ 0025 vì `lsx_create` cần nơi lưu mã đã cấp; Mốc 5 bổ sung cột kế hoạch cho bảng này.
 

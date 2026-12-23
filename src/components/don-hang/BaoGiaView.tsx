@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Card, Empty, ErrorBox, Field, Loading, Modal, PageHeader, btnDanger, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { EmptyState, Skeleton } from '@/components/chung';
+import { ScopeSwitcher, usePhamVi } from '@/components/chung';
 import { useAuth } from '@/context/AuthContext';
 import { rpc } from '@/lib/supabase';
 import type { QuoteDetailData, QuoteRow } from '@/types';
@@ -160,8 +161,11 @@ function BaoGiaList() {
   const { data, error, loading, reload } = useRpc<{ can_gia: boolean; rows: QuoteRow[] }>('bg_list');
   const [open, setOpen] = useState<number | null>(null);
   const [add, setAdd] = useState(false);
+  const pv = usePhamVi();
+  const rows = data?.rows.filter((r) => pv.trongPv(r.plant));
   return (
     <div>
+      <ScopeSwitcher />
       <PageHeader
         title="Báo giá"
         actions={
@@ -175,12 +179,12 @@ function BaoGiaList() {
       <ErrorBox message={error} />
       <Card className="overflow-x-auto">
         {loading && !data && <Loading />}
-        {data && data.rows.length === 0 && <Empty text="Chưa có báo giá" />}
-        {!!data?.rows.length && (
+        {rows && rows.length === 0 && <Empty text="Chưa có báo giá" />}
+        {data && !!rows?.length && (
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-200">
-                {['Số báo giá', 'Khách hàng', 'Ngày', 'Đầu mối', 'Trạng thái', ...(data.can_gia ? ['Giá trị'] : [])].map((h) => (
+                {['Số báo giá', 'Khách hàng', 'Ngày', 'Nhà máy', 'Trạng thái', ...(data.can_gia ? ['Giá trị'] : [])].map((h) => (
                   <th key={h} className={th}>
                     {h}
                   </th>
@@ -188,7 +192,7 @@ function BaoGiaList() {
               </tr>
             </thead>
             <tbody>
-              {data.rows.map((r) => (
+              {rows.map((r) => (
                 <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50 cursor-pointer" onClick={() => setOpen(r.id)}>
                   <td className={td}>
                     <b className="text-blue-700">{r.quote_no}</b>

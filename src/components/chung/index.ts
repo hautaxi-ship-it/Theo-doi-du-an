@@ -6,3 +6,6 @@ export * from './DetailDrawer';
 export * from './FilterBar';
 export * from './KpiStrip';
 export * from './luu';
+export * from './pham-vi';
+export * from './ScopeSwitcher';
+export * from './PlantCompareTable';

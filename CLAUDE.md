@@ -8,6 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Before building or changing any screen, read `docs/chuan-giao-dien.md`** (mandatory for every module): use the shared components in `src/components/chung` (PageHeader, KpiStrip, FilterBar, DataTable, DetailDrawer, badges); do not make per-module copies.
 
+**Mandatory for every module: "one group, figures split by plant"** (`docs/quy-tac-nghiep-vu.md` section 11, `docs/chuan-giao-dien.md` section 6): every page with figures has `ScopeSwitcher`, KPI cards split THCK / NMK / TBCD, dashboards have `PlantCompareTable`, every report and export has a plant column, and the server (`nm_ok`) enforces which plants a user may see.
+
 **Before any business-logic work, read `docs/quy-tac-nghiep-vu.md`.** It is the single source of business rules (shared LSX code and its monthly sequence, IO creation, 5-level IO approval, F orders, stop and cancel). When it conflicts with existing code or older notes, the doc wins. Update the doc first when a rule changes.
 
 ## Migration in progress: Firebase → Supabase (branch `chuyen-supabase`)
@@ -20,7 +22,7 @@ This app is replacing the old "Tiến độ SX" system for all three factories. 
 - `supabase/`:
   - `nen/` holds the base schema and `migrations/` holds `0000`–`0023`, both verbatim copies. Never edit them.
   - Run order and conventions are in `supabase/README.md`.
-  - New DB changes go in `migrations/0024_*.sql` and later. `0031_quan_ly_lenh` is reserved for the paused Mốc 3 work: it is on branch `moc-3-dang-lam` (pushed; take parts from it only at milestone 5, 7 or 10) and has already run on dev. 0032 is milestone 4 (don_hang), 0033 its UI upgrade, 0034 the customer tree (customers are always leaves; `is_demo` flags and `demo_purge()`, also used by `seed/xoa_demo.sql`), 0035 the PO rework (new PO fields, 6-stage lifecycle `po_stage_auto` / manual override, `po_risk`). The next free number is 0036. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
+  - New DB changes go in `migrations/0024_*.sql` and later. `0031_quan_ly_lenh` is reserved for the paused Mốc 3 work: it is on branch `moc-3-dang-lam` (pushed; take parts from it only at milestone 5, 7 or 10) and has already run on dev. 0032 is milestone 4 (don_hang), 0033 its UI upgrade, 0034 the customer tree (customers are always leaves; `is_demo` flags and `demo_purge()`, also used by `seed/xoa_demo.sql`), 0035 the PO rework (new PO fields, 6-stage lifecycle `po_stage_auto` / manual override, `po_risk`), 0036 the per-plant view scope (`nm_duoc` / `nm_ok`, `dh_tong_quan(p)`). The next free number is 0037. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
   - `seed/` is for the dev project only.
 - The UI calls the old SQL through RPC. Key facts:
   - Login uses the MSNV (digits only) plus `@nhanvien.vn`. The suffix is internal: never show it or ask for it in the UI. Always display the MSNV with the full name.
