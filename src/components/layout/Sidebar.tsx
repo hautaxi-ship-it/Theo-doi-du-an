@@ -1,10 +1,28 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, BookOpen, FileSpreadsheet, History, KeyRound, ArrowLeftRight, LayoutDashboard, ListChecks, LogOut, ScanLine, Truck, Users, X } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  BarChart3,
+  ChevronDown,
+  ClipboardList,
+  Cog,
+  Compass,
+  DollarSign,
+  Factory,
+  FileText,
+  LogOut,
+  ShieldCheck,
+  ShoppingCart,
+  Warehouse,
+  Wrench,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { tenNguoiDung } from '@/lib/msnv';
+import { MENU, findMenu, itemHref, itemVisible, type MenuModule } from '@/lib/menu';
 import { plantLabel } from '@/types';
 import { cn } from '@/lib/utils';
 import { ThacoLogo } from './ThacoLogo';
@@ -14,33 +32,100 @@ interface SidebarProps {
   onCloseMobile?: () => void;
 }
 
-// Menu theo từng mốc. Các màn hình PO / LSX kế hoạch / IO cũ tạm ẩn tới khi dựng lại trên Supabase (Mốc 5–6).
-// Quyền: ovw.x Tổng quan, scan.x Quét / Chuyển giao, his.x Lịch sử, rep.x Báo cáo (bảng role_rights).
-const SAP_CO = [
-  { label: 'Đơn hàng PO & kế hoạch LSX', moc: 'Mốc 5', icon: FileSpreadsheet },
-  { label: 'Đơn hàng nội bộ (IO)', moc: 'Mốc 6', icon: ArrowLeftRight },
-];
+// Menu 2 cấp theo phân hệ (src/lib/menu.ts, docs/cau-truc-phan-mem.md). Cấp 1 = phân hệ (bấm để mở / thu), cấp 2 = mục.
+// Mục đã làm hiện theo quyền (ovw.x, scan.x, his.x, rep.x, data.x, cat.x; Nhân sự chỉ quản trị). Mục chưa làm có nhãn "Sắp có".
+const ICON: Record<string, LucideIcon> = {
+  'dieu-hanh': Compass,
+  'don-hang': FileText,
+  'ke-hoach': ClipboardList,
+  'ky-thuat': Cog,
+  io: ArrowLeftRight,
+  kho: Warehouse,
+  'tien-do': BarChart3,
+  'chat-luong': ShieldCheck,
+  'mua-hang': ShoppingCart,
+  'thiet-bi': Wrench,
+  'gia-thanh': DollarSign,
+  'nen-tang': Factory,
+};
 
 export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseMobile }) => {
   const router = useRouter();
   const pathname = usePathname();
   const { profile, isAdmin, can, logout } = useAuth();
+  const cur = findMenu(pathname);
+  const [open, setOpen] = useState<Set<string>>(() => new Set(['tien-do']));
+  useEffect(() => {
+    if (cur) setOpen((o) => (o.has(cur.m.id) ? o : new Set(o).add(cur.m.id)));
+  }, [cur?.m.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const items = [
-    { href: '/tong-quan', label: 'Tổng quan sản xuất', subtitle: 'Đang làm, trễ hạn, xong theo nhà máy', icon: LayoutDashboard, show: can('ovw.x') },
-    { href: '/quet', label: 'Quét QR tiến độ', subtitle: 'Camera hoặc gõ mã', icon: ScanLine, show: can('scan.x') },
-    { href: '/chuyen-giao', label: 'Chuyển giao', subtitle: 'Giao nhận giữa công đoạn, nhà máy', icon: Truck, show: can('scan.x') },
-    { href: '/lich-su', label: 'Lịch sử quét', subtitle: 'Ai, lúc nào, bao nhiêu; hoàn tác', icon: History, show: can('his.x') },
-    { href: '/bao-cao', label: 'Báo cáo tiến độ', subtitle: 'Theo LSX, nhà máy, công đoạn', icon: BarChart3, show: can('rep.x') },
-    { href: '/lenh', label: 'Lệnh & In QR', subtitle: 'Chi tiết theo LSX, công đoạn', icon: ListChecks, show: can('data.x') },
-    { href: '/danh-muc', label: 'Danh mục sản xuất', subtitle: 'Nhà máy, công đoạn, dòng SP', icon: BookOpen, show: can('cat.x') },
-    { href: '/nhan-su', label: 'Nhân sự', subtitle: 'Tài khoản MSNV', icon: Users, show: isAdmin },
-    { href: '/doi-mat-khau', label: 'Đổi mật khẩu', subtitle: null, icon: KeyRound, show: true },
-  ].filter((i) => i.show);
+  const toggle = (id: string) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   const go = (href: string) => {
     router.push(href);
     onCloseMobile?.();
+  };
+
+  const renderModule = (m: MenuModule) => {
+    const Icon = ICON[m.id] || Factory;
+    const items = m.items.filter((i) => itemVisible(i, can, isAdmin));
+    if (!items.length) return null;
+    const isOpen = open.has(m.id);
+    const here = cur?.m.id === m.id;
+    const nReady = items.filter((i) => i.href).length;
+    return (
+      <div key={m.id}>
+        <button
+          type="button"
+          onClick={() => toggle(m.id)}
+          aria-expanded={isOpen}
+          className={cn(
+            'w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition text-left',
+            here ? 'text-white bg-white/5' : 'text-slate-200/90 hover:bg-white/10 hover:text-white'
+          )}
+        >
+          <Icon className={cn('w-4 h-4 shrink-0', here ? 'text-blue-400' : 'text-slate-400')} />
+          <span className="flex-1 min-w-0 truncate">
+            {m.no !== 'TT' && <span className="text-slate-500 font-normal mr-1">{m.no}.</span>}
+            {m.label}
+          </span>
+          {nReady === 0 && <span className="text-[9px] px-1 py-0.5 rounded bg-slate-800 text-slate-500 shrink-0">Sắp có</span>}
+          <ChevronDown className={cn('w-3.5 h-3.5 shrink-0 text-slate-500 transition-transform', isOpen && 'rotate-180')} />
+        </button>
+        {isOpen && (
+          <div className="ml-4 pl-2 border-l border-slate-800 space-y-0.5 py-0.5">
+            {items.map((i) => {
+              const h = itemHref(m, i);
+              const active = pathname === h || pathname.startsWith(h + '/');
+              return (
+                <button
+                  key={i.id}
+                  type="button"
+                  onClick={() => go(h)}
+                  className={cn(
+                    'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition text-left',
+                    active
+                      ? 'thaco-sidebar-active bg-blue-600 text-white font-semibold shadow-sm'
+                      : i.href
+                        ? 'text-slate-200/85 hover:bg-white/10 hover:text-white'
+                        : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'
+                  )}
+                >
+                  <span className="truncate">{i.label}</span>
+                  {!i.href && !active && <span className="text-[9px] text-slate-600 shrink-0">Sắp có</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
   };
 
   const content = (
@@ -68,43 +153,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
         </div>
       </div>
 
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-        <div className="text-[11px] font-semibold text-slate-400 px-3 pb-1 tracking-wider uppercase">Chức năng</div>
-        {items.map((it) => {
-          const Icon = it.icon;
-          const active = pathname === it.href || pathname.startsWith(it.href + '/');
-          return (
-            <button
-              key={it.href}
-              type="button"
-              onClick={() => go(it.href)}
-              className={cn(
-                'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all group text-left',
-                active ? 'thaco-sidebar-active bg-blue-600 text-white shadow-sm font-semibold' : 'text-slate-200/85 hover:bg-white/10 hover:text-white'
-              )}
-            >
-              <Icon className={cn('w-4 h-4 shrink-0', active ? 'text-white' : 'text-slate-400')} />
-              <div className="min-w-0">
-                <div className="truncate">{it.label}</div>
-                {it.subtitle && <div className="text-[10px] text-slate-400 font-normal leading-tight truncate">{it.subtitle}</div>}
-              </div>
-            </button>
-          );
-        })}
-
-        <div className="text-[11px] font-semibold text-slate-500 px-3 pt-4 pb-1 tracking-wider uppercase">Sắp có</div>
-        {SAP_CO.map((it) => {
-          const Icon = it.icon;
-          return (
-            <div key={it.label} className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs text-slate-500 cursor-not-allowed" title="Đang dựng lại trên Supabase">
-              <div className="flex items-center gap-3 min-w-0">
-                <Icon className="w-4 h-4 shrink-0 text-slate-600" />
-                <span className="truncate">{it.label}</span>
-              </div>
-              <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">{it.moc}</span>
-            </div>
-          );
-        })}
+      <nav className="flex-1 px-2 py-3 space-y-0.5 overflow-y-auto">
+        {MENU.filter((m) => m.stage === 'GD1' && m.id !== 'nen-tang').map(renderModule)}
+        {MENU.filter((m) => m.id === 'nen-tang').map(renderModule)}
+        <div className="text-[10px] font-semibold text-slate-500 px-3 pt-4 pb-1 tracking-wider uppercase">Giai đoạn 2 – 3</div>
+        {MENU.filter((m) => m.stage !== 'GD1').map(renderModule)}
       </nav>
 
       {profile && (

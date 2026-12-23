@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Always reply to the user in Vietnamese.**
 
+**Before working on any module, read `docs/cau-truc-phan-mem.md`.** It fixes the module structure, build order, main tables, and how modules link through the LSX/IO codes. The milestone plan and the old-system feature map are in `docs/doi-chieu-chuc-nang.md`. Change those docs before changing the menu or the order.
+
 **Before any business-logic work, read `docs/quy-tac-nghiep-vu.md`.** It is the single source of business rules (shared LSX code and its monthly sequence, IO creation, 5-level IO approval, F orders, stop and cancel). When it conflicts with existing code or older notes, the doc wins. Update the doc first when a rule changes.
 
 ## Migration in progress: Firebase → Supabase (branch `chuyen-supabase`)
@@ -16,7 +18,7 @@ This app is replacing the old "Tiến độ SX" system for all three factories. 
 - `supabase/`:
   - `nen/` holds the base schema and `migrations/` holds `0000`–`0023`, both verbatim copies. Never edit them.
   - Run order and conventions are in `supabase/README.md`.
-  - New DB changes go in `migrations/0024_*.sql` and later (next free number: 0031). Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
+  - New DB changes go in `migrations/0024_*.sql` and later. `0031_quan_ly_lenh` is reserved for the paused Mốc 3 work: it is in `git stash` ("Moc 3 dang lam do") and has already run on dev. The next free number is 0032. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
   - `seed/` is for the dev project only.
 - The UI calls the old SQL through RPC. Key facts:
   - Login uses the MSNV (digits only) plus `@nhanvien.vn`. The suffix is internal: never show it or ask for it in the UI. Always display the MSNV with the full name.
@@ -84,6 +86,7 @@ Next.js 14 App Router + TypeScript + Tailwind + `@supabase/supabase-js`. Path al
   - No session → `/login`.
   - `must_change_pw` → only the change-password form.
   - `adminOnly` pages (Nhân sự) are refused for non-admins.
-  - It also renders the Sidebar and Header. Screens planned for later milestones are listed under "Sắp có" in the Sidebar.
+  - It also renders the Sidebar and Header.
+  - The Sidebar is a 2-level menu built from `src/lib/menu.ts` (`MENU`): level 1 is the module, level 2 is the item. Items with an `href` are real pages, shown according to `right`. Items without one open the shared "Sắp có" page `/sap-co/<module>/<item>` (`src/app/sap-co/[...slug]`, `SapCoView`). To add a screen, give its menu item an `href` and a `right`.
 - Provider order: `ThemeProvider` → `AuthProvider`. The theme is the only thing kept in localStorage.
 - Shared UI pieces live in `src/components/common/ui.tsx`: Card, Modal, Tabs, Field, ErrorBox, and the button/input classes. RPC result types are in `src/types/index.ts` and keep SQL field names.

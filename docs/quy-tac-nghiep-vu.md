@@ -3,6 +3,7 @@
 > Đây là nguồn quy tắc duy nhất. **Đọc file này trước khi làm bất cứ phần nghiệp vụ nào.**
 > Khi quy tắc thay đổi, sửa ở đây trước rồi mới sửa code. Ghi ngày cho mỗi lần đổi.
 > Cập nhật: 23/12/2026.
+> Cấu trúc phân hệ, thứ tự xây và kế hoạch các mốc: `docs/cau-truc-phan-mem.md`, `docs/doi-chieu-chuc-nang.md` (chốt 23/12/2026).
 
 ## 1. Phạm vi
 
