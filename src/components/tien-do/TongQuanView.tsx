@@ -6,11 +6,12 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { rpc } from '@/lib/supabase';
 import { btnSecondary, Card, Empty, ErrorBox, fmtNum, Loading, PageHeader } from '@/components/common/ui';
 import { cn } from '@/lib/utils';
-import { CG_KIND_LABEL, plantTqLabel, type OvwStats, type TqNhaMay } from '@/types';
+import { CG_KIND_LABEL, plantTqLabel, type OvwStats, type TqNhaMay, type TqSlow } from '@/types';
 import { KindBadge, Pct } from './common';
 
 // Tổng quan sản xuất: số chi tiết đang làm / trễ hạn / hoàn thành theo nhà máy (tq_nha_may 0029),
-// hàng chờ nhận giữa nhà máy / xưởng, sản lượng ghi nhận 14 ngày và công đoạn chậm nhất (ovw_stats của hệ thống cũ).
+// hàng chờ nhận giữa nhà máy / xưởng, sản lượng ghi nhận 14 ngày (ovw_stats của hệ thống cũ) và công đoạn chậm nhất
+// (tq_slow 0031: cùng công thức ovw_stats nhưng chỉ công đoạn của nhà máy theo dõi).
 // Chỉ các nhà máy theo dõi (cấu hình app_settings 'tracked_plants': THCK, NMK, TBCD); bước của đơn vị bên ngoài tính vào nhà máy gửi đi.
 // Đơn vị đếm là CHI TIẾT: một chi tiết đi qua 2 nhà máy được tính ở cả 2 nhà máy (theo các công đoạn của nhà máy đó).
 
@@ -23,6 +24,7 @@ const PLANT_CLS: Record<string, string> = {
 export function TongQuanView() {
   const [tq, setTq] = useState<TqNhaMay | null>(null);
   const [ov, setOv] = useState<OvwStats | null>(null);
+  const [slow, setSlow] = useState<TqSlow[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
@@ -30,9 +32,10 @@ export function TongQuanView() {
     setLoading(true);
     setErr(null);
     try {
-      const [a, b] = await Promise.all([rpc<TqNhaMay>('tq_nha_may'), rpc<OvwStats>('ovw_stats', {})]);
+      const [a, b, c] = await Promise.all([rpc<TqNhaMay>('tq_nha_may'), rpc<OvwStats>('ovw_stats', {}), rpc<TqSlow[]>('tq_slow')]);
       setTq(a);
       setOv(b);
+      setSlow(c || []);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -135,14 +138,16 @@ export function TongQuanView() {
             </Card>
             <Card className="p-4">
               <div className="text-xs font-bold text-slate-700 mb-2">Công đoạn chậm nhất (theo LSX đang mở)</div>
-              {(ov?.slow || []).length === 0 ? (
+              {slow.length === 0 ? (
                 <Empty text="Không có công đoạn nào đang dở." />
               ) : (
                 <ul className="space-y-2">
-                  {(ov?.slow || []).map((s) => (
+                  {slow.map((s) => (
                     <li key={s.stage} className="text-xs">
                       <div className="flex justify-between gap-2">
-                        <span className="font-semibold text-slate-800">{s.stage}</span>
+                        <span className="font-semibold text-slate-800">
+                          {s.stage} <span className="font-normal text-slate-400">· {plantTqLabel(s.plant)}</span>
+                        </span>
                         <span className="text-slate-500">
                           {fmtNum(s.q)}/{fmtNum(s.r)}
                           {s.late > 0 && <span className="text-rose-600"> · {s.late} LSX trễ</span>}

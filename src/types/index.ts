@@ -412,3 +412,135 @@ export interface OvwStats {
   days: { d: string; q: number }[];
   slow: { stage: string; pct: number; q: number; r: number; late: number }[];
 }
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Mốc 3 — quản lý lệnh (0031 + hàm cũ 0018 báo hủy, công nghệ máy). Tên trường giữ đúng như SQL.
+ * ------------------------------------------------------------------------------------------------------------- */
+
+/** tq_slow() — công đoạn chậm nhất, chỉ nhà máy theo dõi */
+export interface TqSlow {
+  stage: string;
+  plant: string;
+  pct: number;
+  q: number;
+  r: number;
+  late: number;
+}
+
+/** lsx_proposal_list() */
+export interface LsxProposal {
+  id: string;
+  plant: string;
+  line: string;
+  kind: 'L' | 'M';
+  order_name: string;
+  purpose: string;
+  note: string | null;
+  status: 'CHO_DUYET' | 'DA_DUYET' | 'TU_CHOI';
+  created_at: string;
+  created_by: string | null;
+  created_name: string | null;
+  decided_at: string | null;
+  decided_name: string | null;
+  decide_note: string | null;
+  reject_reason: string | null;
+  lsx_code: string | null;
+  can_decide: boolean;
+  can_approve: boolean;
+  mine: boolean;
+}
+export const PROPOSAL_STATUS_LABEL: Record<LsxProposal['status'], string> = {
+  CHO_DUYET: 'Chờ duyệt',
+  DA_DUYET: 'Đã duyệt',
+  TU_CHOI: 'Từ chối',
+};
+
+/** bom_stage_match() */
+export interface BomMatchCol {
+  key: string;
+  plant: string | null;
+  workshop: string | null;
+  workshop_name: string | null;
+  internal: boolean | null;
+  stage: string | null;
+  why: 'ok' | 'none' | 'fac' | 'many' | 'noplant';
+  cand: string[];
+  via?: string;
+  stage_plant?: string | null;
+  stage_kind?: string | null;
+}
+export interface BomMatch {
+  cols: BomMatchCol[];
+  stages: { name: string; plant: string | null; kind: string; group: string | null }[];
+}
+/** lsx_bom_import() */
+export interface BomImportErr {
+  row: number | string;
+  err: string;
+}
+export interface BomImportCheck {
+  ok: boolean;
+  mode: 'check';
+  n: number;
+  n_new: number;
+  n_existing: number;
+  errors: BomImportErr[];
+  lsx: string;
+  po: string;
+  dup: { n: number; at: string | null; by: string | null } | null;
+}
+export interface BomImportWrite {
+  ok: boolean;
+  mode: 'write';
+  n: number;
+  inserted: number;
+  skipped: number;
+  n_cum: number;
+  lsx: string;
+}
+export interface LsxBomInfo {
+  ver_rev: string | null;
+  ver_issue: string | null;
+  file_name: string | null;
+  n_items: number;
+  imported_at: string | null;
+  imported_name: string | null;
+}
+
+/** data_page_off(): data_page + chi tiết đã hủy (off) */
+export interface DataRowOff extends DataRow {
+  off?: boolean;
+  cancel_at?: string | null;
+  cancel_name?: string | null;
+  cancel_note?: string | null;
+}
+
+/** item_cancel() */
+export interface CancelPreview {
+  n: number;
+  applied: boolean;
+  locked: number;
+  busy: number;
+  why: Record<string, number>;
+  ids?: string[];
+  rows?: { id: string; lsx: string; item_no: string; part_code: string; part_name: string | null; qty: number; why: string[]; lock: boolean }[];
+  lsx: { lsx: string; n: number; all: number; up: string | null; own: boolean }[];
+}
+/** Lý do không hủy được (item_busy) */
+export const CANCEL_WHY_LABEL: Record<string, string> = {
+  prog: 'đã có sản lượng',
+  ho: 'đã chuyển giao / đang chờ nhận',
+  bb: 'đã vào biên bản giao hàng',
+  qc: 'đang có phiếu QC mở',
+};
+
+/** item_hist() */
+export interface ItemHist {
+  st?: string;
+  log?: { a: 'import' | 'cancel' | 'restore' | 'gone'; at: string; by?: string | null; note?: string | null }[];
+  qty_log: { at: string; by: string | null; old: number; new: number; done: number; reason: string }[];
+  can_qty: boolean;
+}
+
+/** qr_log_get() */
+export type QrLog = Record<string, { n: number; labels: number; last_at: string; last_by: string | null }>;
