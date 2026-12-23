@@ -206,11 +206,21 @@ export interface TdqStage {
   workshop: string | null;
   workshop_name: string | null;
   kind: string;
+  /** thuộc nhà máy đang theo dõi (cấu hình tracked_plants) */
+  tracked: boolean;
 }
 export interface TdqStages {
   stages: TdqStage[];
   mine: string[];
-  plants: { code: string; name: string; internal: boolean }[];
+  /** nhà máy theo dõi chi tiết (app_settings 'tracked_plants', mặc định THCK, NMK, TBCD) */
+  tracked: string[];
+  plants: { code: string; name: string; internal: boolean; tracked: boolean }[];
+}
+
+/** Mã lọc chung cho mọi đơn vị không theo dõi (bên ngoài) */
+export const PLANT_NGOAI = 'NGOAI';
+export function plantTqLabel(code: string | null | undefined): string {
+  return code === PLANT_NGOAI ? 'Bên ngoài' : code || '—';
 }
 
 /** Loại chuyển giao (cg_kind) */
@@ -248,7 +258,7 @@ export interface ScanStepState {
   due: string | null;
   auto?: number;
 }
-/** scan_lookup() = resolve_scan() + giới hạn theo trình tự */
+/** scan_lookup() = resolve_scan() của hệ thống cũ + số đã báo thật, số tối đa được ghi, nhãn cũ */
 export interface ScanLookup {
   ok: boolean;
   err?: string;
@@ -260,14 +270,14 @@ export interface ScanLookup {
   step?: { visit: number; k: number; cum: number; remaining: number; auto?: number };
   prev?: { stage: string; visit: number; cum: number } | null;
   next?: { stage: string; visit: number } | null;
+  /** SL/ĐH − lũy kế hiệu lực (gợi ý của hệ thống cũ) */
   suggest?: number;
+  /** SL/ĐH − số đã báo thật (máy chủ chặn theo số này) */
   max?: number;
+  /** số đã báo thật ở bước này (không gồm phần tự bù) */
   raw?: number;
-  need_ho?: boolean;
-  kind?: CgKind;
-  prev_qty?: number | null;
-  prev_stage?: string | null;
-  block?: string | null;
+  /** loại chuyển giao từ bước liền trước */
+  kind?: CgKind | null;
   steps?: ScanStepState[];
 }
 
@@ -298,6 +308,8 @@ export interface CgRow {
   last_by_name?: string | null;
   next?: { stage: string; visit: number } | null;
   kind: CgKind;
+  /** nhà máy của bước nhận (tab Bị trả lại: bước giao); 'NGOAI' = bên ngoài */
+  plant: string;
 }
 export interface CgBatch {
   batch_id: string;
@@ -330,6 +342,8 @@ export interface ProgLogRow {
   visit: number;
   qty: number;
   plant: string | null;
+  /** công đoạn của đơn vị bên ngoài */
+  ext: boolean;
   user_msnv: string | null;
   user_name: string | null;
   mine: boolean;
@@ -342,7 +356,16 @@ export const PROG_KIND_LABEL: Record<ProgLogRow['kind'], string> = { QUET: 'Qué
 /** bc_tien_do() */
 export interface BcRow {
   lsx: string;
+  /** nhà máy tính tiến độ (bước bên ngoài tính vào nhà máy gửi đi) */
   plant: string | null;
+  /** đơn vị thật của công đoạn */
+  plant_real: string;
+  /** bước của đơn vị bên ngoài */
+  ext: boolean;
+  /** phần tự bù theo công đoạn sau / cụm (lũy kế hiệu lực − đã báo thật) */
+  auto: number;
+  /** số lượt có tự bù (có thể đã quên quét) */
+  n_auto: number;
   workshop_name: string | null;
   stage: string;
   kind: string;
@@ -354,11 +377,13 @@ export interface BcRow {
   n_done: number;
   n_doing: number;
   n_todo: number;
+  /** số LƯỢT công đoạn trễ hạn */
   n_late: number;
 }
 export interface BcTienDo {
   rows: BcRow[];
   lsx: { code: string; plant: string; kind: string; order_name: string; po: string }[];
+  tracked: string[];
   today: string;
 }
 
@@ -378,6 +403,7 @@ export interface TqNhaMay {
   plants: TqPlant[];
   items: { total: number; done: number; doing: number; late: number; todo: number };
   handover: { plant: string; kind: CgKind; n: number; qty: number }[];
+  tracked: string[];
   today: string;
 }
 

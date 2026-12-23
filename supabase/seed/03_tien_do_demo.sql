@@ -1,6 +1,6 @@
 -- =====================================================================
 -- seed/03_tien_do_demo.sql · DỮ LIỆU DEMO — CHỈ chạy trên Supabase thử nghiệm (ke-hoach-sx-dev). KHÔNG chạy trên máy chủ thật.
--- Chạy SAU 0029, seed/01 và seed/02. Chạy lại an toàn: chi tiết demo đã có tiến độ thì bỏ qua.
+-- Chạy SAU 0030, seed/01 và seed/02. Chạy lại an toàn: chi tiết demo đã có tiến độ thì bỏ qua.
 -- Chạy: node scripts/chay-sql.mjs --chi supabase/seed/03_tien_do_demo.sql
 -- Ghi tiến độ bằng đúng các hàm của giao diện (save_scans = quét, confirm_handovers = nhận chuyển giao), đóng vai quản trị viên:
 --   · Đang làm dở: dầm dọc, cột thép (trễ hạn), loạt 10 xe.
@@ -8,11 +8,12 @@
 --   · Đã giao, CHỜ NHẬN: chốt kingpin NMK → Kho TBCD; tấm đế THCK → Kho NMK; chân chống TBCD → mạ kẽm (bước bên ngoài).
 --   · THCK → Xưởng Dân dụng (cùng nhà máy, không tính chuyển nhà máy): kèo thép đã nhận ở Kho TBDD, đang hàn.
 --   · Hoàn thành: thân đồ gá (NMK).
+--   · Mã LSX cũ cho nhãn QR cũ: LSX loạt kết cấu thép = CKXD.45/11, LSX loạt SMRM = THUNG.12/11.
 -- =====================================================================
 begin;
 
 do $$ begin
-  if not exists (select 1 from public.app_migrations m where m.version = '0029') then raise exception 'Chạy migrations đến 0029 trước'; end if;
+  if not exists (select 1 from public.app_migrations m where m.version = '0030') then raise exception 'Chạy migrations đến 0030 trước'; end if;
 end $$;
 
 create function pg_temp.ct(p_po text, p_kind text, p_part text) returns uuid language sql as $$
@@ -33,6 +34,16 @@ begin
   if h is null then raise exception 'Không có dòng chuyển giao chờ nhận ở % cho chi tiết %', p_to, p_item; end if;
   perform public.confirm_handovers(jsonb_build_array(jsonb_build_object('id', h, 'qty', p_qty, 'ns', p_ns, 'nv', 1)));
   perform set_config('app.ho_skip', '', true);
+end $$;
+
+-- Mã LSX CŨ (items.lsx_old) cho 2 LSX demo để thử quét nhãn QR cũ (định dạng cũ HẠNG_MỤC.STT/THÁNG). Chạy lại an toàn.
+do $$ declare n int; begin
+  update public.items i set lsx_old = 'CKXD.45/11'
+   where i.lsx_old is null and i.po = 'DEMO-PO-KCT-01' and i.lsx = (select x.code from public.lsx_plan x where x.po = 'DEMO-PO-KCT-01' and x.kind = 'L' order by x.seq limit 1);
+  update public.items i set lsx_old = 'THUNG.12/11'
+   where i.lsx_old is null and i.po = 'DEMO-PO-SMRM-01' and i.lsx = (select x.code from public.lsx_plan x where x.po = 'DEMO-PO-SMRM-01' and x.kind = 'L' order by x.seq limit 1);
+  select count(*) into n from public.items where lsx_old in ('CKXD.45/11', 'THUNG.12/11');
+  raise notice 'Chi tiết demo có mã LSX cũ: %', n;
 end $$;
 
 do $$
@@ -77,7 +88,7 @@ begin
     (select count(*) from public.progress where item_id in (m10, m20, m30, m40, l10, kc, kk, g1, g2)),
     (select count(*) from public.handover h join public.items i on i.id = h.item_id
       where h.item_id in (m10, m20, m30, m40, l10, kc, kk, g1, g2) and h.pend > 0
-        and public.v81_cap(h.pend, i.qty_required, h.item_id, h.to_stage, h.to_visit) > 0);
+        and public.ecum_step(h.item_id, h.to_stage, h.to_visit) < i.qty_required);
 end $$;
 
 commit;

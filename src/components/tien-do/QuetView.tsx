@@ -1,18 +1,18 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ArrowLeftRight, Check, Loader2, RotateCcw, ScanLine, X } from 'lucide-react';
+import { Check, Loader2, RotateCcw, ScanLine, X } from 'lucide-react';
 import { rpc } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { Badge, btnPrimary, btnSecondary, Card, ErrorBox, Field, fmtNum, inputCls, PageHeader, SuccessBox } from '@/components/common/ui';
 import { cn } from '@/lib/utils';
 import { STEP_STATUS_LABEL, type ScanLookup } from '@/types';
 import { QrScanner } from './QrScanner';
-import { fmtTime, KindBadge, StageSelect, useTdqStages } from './common';
+import { fmtTime, KindBadge, StageSelect, UndoModal, useTdqStages, type UndoTarget } from './common';
 
 // Quét QR nhập tiến độ: chọn công đoạn → quét (camera) hoặc gõ mã → kiểm tra → nhập số lượng → ghi nhận.
-// Máy chủ (save_scans 0029) chặn vượt SL/ĐH, nhảy cóc công đoạn và quét thẳng bước nhận hàng từ nhà máy / xưởng khác.
+// Quy tắc như hệ thống cũ (0030): máy chủ chặn vượt SL/ĐH theo số đã báo thật; KHÔNG chặn nhảy cóc. Bước trước chưa báo
+// thì được tự bù theo công đoạn sau (ghi chú "theo công đoạn sau"); bước đã tự xong thì máy chủ báo "đã đủ".
 
 interface Recent {
   id: number;
@@ -32,7 +32,6 @@ const STEP_CLS: Record<string, string> = {
 };
 
 export function QuetView() {
-  const router = useRouter();
   const { can } = useAuth();
   const { data: stages, err: stErr } = useTdqStages();
   const [stage, setStage] = useState('');
@@ -43,6 +42,8 @@ export function QuetView() {
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [recent, setRecent] = useState<Recent[]>([]);
+  const [undoT, setUndoT] = useState<(UndoTarget & { r: Recent }) | null>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
   const qtyRef = useRef<HTMLInputElement>(null);
   const canSave = can('scan.t');
   const canUndo = can('scan.d');
@@ -72,7 +73,10 @@ export function QuetView() {
         }
         setFound(r);
         setCode('');
-        const m = Number(r.max || 0);
+        // Gợi ý như hệ thống cũ: SL/ĐH − lũy kế hiệu lực; không vượt mức máy chủ cho ghi (SL/ĐH − đã báo thật)
+        const mx = Number(r.max || 0);
+        const sg = Number(r.suggest || 0);
+        const m = sg > 0 ? Math.min(sg, mx) : mx;
         setQty(m > 0 ? String(m) : '');
         setTimeout(() => qtyRef.current?.select(), 50);
       } catch (e) {
@@ -121,16 +125,21 @@ export function QuetView() {
     }
   };
 
-  const undo = async (r: Recent) => {
-    if (!confirm(`Hoàn tác lần ghi ${fmtNum(r.qty)} cái ${r.part} ở ${r.stage}?`)) return;
+  const undo = async () => {
+    if (!undoT) return;
+    const r = undoT.r;
+    setUndoBusy(true);
     setErr(null);
     setOk(null);
     try {
       await rpc('undo_scan', { p_id: r.id });
       setRecent((x) => x.map((y) => (y.id === r.id ? { ...y, undone: true } : y)));
-      setOk(`Đã hoàn tác lần ghi ${fmtNum(r.qty)} cái ${r.part}.`);
+      setOk(`Đã hoàn tác lần ghi ${fmtNum(r.qty)} cái ${r.part} ở ${r.stage}.`);
     } catch (e) {
       setErr((e as Error).message);
+    } finally {
+      setUndoBusy(false);
+      setUndoT(null);
     }
   };
 
@@ -201,7 +210,7 @@ export function QuetView() {
                   <div className="flex flex-wrap gap-1.5 mt-1">
                     <Badge>SL/ĐH {fmtNum(it.qty)}</Badge>
                     {found.old_label && <Badge className="bg-amber-50 text-amber-700">Nhãn cũ → {found.code_new || it.lsx}</Badge>}
-                    {found.prev_stage && <KindBadge kind={found.kind} hideCung />}
+                    <KindBadge kind={found.kind} hideCung />
                   </div>
                 </div>
                 <button type="button" onClick={() => setFound(null)} className="p-1 text-slate-400 hover:text-slate-700" aria-label="Bỏ qua">
@@ -218,6 +227,7 @@ export function QuetView() {
                   >
                     {s.stage}
                     {s.visit > 1 ? ` (lần ${s.visit})` : ''} · {fmtNum(s.cum)}
+                    {s.auto ? <i className="text-amber-700"> (tự bù {fmtNum(s.auto)})</i> : null}
                   </span>
                 ))}
               </div>
@@ -225,54 +235,54 @@ export function QuetView() {
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="bg-slate-50 rounded-lg p-2">
                   <div className="text-[10px] text-slate-500">Công đoạn trước</div>
-                  <div className="text-xs font-bold text-slate-800 truncate">{found.prev_stage || '— (bước đầu)'}</div>
-                  {found.prev_stage && <div className="text-[11px] text-slate-600">xong {fmtNum(found.prev_qty)}</div>}
+                  <div className="text-xs font-bold text-slate-800 truncate">{found.prev?.stage || '— (bước đầu)'}</div>
+                  {found.prev && <div className="text-[11px] text-slate-600">lũy kế {fmtNum(found.prev.cum)}</div>}
                 </div>
                 <div className="bg-slate-50 rounded-lg p-2">
-                  <div className="text-[10px] text-slate-500">Đã làm ở {stage}</div>
+                  <div className="text-[10px] text-slate-500">Đã báo ở {stage}</div>
                   <div className="text-base font-black text-slate-900">
                     {fmtNum(found.raw)}/{fmtNum(it.qty)}
                   </div>
+                  {found.step.auto ? (
+                    <div className="text-[10px] text-amber-700">+ {fmtNum(found.step.auto)} theo công đoạn sau</div>
+                  ) : null}
                 </div>
                 <div className={cn('rounded-lg p-2', max > 0 ? 'bg-emerald-50' : 'bg-rose-50')}>
                   <div className="text-[10px] text-slate-500">Còn được ghi</div>
                   <div className={cn('text-base font-black', max > 0 ? 'text-emerald-700' : 'text-rose-700')}>{fmtNum(max)}</div>
+                  <div className="text-[10px] text-slate-500">gợi ý {fmtNum(found.suggest)}</div>
                 </div>
               </div>
 
-              {found.block ? (
-                <div className="p-3 text-xs bg-amber-50 border border-amber-200 rounded-lg text-amber-900 space-y-2">
-                  <div>{found.block}</div>
-                  {found.need_ho && (
-                    <button type="button" className={btnSecondary} onClick={() => router.push(`/chuyen-giao?stage=${encodeURIComponent(stage)}&q=${encodeURIComponent(it.part_code || '')}`)}>
-                      <ArrowLeftRight className="w-3.5 h-3.5" /> Mở Chuyển giao › Chờ nhận
-                    </button>
-                  )}
+              {found.step.auto ? (
+                <div className="p-2.5 text-[11px] bg-amber-50 border border-amber-200 rounded-lg text-amber-900 leading-relaxed">
+                  Công đoạn sau đã báo nhiều hơn nên {stage} đang được tính tự bù {fmtNum(found.step.auto)} cái (&quot;theo công đoạn sau&quot;) — có thể đã quên quét.
+                  Ghi số thật đã làm ở đây; tự bù không tạo dòng tiến độ.
                 </div>
-              ) : (
-                <div className="flex items-end gap-2">
-                  <Field label={`Số lượng làm xong (tối đa ${fmtNum(max)})`}>
-                    <input
-                      ref={qtyRef}
-                      className={cn(inputCls, 'text-base font-bold w-32')}
-                      inputMode="decimal"
-                      value={qty}
-                      onChange={(e) => setQty(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && save()}
-                    />
-                  </Field>
-                  <button type="button" className={btnPrimary} onClick={save} disabled={busy || !canSave || max <= 0}>
-                    {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Ghi nhận
-                  </button>
-                </div>
-              )}
+              ) : null}
+
+              <div className="flex items-end gap-2">
+                <Field label={`Số lượng làm xong (tối đa ${fmtNum(max)})`}>
+                  <input
+                    ref={qtyRef}
+                    className={cn(inputCls, 'text-base font-bold w-32')}
+                    inputMode="decimal"
+                    value={qty}
+                    onChange={(e) => setQty(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && save()}
+                  />
+                </Field>
+                <button type="button" className={btnPrimary} onClick={save} disabled={busy || !canSave || max <= 0}>
+                  {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Ghi nhận
+                </button>
+              </div>
             </Card>
           )}
 
           <Card className="p-4">
             <div className="text-xs font-bold text-slate-800 mb-2">Lần ghi trong phiên này</div>
             {recent.length === 0 ? (
-              <div className="text-[11px] text-slate-400">Chưa có. Hoàn tác được lần ghi của chính bạn trong 10 phút, khi công đoạn sau chưa nhận / chưa làm.</div>
+              <div className="text-[11px] text-slate-400">Chưa có. Hoàn tác được lần ghi của chính bạn trong 10 phút, khi công đoạn kế tiếp chưa xác nhận / trả lại dòng chờ nhận của lần ghi đó.</div>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {recent.map((r) => (
@@ -281,7 +291,11 @@ export function QuetView() {
                       {fmtTime(r.at)} · <b>{r.stage}</b> · {r.part} ({r.lsx}) · <b>{fmtNum(r.qty)}</b>
                     </span>
                     {canUndo && !r.undone && (
-                      <button type="button" className="text-rose-600 hover:text-rose-800 inline-flex items-center gap-1 shrink-0" onClick={() => undo(r)}>
+                      <button
+                        type="button"
+                        className="text-rose-600 hover:text-rose-800 inline-flex items-center gap-1 shrink-0"
+                        onClick={() => setUndoT({ id: r.id, qty: r.qty, part: r.part, stage: r.stage, lsx: r.lsx, r })}
+                      >
                         <RotateCcw className="w-3 h-3" /> Hoàn tác
                       </button>
                     )}
@@ -292,6 +306,7 @@ export function QuetView() {
           </Card>
         </div>
       </div>
+      <UndoModal target={undoT} busy={undoBusy} onClose={() => setUndoT(null)} onConfirm={() => void undo()} />
     </div>
   );
 }

@@ -281,28 +281,38 @@ Theo quy trình thực tế:
   - Ngưỡng đặt bằng hằng số `DELAY_RULES`.
   - IO tính trễ theo ngày cần.
 
-## 6a. Quét QR, chuyển giao, hoàn tác (Mốc 2, migration 0029)
+## 6a. Quét QR, chuyển giao, hoàn tác (Mốc 2; chốt 23/12/2026, migration 0030)
 
-Dùng lại bảng và hàm của hệ thống cũ (`progress`, `handover`, `save_scans`, `confirm_handovers`, `undo_scan`…); 0029 chỉ thêm các chặn dưới đây.
+Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trước tự hoàn thành theo bước sau" và hàm `v81_open`), áp dụng cho **mọi lần chuyển, kể cả khác nhà máy**. Dùng lại bảng và hàm cũ (`progress`, `handover`, `save_scans`, `confirm_handovers`, `return_handovers`, `undo_scan`, `resolve_scan`, `ecum_steps`…).
 
 - **Quét ở công đoạn nào thì ghi số làm xong ở công đoạn đó.** Công đoạn phải có trong trình tự của chi tiết (`items.steps`).
-- **Không vượt SL/ĐH** (như hệ thống cũ). Hai người quét cùng lúc không cộng sai: máy chủ khóa theo (chi tiết, công đoạn, lần) rồi mới cộng.
-- **Không nhảy cóc** (mới, hệ thống cũ KHÔNG chặn): số đã làm ở một công đoạn không được vượt số đã làm ở công đoạn liền trước.
-  Hai ngoại lệ giữ lại từ hệ thống cũ:
-  - **Tự xong theo công đoạn sau:** nếu công đoạn sau đã ghi nhiều hơn (dữ liệu cũ, hoặc quét bổ sung), công đoạn trước được ghi tới mức đó.
-  - **Cụm cha:** chi tiết con được coi là xong tới mức cụm lắp ráp cha đã làm.
-  - Ghi bước trước và bước sau **trong cùng một lần lưu** thì được tính cùng nhau.
-- **Bước nhận hàng từ nơi khác không quét thẳng**, phải nhận ở **Chuyển giao › Chờ nhận** (ghi bên giao, bên nhận, số lượng, thời gian):
-  - **Chuyển nhà máy** (`NHA_MAY`): hai nhà máy nội bộ khác nhau, ví dụ Chấn THCK → Kho TBCD (cặp Kho → Kho). BBGH và ký điện tử để Mốc 4.
-  - **Bước bên ngoài** (`BEN_NGOAI`): đi / về nhà máy bên ngoài (mạ kẽm, KTV…).
-  - **THCK ↔ Xưởng Dân dụng** (`XUONG`): ghi giao nhận như trên nhưng **không tính là chuyển nhà máy** (cùng THCK).
-  - Cùng xưởng (`CUNG`): quét thẳng hoặc nhận ở Chuyển giao đều được.
-- **Nhãn QR cũ quét được:** nhãn ghi mã LSX cũ (`items.lsx_old`) được đổi sang mã mới (`scan_code_new`) khi khớp đúng một chi tiết theo LSX cũ + mục + mã chi tiết.
-- **Hoàn tác** (giữ nguyên hệ thống cũ, quyền `scan.d`): chỉ dòng của chính mình, trong **10 phút**, khi công đoạn sau chưa nhận / chưa xử lý, chưa có BBGH hay phiếu QC.
-  0029 thêm: không hoàn tác nếu làm công đoạn trước ít hơn công đoạn sau (hoàn tác ở công đoạn sau trước).
-- **Trả lại** hàng cho công đoạn trước: bắt buộc ghi lý do; số trả lại bị trừ khỏi công đoạn trước (hệ thống cũ).
-- **Hạn chế cũ còn giữ:** chi tiết có dữ liệu từ trước khi có chuyển giao (không có dòng "chờ nhận") thì bước nhận hàng từ nhà máy khác chưa nhận được; sẽ xử lý khi chuyển dữ liệu cũ (Mốc 8).
-- **Tổng quan / báo cáo:** một chi tiết tính ở từng nhà máy mà nó đi qua; "trễ hạn" = chưa xong mà quá hạn công đoạn (hoặc hạn giao nếu không có hạn công đoạn).
+- **Không chặn nhảy cóc.** Công đoạn sau ghi được kể cả khi công đoạn trước chưa báo.
+- **Lũy kế hiệu lực** của bước k = lớn nhất (số đã báo của bước k, của mọi bước sau k); chi tiết thuộc cụm còn tính theo cụm cha.
+  - Ví dụ: Hàn báo 5/10, Cắt Laser chưa báo → Cắt Laser tính 5/10. Bước trước đã báo nhiều hơn thì giữ số của nó.
+  - Phần tự bù hiện ghi chú **"theo công đoạn sau"** (màn hình Quét, cột "Tự bù" ở Báo cáo) để Kế hoạch biết bước nào quên quét.
+  - Bước đã tự xong theo công đoạn sau thì khi quét máy chủ báo "đã đủ".
+  - Áp dụng cho: Tổng quan, Báo cáo tiến độ, Lệnh & In QR, màn hình Quét, danh sách chờ nhận.
+  - **Không áp dụng** cho: dòng tiến độ, Lịch sử quét, sản lượng theo ngày, và sau này BBGH, QC, hóa đơn — những thứ này tính theo số báo / giao nhận thật. Tự bù không tạo dòng tiến độ.
+- **Chặn khi ghi** (theo số đã báo thật): không vượt SL/ĐH, số lượng phải lớn hơn 0. Hai người quét cùng lúc không cộng sai (máy chủ khóa theo chi tiết, công đoạn, lần).
+- **Chuyển giao:** mọi lần ghi tiến độ đều tạo **dòng chờ nhận** cho công đoạn kế tiếp.
+  - Công đoạn sau **Xác nhận** (ghi tiến độ của mình, không cần quét lại) hoặc **Trả lại** kèm lý do bắt buộc (trừ số của công đoạn trước).
+  - Dòng chờ nhận **tự đóng** khi bước nhận đã đủ theo lũy kế hiệu lực (kể cả khi đủ nhờ tự bù).
+  - Loại chuyển giao chỉ để hiển thị và lọc: **Chuyển nhà máy** (hai nhà máy nội bộ khác nhau, ví dụ Chấn THCK → Kho TBCD), **Bước bên ngoài**, **THCK ↔ Xưởng Dân dụng** (ghi giao nhận nhưng không tính là chuyển nhà máy), **Cùng xưởng**. BBGH và ký điện tử để Mốc 4.
+- **Hoàn tác** (giữ nguyên hệ thống cũ, quyền `scan.d`): chỉ dòng của chính mình, trong **10 phút**, khi dòng chờ nhận của lần ghi đó chưa được công đoạn kế tiếp xác nhận / trả lại, chưa có BBGH hay phiếu QC.
+  - Hoàn tác bước sau thì bước trước **tự trở về số của nó** (lũy kế hiệu lực tính lại), dòng chờ nhận đã tự đóng sẽ mở lại. Vì vậy không có chặn thêm theo trình tự.
+- **Nhãn QR cũ quét được:** nhãn ghi mã LSX cũ (`items.lsx_old`, dạng `HẠNG_MỤC.STT/THÁNG`) được đổi sang mã mới (`scan_code_new`) khi khớp đúng một chi tiết theo LSX cũ + mục + mã chi tiết.
+- **Đơn vị đếm trễ hạn:**
+  - Tổng quan đếm **chi tiết trễ hạn**: chi tiết có ít nhất một công đoạn (của nhà máy đó) đã quá hạn mà chưa xong.
+  - Báo cáo đếm **lượt công đoạn trễ hạn**: mỗi chi tiết ở mỗi công đoạn là một lượt.
+  - Hạn của công đoạn là hạn công đoạn, nếu không có thì là hạn giao.
+
+## 6b. Nhà máy theo dõi chi tiết (chốt 23/12/2026, migration 0030)
+
+- Giai đoạn này chỉ quản lý **3 nhà máy THCK, NMK, TBCD**. Danh sách nằm ở cấu hình `app_settings` khóa `tracked_plants` (mặc định `["THCK","NMK","TBCD"]`). Quản trị viên đổi bằng `track_plants_put('["THCK","NMK","TBCD"]')`, chỉ nhận nhà máy nội bộ đang dùng; bật thêm nhà máy không phải sửa code.
+- **Không xóa** các bước bên ngoài (NMKHAC, NCC, KTV, SMRM…) khỏi trình tự công đoạn.
+- Hàng đang ở bước bên ngoài **tính vào tiến độ của nhà máy gửi đi** (bước của nhà máy theo dõi gần nhất phía trước; không có thì phía sau). Hàng gửi về vẫn hiện ở "Hàng đang chờ nhận" của nhà máy nhận lại.
+- **Tổng quan:** chỉ hiện thẻ các nhà máy theo dõi.
+- **Ô lọc nhà máy** ở Báo cáo, Lịch sử, Chuyển giao: chỉ các nhà máy theo dõi và một mục chung **"Bên ngoài"** (mọi đơn vị không theo dõi).
 
 ## 7. Dừng, tiếp tục, hủy LSX (hủy hoặc giảm số lượng giữa chừng)
 
@@ -335,4 +345,5 @@ Dùng lại bảng và hàm của hệ thống cũ (`progress`, `handover`, `sav
 | Bảng ánh xạ tiêu đề BOM → mã công đoạn chuẩn (`process-stages.ts`), nhập BOM ở trình duyệt | Dùng danh mục công đoạn + `stage_alias` và `import_bom` của hệ thống cũ |
 | File BOM_DEMO / BOM_DEMO_OK.xlsx, dữ liệu mẫu 10 PO trong `mock-data.ts` | Seed SQL trên Supabase thử nghiệm |
 | Giữ dữ liệu Firestore cũ, gắn nhãn "kiểu cũ" | Bỏ Firebase; dữ liệu Firestore không chuyển |
+| Chặn nhảy cóc công đoạn; bước nhận hàng từ nhà máy khác / bên ngoài / THCK ↔ Xưởng Dân dụng không quét thẳng, phải nhận qua Chuyển giao; chặn hoàn tác làm công đoạn trước ít hơn công đoạn sau (0029, Mốc 2) | Giống hệt hệ thống cũ: không chặn nhảy cóc, bước trước tự bù theo công đoạn sau, mọi bước quét thẳng được, chặn vượt SL/ĐH theo số báo thật; hoàn tác như cũ (mục 6a, chốt 23/12/2026, 0030) |
 | Khối "TCT Thiết bị Cơ khí Dân dụng" là mã công đoạn riêng `THCK.DD_*` trong `process-stages.ts` | Vẫn thuộc THCK, đặt là **Xưởng Dân dụng** (`DD`), dùng công đoạn trong danh mục chung; chuyển với THCK không lập IO (mục 1, chốt 22/12/2026) |

@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { Loader2, RotateCcw } from 'lucide-react';
 import { rpc } from '@/lib/supabase';
-import { Badge, inputCls } from '@/components/common/ui';
-import { CG_KIND_CLS, CG_KIND_LABEL, type CgKind, type TdqStages } from '@/types';
+import { Badge, btnDanger, btnSecondary, fmtNum, inputCls, Modal } from '@/components/common/ui';
+import { CG_KIND_CLS, CG_KIND_LABEL, PLANT_NGOAI, type CgKind, type TdqStages } from '@/types';
 
 // Phần dùng chung cho các màn hình tiến độ (Mốc 2).
 
@@ -82,5 +83,58 @@ export function Pct({ value }: { value: number }) {
       </div>
       <span className="text-[10px] font-bold text-slate-600 w-8 text-right">{Math.round(v)}%</span>
     </div>
+  );
+}
+
+/** Ô lọc nhà máy: chỉ các nhà máy theo dõi (cấu hình) và một mục chung "Bên ngoài" */
+export function PlantFilter({ stages, value, onChange, className }: { stages: TdqStages | null; value: string; onChange: (v: string) => void; className?: string }) {
+  return (
+    <select className={className || inputCls} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">Mọi nhà máy</option>
+      {(stages?.tracked || []).map((c) => (
+        <option key={c} value={c}>
+          {c}
+        </option>
+      ))}
+      <option value={PLANT_NGOAI}>Bên ngoài</option>
+    </select>
+  );
+}
+
+export interface UndoTarget {
+  id: number;
+  qty: number;
+  part: string;
+  stage: string;
+  lsx: string;
+}
+
+/** Hộp xác nhận hoàn tác một lần ghi (giống hộp xác nhận ở trang Nhân sự) */
+export function UndoModal({ target, busy, onClose, onConfirm }: { target: UndoTarget | null; busy: boolean; onClose: () => void; onConfirm: () => void }) {
+  return (
+    <Modal
+      open={target !== null}
+      title="Hoàn tác lần ghi tiến độ"
+      onClose={() => !busy && onClose()}
+      width="max-w-md"
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={btnSecondary} disabled={busy}>
+            Hủy
+          </button>
+          <button type="button" onClick={onConfirm} className={btnDanger} disabled={busy}>
+            {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+            Hoàn tác
+          </button>
+        </>
+      }
+    >
+      {target && (
+        <p className="text-xs text-slate-700 leading-relaxed">
+          Hoàn tác lần ghi <b>{fmtNum(target.qty, 3)}</b> cái <b>{target.part}</b> (LSX {target.lsx}) ở công đoạn <b>{target.stage}</b>? Số này bị trừ khỏi
+          tiến độ, dòng chờ nhận của công đoạn kế tiếp bị xóa; các công đoạn trước đang được tự bù theo công đoạn này sẽ trở về số đã báo của chúng.
+        </p>
+      )}
+    </Modal>
   );
 }

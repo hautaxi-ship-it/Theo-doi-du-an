@@ -16,7 +16,7 @@ This app is replacing the old "Tiến độ SX" system for all three factories. 
 - `supabase/`:
   - `nen/` holds the base schema and `migrations/` holds `0000`–`0023`, both verbatim copies. Never edit them.
   - Run order and conventions are in `supabase/README.md`.
-  - New DB changes go in `migrations/0024_*.sql` and later. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
+  - New DB changes go in `migrations/0024_*.sql` and later (next free number: 0031). Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
   - `seed/` is for the dev project only.
 - The UI calls the old SQL through RPC. Key facts:
   - Login uses the MSNV (digits only) plus `@nhanvien.vn`. The suffix is internal: never show it or ask for it in the UI. Always display the MSNV with the full name.
@@ -70,9 +70,10 @@ Next.js 14 App Router + TypeScript + Tailwind + `@supabase/supabase-js`. Path al
     - `nv_*`: Nhân sự.
     - Production progress (Mốc 2, 0029; pages `/tong-quan`, `/quet`, `/chuyen-giao`, `/lich-su`, `/bao-cao` in `src/components/tien-do/`):
       - `tdq_stages` (stages with plant/workshop, plus the user's own stages), `scan_lookup` then `save_scans` (with a `client_id`), `undo_scan`.
-      - `cg_list` (the old `ho_list` plus a `kind` per row), `confirm_handovers` (pass `ns`/`nv` from `row.next`), `return_handovers`, `report_received`, `ack_handovers`.
+      - `cg_list` (the old `ho_list` plus `kind` and `plant` per row, filter `p_plant`), `confirm_handovers` (pass `ns`/`nv` from `row.next`), `return_handovers`, `report_received`, `ack_handovers`.
       - `prog_log` (the scan log), `bc_tien_do` (the report; Excel export via `xlsx`), `tq_nha_may` and the old `ovw_stats`.
-      - The camera scanner uses `jsqr` + getUserMedia, which needs HTTPS or localhost. Scan order and handover rules are in section 6a of the business-rules doc.
+      - Scan rules are identical to the old system (0030): no skip-stage block, earlier steps auto-fill from later ones (`ecum_steps`), over-quantity is checked on reported numbers. Only the plants in `app_settings.tracked_plants` (THCK, NMK, TBCD) get cards and filter options; external steps count toward the sending plant (`tdq_esteps`). See sections 6a and 6b of the business-rules doc.
+      - The camera scanner uses `jsqr` + getUserMedia, which needs HTTPS or localhost.
     - `pw_change`: password change.
 - **`src/context/AuthContext.tsx`** handles login, profile and gating:
   - Login takes the MSNV and converts it to the internal email with `msnvToEmail` (`src/lib/msnv.ts`).

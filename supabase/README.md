@@ -13,7 +13,7 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 2 | `nen/02_supabase_patch_sg_v7_1.sql` | `db/supabase_patch_sg_v7_1.sql` |
 | 3 | `nen/03_supabase_patch_sg_v8.sql` | `db/supabase_patch_sg_v8.sql` |
 | 4 | `migrations/0000_baseline.sql` … `migrations/0023_sl_sp_le.sql` | `sql/migrations/`, chạy lần lượt 24 file |
-| 5 | `migrations/0024_nha_may_cong_doan.sql` → `0025_ma_lsx_chung.sql` → `0026_tai_khoan_msnv.sql` → `0027_nguon_lsx.sql` → `0028_chan_tu_duyet_de_xuat.sql` → `0029_tien_do_quet.sql` | Viết mới cho phần mềm này (Mốc 1; 0027–0028 sau Mốc 1; 0029 Mốc 2) |
+| 5 | `migrations/0024_nha_may_cong_doan.sql` → `0025_ma_lsx_chung.sql` → `0026_tai_khoan_msnv.sql` → `0027_nguon_lsx.sql` → `0028_chan_tu_duyet_de_xuat.sql` → `0029_tien_do_quet.sql` → `0030_tien_do_nhu_cu.sql` | Viết mới cho phần mềm này (Mốc 1; 0027–0028 sau Mốc 1; 0029–0030 Mốc 2) |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
 | 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 
@@ -40,6 +40,7 @@ Thứ tự này dựa trên dòng "Chạy SAU …" ghi trong từng file: v7_1 c
 | `0027_nguon_lsx` | Nguồn phát sinh LSX (`lsx_plan.src` = PO / PHIEU / BLD + trường theo nguồn, ràng buộc `lsx_plan_src_ok`); bảng `lsx_proposal` (Đề xuất LSX theo chỉ đạo BLĐ, chưa cấp số) và `lsx_src_log` (lịch sử nguồn); hàm nội bộ `lsx_issue` (cấp số, dùng chung); dựng lại `lsx_args`, `lsx_create`, `lsx_plan_list`; `lsx_proposal_create / _approve / _reject / _list` (chỉ TP KH nhà máy đầu mối duyệt, `lsx_is_tpkh`), `lsx_attach_po`, `lsx_src_history`. |
 | `0028_chan_tu_duyet_de_xuat` | Dựng lại `lsx_proposal_approve`: người lập đề xuất không tự duyệt được (kể cả TP KH); `lsx_proposal_list` thêm `can_approve`, `mine`. |
 | `0029_tien_do_quet` | Mốc 2. Nhãn QR cũ (`scan_code_new`, dựng lại `v81_resolve`); loại chuyển giao `cg_kind` (NHA_MAY / BEN_NGOAI / XUONG / CUNG); `tdq_step_cap`; dựng lại `save_scans` (chặn nhảy cóc, chặn quét thẳng bước nhận từ nhà máy / xưởng khác), `undo_scan` (giữ quy tắc cũ, thêm chặn theo trình tự), `confirm_handovers` / `report_received` (thêm khóa). Hàm cho giao diện: `tdq_stages`, `scan_lookup`, `cg_list`, `prog_log`, `bc_tien_do`, `tq_nha_may`. |
+| `0030_tien_do_nhu_cu` | Sau duyệt Mốc 2: quy tắc tiến độ GIỐNG HỆT hệ thống cũ — `save_scans`, `undo_scan` trở về bản cũ (bỏ chặn nhảy cóc / chặn quét thẳng bước nhận của 0029, bỏ `tdq_step_cap`). Nhà máy theo dõi `app_settings.tracked_plants` (`track_plants`, `track_plants_put`), `tdq_esteps` (bước bên ngoài tính vào nhà máy gửi đi), `tdq_plant_of`. Dựng lại `tdq_stages`, `scan_lookup`, `cg_list` (thêm `p_plant`), `prog_log`, `bc_tien_do` (thêm `plant_real`, `ext`, `auto`, `n_auto`), `tq_nha_may`. |
 | `0026_tai_khoan_msnv` | `profiles.plant / io_title / must_change_pw`; dựng lại `is_active`, `is_admin`, `can_do`, `perm_need` để chặn khi chưa đổi mật khẩu; `my_profile`, `pw_change`; Nhân sự cơ bản `nv_list / nv_create / nv_update / nv_set_lock / nv_reset_pw` (dùng lại `admin_create_user`, `admin_reset_password`, `admin_set_lock`, `perm_put`). |
 
 Bảng `lsx_plan` (đầu LSX) có từ 0025 vì `lsx_create` cần nơi lưu mã đã cấp; Mốc 5 bổ sung cột kế hoạch cho bảng này.
@@ -54,7 +55,7 @@ Lệnh `node scripts/chay-sql.mjs` chạy các file nền 02, 03, toàn bộ `mi
 - Ngày 23/12/2026 đã chạy 0024–0026 và seed trên `ke-hoach-sx-dev`: `kiem_tra.sql` 93/93 OK.
 - Ngày 23/12/2026 đã chạy 0027 (`--tu 0027`) và `seed/02_nguon_lsx_demo.sql`, rồi 0028 (`--tu 0028`): `kiem_tra.sql` 93/93 OK.
 
-- Ngày 23/12/2026 đã chạy 0029 (`--tu 0029`) và `seed/03_tien_do_demo.sql`: `kiem_tra.sql` 93/93 OK.
+- Ngày 23/12/2026 đã chạy 0029 (`--tu 0029`) và `seed/03_tien_do_demo.sql`, rồi 0030 (`--tu 0030`) và chạy lại seed/03 (thêm mã LSX cũ): `kiem_tra.sql` 93/93 OK.
 
 ## Kiểm thử
 
@@ -62,8 +63,8 @@ Lệnh `node scripts/chay-sql.mjs` chạy các file nền 02, 03, toàn bộ `mi
 |---|---|
 | `node scripts/chay-sql.mjs --chi supabase/tests/lsx_seq.sql` | Cú pháp mã LSX, cấp số tuần tự, lỗi thì hoàn tác không mất số, hủy / xóa giữ số, lệnh F, chi tiết chỉ vào LSX đã tạo, chặn khi chưa đổi mật khẩu. Kết thúc bằng ROLLBACK. |
 | `node scripts/chay-sql.mjs --chi supabase/tests/lsx_nguon.sql` | Nguồn phát sinh: thiếu trường bắt buộc của từng nguồn bị từ chối, nguồn BLĐ không tạo thẳng; đề xuất không cấp số; quản trị viên / TBP KH / TP KH nhà máy khác / người lập tự duyệt đều bị chặn; từ chối bắt buộc lý do, không tốn số; duyệt cấp đúng số tiếp theo; PO bổ sung có lịch sử; lệnh F lấy nguồn LSX gốc; ràng buộc bảng. Kết thúc bằng ROLLBACK. |
-| `node scripts/chay-sql.mjs --chi supabase/tests/tien_do.sql` | Tiến độ: quét vượt số lượng bị chặn; sai công đoạn và nhảy cóc bị chặn; chuyển nhà máy và THCK → Xưởng Dân dụng phải nhận qua Chuyển giao; nhãn QR cũ và mới đều quét được; hoàn tác (10 phút, của mình, theo trình tự); lịch sử, báo cáo, tổng quan. Kết thúc bằng ROLLBACK. |
-| `node scripts/test-quet-dong-thoi.mjs` | Hai người quét cùng lúc: 24 lần quét 1 cái vào chi tiết SL 10 → đúng 10 lần được ghi; 2 người cùng quét 6 → 1 người được ghi; bước sau không vượt bước trước. Tạo tài khoản thử 99990002 và LSX thử rồi tự xóa. |
+| `node scripts/chay-sql.mjs --chi supabase/tests/tien_do.sql` | Tiến độ (quy tắc hệ thống cũ): vượt SL/ĐH và số ≤ 0 bị chặn; ghi bước sau khi bước trước chưa báo thành công và bước trước được tự bù; hoàn tác bước sau thì bước trước trở về số cũ; chuyển giao xác nhận / trả lại, tự đóng theo lũy kế hiệu lực; nhãn QR cũ và mới; nhà máy theo dõi và bước bên ngoài; lịch sử, báo cáo, tổng quan. Kết thúc bằng ROLLBACK. |
+| `node scripts/test-quet-dong-thoi.mjs` | Hai người quét cùng lúc: 24 lần quét 1 cái vào chi tiết SL 10 → đúng 10 lần được ghi; 2 người cùng quét 6 → 1 người được ghi; hai bước quét song song → mỗi bước đúng 10. Tạo tài khoản thử 99990002 và LSX thử rồi tự xóa. |
 | `node scripts/test-lsx-seq.mjs [50] [10]` | 50 lệnh `lsx_create` song song qua 10 kết nối: không trùng số, không lỗ hổng. Tự xóa dữ liệu thử và đưa bảng đếm về số cũ nếu không ai khác tạo LSX trong lúc chạy. |
 | `node scripts/test-tai-khoan.cjs` | Luồng tài khoản qua supabase-js: tạo MSNV, đăng nhập mật khẩu mặc định, bị chặn tới khi đổi, đổi mật khẩu, đặt lại, khóa / mở khóa. Tạo tài khoản thử 99990001 rồi tự xóa. |
 

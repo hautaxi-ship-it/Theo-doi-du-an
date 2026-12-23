@@ -6,12 +6,12 @@ import { rpc } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { btnPrimary, btnSecondary, Card, Empty, ErrorBox, Field, fmtNum, inputCls, Loading, Modal, PageHeader, SuccessBox, Tabs } from '@/components/common/ui';
 import { cn } from '@/lib/utils';
-import type { CgBatch, CgListIn, CgListRows, CgRow } from '@/types';
-import { fmtTime, KindBadge, StageSelect, useTdqStages } from './common';
+import { plantTqLabel, type CgBatch, type CgListIn, type CgListRows, type CgRow } from '@/types';
+import { fmtTime, KindBadge, PlantFilter, StageSelect, useTdqStages } from './common';
 
-// Chuyển giao giữa công đoạn: công đoạn trước làm xong thì tự sinh dòng "chờ nhận" ở công đoạn sau (hệ thống cũ).
-// Bước nhận hàng từ NHÀ MÁY khác, bước bên ngoài và THCK ↔ Xưởng Dân dụng chỉ nhận ở đây (không quét thẳng).
-// Biên bản giao hàng (BBGH) và ký điện tử để Mốc 4.
+// Chuyển giao giữa công đoạn (như hệ thống cũ): mỗi lần ghi tiến độ tự sinh dòng "chờ nhận" cho công đoạn kế tiếp.
+// Công đoạn sau Xác nhận (ghi tiến độ của mình, không cần quét lại) hoặc Trả lại kèm lý do (trừ số của công đoạn trước).
+// Dòng tự đóng khi bước nhận đã đủ theo lũy kế hiệu lực. Biên bản giao hàng (BBGH) và ký điện tử để Mốc 4.
 
 type View = 'in' | 'rcv' | 'ret';
 const XA = new Set(['NHA_MAY', 'BEN_NGOAI', 'XUONG']);
@@ -21,6 +21,7 @@ export function ChuyenGiaoView() {
   const { data: stages } = useTdqStages();
   const [view, setView] = useState<View>('in');
   const [stage, setStage] = useState('');
+  const [plant, setPlant] = useState('');
   const [q, setQ] = useState('');
   const [qApplied, setQApplied] = useState('');
   const [onlyXa, setOnlyXa] = useState(false);
@@ -50,7 +51,7 @@ export function ChuyenGiaoView() {
       setLoading(true);
       setErr(null);
       try {
-        const args = { p_view: view, p_q: qApplied || null, p_stage: stage || null, p_after: after, p_limit: view === 'in' ? 30 : 100 };
+        const args = { p_view: view, p_q: qApplied || null, p_stage: stage || null, p_after: after, p_limit: view === 'in' ? 30 : 100, p_plant: plant || null };
         if (view === 'in') {
           const r = await rpc<CgListIn>('cg_list', args);
           setBatches((x) => (after ? [...x, ...r.batches] : r.batches));
@@ -66,7 +67,7 @@ export function ChuyenGiaoView() {
         setLoading(false);
       }
     },
-    [view, stage, qApplied]
+    [view, stage, qApplied, plant]
   );
 
   useEffect(() => {
@@ -102,11 +103,11 @@ export function ChuyenGiaoView() {
       .filter((x) => x.q > 0)
       .map(({ r, q }) => ({ id: r.id, qty: q, ns: r.next?.stage || null, nv: r.next?.visit || null }));
     if (!list.length) {
-      setErr('Không có dòng nào nhận được (số lượng phải lớn hơn 0).');
+      setErr('Không có dòng nào xác nhận được (số lượng phải lớn hơn 0).');
       return;
     }
     const tong = list.reduce((s, x) => s + x.qty, 0);
-    act('confirm_handovers', list, `Đã nhận ${list.length} dòng, tổng ${fmtNum(tong)} cái.`);
+    act('confirm_handovers', list, `Đã xác nhận ${list.length} dòng, tổng ${fmtNum(tong)} cái.`);
   };
 
   const shownBatches = batches
@@ -118,7 +119,7 @@ export function ChuyenGiaoView() {
     <div className="max-w-6xl">
       <PageHeader
         title="Chuyển giao giữa công đoạn"
-        subtitle="Công đoạn trước giao, công đoạn sau nhận. Hàng chuyển giữa 2 nhà máy (Kho → Kho), ra bên ngoài, hoặc giữa THCK và Xưởng Dân dụng phải nhận ở đây."
+        subtitle="Công đoạn trước giao, công đoạn sau xác nhận (không cần quét lại) hoặc trả lại kèm lý do. Áp dụng cho mọi lần chuyển, kể cả giữa 2 nhà máy (Kho → Kho), ra bên ngoài và giữa THCK với Xưởng Dân dụng."
         actions={
           <button type="button" className={btnSecondary} onClick={() => load(null)} disabled={loading}>
             <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} /> Tải lại
@@ -137,6 +138,9 @@ export function ChuyenGiaoView() {
       <Card className="p-3 mb-3 flex flex-wrap items-end gap-2">
         <div className="w-60">
           <StageSelect stages={stages} only={stages?.mine} value={stage} onChange={setStage} allLabel="Tất cả công đoạn của tôi" />
+        </div>
+        <div className="w-36">
+          <PlantFilter stages={stages} value={plant} onChange={setPlant} />
         </div>
         <form
           className="flex gap-2 flex-1 min-w-[220px]"
@@ -177,7 +181,7 @@ export function ChuyenGiaoView() {
                   </div>
                   {canSave && (
                     <button type="button" className={btnPrimary} disabled={busy} onClick={() => confirmRows(b.rows)}>
-                      <Check className="w-3.5 h-3.5" /> Nhận cả lô
+                      <Check className="w-3.5 h-3.5" /> Xác nhận cả lô
                     </button>
                   )}
                 </div>
@@ -187,8 +191,8 @@ export function ChuyenGiaoView() {
                       <th className="text-left px-4 py-1.5">Chi tiết</th>
                       <th className="text-left px-2">Loại</th>
                       <th className="text-right px-2">Đang chờ</th>
-                      <th className="text-right px-2">Nhận được</th>
-                      <th className="text-right px-2">Số nhận</th>
+                      <th className="text-right px-2">Xác nhận được</th>
+                      <th className="text-right px-2">Số xác nhận</th>
                       <th className="px-4" />
                     </tr>
                   </thead>
@@ -206,6 +210,7 @@ export function ChuyenGiaoView() {
                         </td>
                         <td className="px-2">
                           <KindBadge kind={r.kind} />
+                          <div className="text-[10px] text-slate-400 mt-0.5">nhận: {plantTqLabel(r.plant)}</div>
                         </td>
                         <td className="px-2 text-right">{fmtNum(r.pend)}</td>
                         <td className="px-2 text-right font-bold">{fmtNum(r.cap)}</td>
@@ -222,7 +227,7 @@ export function ChuyenGiaoView() {
                           {canSave && (
                             <>
                               <button type="button" className="text-blue-700 hover:underline mr-3" disabled={busy} onClick={() => confirmRows([r])}>
-                                Nhận
+                                Xác nhận
                               </button>
                               <button
                                 type="button"

@@ -8,10 +8,10 @@ import { tenNguoiDung } from '@/lib/msnv';
 import { Badge, btnSecondary, Card, Empty, ErrorBox, fmtNum, inputCls, Loading, PageHeader, SuccessBox } from '@/components/common/ui';
 import { cn } from '@/lib/utils';
 import { PROG_KIND_LABEL, type ProgLogRow } from '@/types';
-import { fmtTime, StageSelect, useTdqStages } from './common';
+import { fmtTime, PlantFilter, StageSelect, UndoModal, useTdqStages, type UndoTarget } from './common';
 
-// Lịch sử ghi tiến độ: ai quét, lúc nào, công đoạn nào, bao nhiêu (prog_log). Hoàn tác theo quy tắc hệ thống cũ:
-// chỉ dòng của chính mình, trong 10 phút, khi công đoạn sau chưa nhận / chưa làm (0029 thêm: không làm công đoạn trước ít hơn công đoạn sau).
+// Lịch sử ghi tiến độ: ai quét, lúc nào, công đoạn nào, bao nhiêu (prog_log) — số báo thật, KHÔNG gồm phần tự bù theo công đoạn sau.
+// Hoàn tác theo quy tắc hệ thống cũ: chỉ dòng của chính mình, trong 10 phút, khi công đoạn kế tiếp chưa xử lý dòng chờ nhận của nó.
 
 interface Filter {
   q: string;
@@ -39,6 +39,8 @@ export function LichSuView() {
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const canUndo = can('scan.d');
+  const [undoT, setUndoT] = useState<UndoTarget | null>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
 
   const load = useCallback(
     async (after: string | null) => {
@@ -60,16 +62,20 @@ export function LichSuView() {
     load(null);
   }, [load]);
 
-  const undo = async (r: ProgLogRow) => {
-    if (!confirm(`Hoàn tác lần ghi ${fmtNum(r.qty)} cái ${r.item.part_code} ở ${r.stage}?`)) return;
+  const undo = async () => {
+    if (!undoT) return;
+    setUndoBusy(true);
     setErr(null);
     setOk(null);
     try {
-      await rpc('undo_scan', { p_id: r.id });
-      setOk(`Đã hoàn tác lần ghi ${fmtNum(r.qty)} cái ${r.item.part_code} ở ${r.stage}.`);
+      await rpc('undo_scan', { p_id: undoT.id });
+      setOk(`Đã hoàn tác lần ghi ${fmtNum(undoT.qty, 3)} cái ${undoT.part} ở ${undoT.stage}.`);
       load(null);
     } catch (e) {
       setErr((e as Error).message);
+    } finally {
+      setUndoBusy(false);
+      setUndoT(null);
     }
   };
 
@@ -96,14 +102,7 @@ export function LichSuView() {
           <div className="w-52">
             <StageSelect stages={stages} only={stages?.mine} value={f.stage} onChange={(v) => setF({ ...f, stage: v })} allLabel="Tất cả công đoạn" />
           </div>
-          <select className={cn(inputCls, 'w-36')} value={f.plant} onChange={(e) => setF({ ...f, plant: e.target.value })}>
-            <option value="">Mọi nhà máy</option>
-            {(stages?.plants || []).map((p) => (
-              <option key={p.code} value={p.code}>
-                {p.code}
-              </option>
-            ))}
-          </select>
+          <PlantFilter stages={stages} className={cn(inputCls, 'w-36')} value={f.plant} onChange={(v) => setF({ ...f, plant: v })} />
           <input type="date" className={cn(inputCls, 'w-36')} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} title="Từ ngày" />
           <input type="date" className={cn(inputCls, 'w-36')} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} title="Đến ngày" />
           <label className="flex items-center gap-1.5 text-xs text-slate-700 pb-2">
@@ -146,7 +145,7 @@ export function LichSuView() {
                   <td className="px-2 whitespace-nowrap">{r.user_msnv || r.user_name ? tenNguoiDung(r.user_msnv, r.user_name) : '—'}</td>
                   <td className="px-2 whitespace-nowrap">
                     {r.stage}
-                    {r.visit > 1 ? ` (lần ${r.visit})` : ''} <span className="text-[10px] text-slate-400">{r.plant}</span>
+                    {r.visit > 1 ? ` (lần ${r.visit})` : ''} <span className="text-[10px] text-slate-400">{r.ext ? `bên ngoài · ${r.plant}` : r.plant}</span>
                   </td>
                   <td className="px-2">
                     <div className="font-semibold text-slate-800">
@@ -163,7 +162,7 @@ export function LichSuView() {
                   <td className={cn('px-2 text-right font-bold', r.qty < 0 ? 'text-rose-600' : 'text-slate-900')}>{fmtNum(r.qty, 3)}</td>
                   <td className="px-4 text-right">
                     {canUndo && r.can_undo && (
-                      <button type="button" className="text-rose-600 hover:text-rose-800 inline-flex items-center gap-1" onClick={() => undo(r)}>
+                      <button type="button" className="text-rose-600 hover:text-rose-800 inline-flex items-center gap-1" onClick={() => setUndoT({ id: r.id, qty: r.qty, part: r.item.part_code || r.item.part_name, stage: r.stage, lsx: r.item.lsx })}>
                         <RotateCcw className="w-3 h-3" /> Hoàn tác
                       </button>
                     )}
@@ -181,6 +180,7 @@ export function LichSuView() {
           </button>
         </div>
       )}
+      <UndoModal target={undoT} busy={undoBusy} onClose={() => setUndoT(null)} onConfirm={() => void undo()} />
     </div>
   );
 }

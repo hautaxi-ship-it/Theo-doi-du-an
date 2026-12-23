@@ -3,7 +3,7 @@
 // tạo bằng nv_create rồi xóa khi xong. Mỗi lần quét là một giao dịch riêng như giao diện, giữ khóa thêm một chút để các lần quét chen nhau.
 //   1. Chi tiết SL/ĐH 10: 2 người × 12 lần quét 1 cái cùng lúc → đúng 10 lần được ghi, 14 lần bị chặn "Vượt SL/ĐH", lũy kế = 10.
 //   2. Chi tiết SL/ĐH 10: 2 người cùng quét 6 cái → đúng 1 người được ghi, lũy kế = 6.
-//   3. Bước sau (Cắt) quét cùng lúc với bước trước (Kho) đang báo dần → Cắt không bao giờ vượt Kho.
+//   3. Hai bước (Kho, Cắt) quét song song → mỗi bước đúng 10, không bước nào vượt SL/ĐH (không chặn nhảy cóc, như hệ thống cũ).
 // Dọn dẹp: xóa tiến độ, chuyển giao, chi tiết, LSX thử, tài khoản thử; bảng đếm STT đưa về như cũ nếu không ai khác tạo LSX.
 // Mật khẩu lấy từ SUPABASE_DB_PASSWORD trong .env.local — không in ra.
 // Cách dùng: node scripts/test-quet-dong-thoi.mjs
@@ -93,19 +93,19 @@ async function main() {
     s2.filter((x) => x.status === 'rejected').map((x) => x.reason?.message.slice(0, 60)).join(''));
   ok(await raw(i2, 'Kho THCK') === 6, 'lũy kế = 6, không phải 12');
 
-  // 3. Bước trước và bước sau cùng lúc
-  console.log('\n3. Kho THCK báo dần 1 cái, Cắt Laser THCK quét cùng lúc');
+  // 3. Bước trước và bước sau cùng lúc (không chặn nhảy cóc — như hệ thống cũ): mỗi bước chặn vượt SL/ĐH riêng
+  console.log('\n3. Kho THCK và Cắt Laser THCK cùng nhận 7 lần quét 2 cái song song (SL/ĐH 10)');
   const jobs = [];
-  for (let k = 0; k < 8; k++) {
-    jobs.push(scan(admin, i3, 'Kho THCK', 1));
-    jobs.push(scan(u2, i3, 'Cắt Laser THCK', 1));
+  for (let k = 0; k < 7; k++) {
+    jobs.push(scan(admin, i3, 'Kho THCK', 2));
+    jobs.push(scan(u2, i3, 'Cắt Laser THCK', 2));
   }
   const s3 = await Promise.allSettled(jobs);
-  const bad3 = s3.filter((x) => x.status === 'rejected' && !/nhảy cóc|Vượt/.test(x.reason?.message));
+  const bad3 = s3.filter((x) => x.status === 'rejected' && !/Vượt SL\/ĐH/.test(x.reason?.message));
   const kho = await raw(i3, 'Kho THCK'); const cat = await raw(i3, 'Cắt Laser THCK');
-  ok(bad3.length === 0, 'chỉ bị chặn vì nhảy cóc / vượt số, không lỗi khác', bad3[0]?.reason?.message || '');
-  ok(cat <= kho, `Cắt (${cat}) không vượt Kho (${kho})`);
-  ok(kho === 8, 'Kho đủ 8 lần báo');
+  ok(bad3.length === 0, 'chỉ bị chặn vì vượt SL/ĐH, không lỗi khác', bad3[0]?.reason?.message || '');
+  ok(kho === 10 && cat === 10, `mỗi bước đúng 10 (Kho ${kho}, Cắt ${cat})`);
+  ok(await cum(i3, 'Kho THCK') === 10 && await cum(i3, 'Cắt Laser THCK') === 10, 'bảng cộng sẵn khớp');
 }
 
 async function cleanup() {

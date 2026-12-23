@@ -6,12 +6,13 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { rpc } from '@/lib/supabase';
 import { btnSecondary, Card, Empty, ErrorBox, fmtNum, Loading, PageHeader } from '@/components/common/ui';
 import { cn } from '@/lib/utils';
-import { CG_KIND_LABEL, type OvwStats, type TqNhaMay } from '@/types';
+import { CG_KIND_LABEL, plantTqLabel, type OvwStats, type TqNhaMay } from '@/types';
 import { KindBadge, Pct } from './common';
 
 // Tổng quan sản xuất: số chi tiết đang làm / trễ hạn / hoàn thành theo nhà máy (tq_nha_may 0029),
 // hàng chờ nhận giữa nhà máy / xưởng, sản lượng ghi nhận 14 ngày và công đoạn chậm nhất (ovw_stats của hệ thống cũ).
-// Một chi tiết đi qua 2 nhà máy được tính ở cả 2 nhà máy (theo các công đoạn của nhà máy đó).
+// Chỉ các nhà máy theo dõi (cấu hình app_settings 'tracked_plants': THCK, NMK, TBCD); bước của đơn vị bên ngoài tính vào nhà máy gửi đi.
+// Đơn vị đếm là CHI TIẾT: một chi tiết đi qua 2 nhà máy được tính ở cả 2 nhà máy (theo các công đoạn của nhà máy đó).
 
 const PLANT_CLS: Record<string, string> = {
   THCK: 'border-t-amber-400',
@@ -65,10 +66,10 @@ export function TongQuanView() {
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {[
                 ['Tổng chi tiết', it.total, 'text-slate-900'],
-                ['Đang làm', it.doing, 'text-blue-700'],
-                ['Trễ hạn', it.late, 'text-rose-700'],
-                ['Hoàn thành', it.done, 'text-emerald-700'],
-                ['Chưa bắt đầu', it.todo, 'text-slate-500'],
+                ['Chi tiết đang làm', it.doing, 'text-blue-700'],
+                ['Chi tiết trễ hạn', it.late, 'text-rose-700'],
+                ['Chi tiết hoàn thành', it.done, 'text-emerald-700'],
+                ['Chi tiết chưa bắt đầu', it.todo, 'text-slate-500'],
               ].map(([t, v, c]) => (
                 <Card key={String(t)} className="p-3">
                   <div className="text-[10px] text-slate-500 uppercase font-semibold">{t}</div>
@@ -79,7 +80,9 @@ export function TongQuanView() {
           )}
 
           <div>
-            <div className="text-xs font-bold text-slate-700 mb-2">Theo nhà máy</div>
+            <div className="text-xs font-bold text-slate-700 mb-2">
+              Theo nhà máy <span className="font-normal text-slate-500">(số chi tiết; trễ hạn = chi tiết có công đoạn của nhà máy đã quá hạn mà chưa xong)</span>
+            </div>
             {tq.plants.length === 0 ? (
               <Card>
                 <Empty text="Chưa có chi tiết nào." />
@@ -90,7 +93,7 @@ export function TongQuanView() {
                   <Card key={p.plant} className={cn('p-4 border-t-4', PLANT_CLS[p.plant] || 'border-t-slate-300')}>
                     <div className="flex items-baseline justify-between gap-2">
                       <div className="text-sm font-black text-slate-900">{p.plant}</div>
-                      <div className="text-[10px] text-slate-500 truncate">{p.internal ? p.name : 'Bên ngoài'}</div>
+                      <div className="text-[10px] text-slate-500 truncate">{p.name}</div>
                     </div>
                     <div className="mt-2">
                       <Pct value={p.total ? (100 * p.done) / p.total : 0} />
@@ -104,7 +107,7 @@ export function TongQuanView() {
                       ].map(([t, v, c]) => (
                         <div key={String(t)}>
                           <div className={cn('text-base font-black', String(c))}>{fmtNum(Number(v))}</div>
-                          <div className="text-[9px] text-slate-500">{t}</div>
+                          <div className="text-[9px] text-slate-500">CT {String(t).toLowerCase()}</div>
                         </div>
                       ))}
                     </div>
@@ -170,7 +173,7 @@ export function TongQuanView() {
                 <tbody>
                   {tq.handover.map((h) => (
                     <tr key={`${h.plant}-${h.kind}`} className="border-b border-slate-50">
-                      <td className="py-1.5 font-semibold">{h.plant}</td>
+                      <td className="py-1.5 font-semibold">{plantTqLabel(h.plant)}</td>
                       <td title={CG_KIND_LABEL[h.kind]}>
                         <KindBadge kind={h.kind} />
                       </td>
