@@ -1,4 +1,4 @@
-# Phần mềm kế hoạch & tiến độ sản xuất — Khối THCK • TBCD • NMK (THACO Industries)
+# Phần mềm kế hoạch & tiến độ sản xuất — Khối THCK • TBCD • NMK (THACO ID TECH & AUTO)
 
 Thay thế hệ thống "Tiến độ SX" cũ cho 3 nhà máy. Next.js 14 (App Router) + TypeScript + Tailwind, dữ liệu trên **Supabase (PostgreSQL)**:
 mọi nghiệp vụ nằm trong hàm SQL (RPC) và RLS, giao diện chỉ gọi hàm.

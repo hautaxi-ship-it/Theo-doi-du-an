@@ -33,7 +33,7 @@ interface SidebarProps {
 }
 
 // Menu 2 cấp theo phân hệ (src/lib/menu.ts, docs/cau-truc-phan-mem.md). Cấp 1 = phân hệ (bấm để mở / thu), cấp 2 = mục.
-// Mục đã làm hiện theo quyền (ovw.x, scan.x, his.x, rep.x, data.x, cat.x; Nhân sự chỉ quản trị). Mục chưa làm có nhãn "Sắp có".
+// Màu lấy từ biến --sb-* (src/app/globals.css). Mục đã làm hiện theo quyền (ovw.x, scan.x, his.x, rep.x, data.x, cat.x; Nhân sự chỉ quản trị). Mục chưa làm có nhãn "Sắp có".
 const ICON: Record<string, LucideIcon> = {
   'dieu-hanh': Compass,
   'don-hang': FileText,
@@ -80,26 +80,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
     const here = cur?.m.id === m.id;
     const nReady = items.filter((i) => i.href).length;
     return (
-      <div key={m.id}>
+      <div key={m.id} className={cn('rounded-lg', isOpen && 'bg-sb-open')}>
         <button
           type="button"
           onClick={() => toggle(m.id)}
           aria-expanded={isOpen}
           className={cn(
-            'w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition text-left',
-            here ? 'text-white bg-white/5' : 'text-slate-200/90 hover:bg-white/10 hover:text-white'
+            'w-full flex items-center gap-2.5 px-3 py-2.5 lg:py-2 rounded-lg text-[13px] font-semibold transition text-left text-sb-fg hover:bg-sb-hover',
+            here && 'font-bold'
           )}
         >
-          <Icon className={cn('w-4 h-4 shrink-0', here ? 'text-blue-400' : 'text-slate-400')} />
-          <span className="flex-1 min-w-0 truncate">
-            {m.no !== 'TT' && <span className="text-slate-500 font-normal mr-1">{m.no}.</span>}
-            {m.label}
-          </span>
-          {nReady === 0 && <span className="text-[9px] px-1 py-0.5 rounded bg-slate-800 text-slate-500 shrink-0">Sắp có</span>}
-          <ChevronDown className={cn('w-3.5 h-3.5 shrink-0 text-slate-500 transition-transform', isOpen && 'rotate-180')} />
+          <Icon className={cn('w-4 h-4 shrink-0', here ? 'text-sb-active' : 'text-sb-muted')} />
+          <span className="flex-1 min-w-0 truncate">{m.label}</span>
+          {nReady === 0 && <span className="text-[9px] px-1 py-0.5 rounded bg-sb-card border border-sb-line text-sb-muted shrink-0">Sắp có</span>}
+          <ChevronDown className={cn('w-3.5 h-3.5 shrink-0 text-sb-muted transition-transform', isOpen && 'rotate-180')} />
         </button>
         {isOpen && (
-          <div className="ml-4 pl-2 border-l border-slate-800 space-y-0.5 py-0.5">
+          <div className="ml-4 pl-2 mr-1 border-l border-sb-line space-y-0.5 pb-1.5">
             {items.map((i) => {
               const h = itemHref(m, i);
               const active = pathname === h || pathname.startsWith(h + '/');
@@ -108,17 +105,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
                   key={i.id}
                   type="button"
                   onClick={() => go(h)}
+                  aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-xs transition text-left',
+                    'w-full flex items-center justify-between gap-2 px-2.5 py-2 lg:py-1.5 rounded-md text-xs transition text-left',
                     active
-                      ? 'thaco-sidebar-active bg-blue-600 text-white font-semibold shadow-sm'
+                      ? 'bg-sb-active text-sb-active-fg font-semibold shadow-sm'
                       : i.href
-                        ? 'text-slate-200/85 hover:bg-white/10 hover:text-white'
-                        : 'text-slate-500 hover:bg-white/5 hover:text-slate-300'
+                        ? 'text-sb-fg font-medium hover:bg-sb-hover'
+                        : 'text-sb-muted hover:bg-sb-hover'
                   )}
                 >
                   <span className="truncate">{i.label}</span>
-                  {!i.href && !active && <span className="text-[9px] text-slate-600 shrink-0">Sắp có</span>}
+                  {!i.href && !active && <span className="text-[9px] text-sb-muted opacity-80 shrink-0">Sắp có</span>}
                 </button>
               );
             })}
@@ -128,26 +126,28 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
     );
   };
 
+  const PLANTS: [string, string, string][] = [
+    ['THCK', 'text-plant-thck border-t-plant-thck-soft', 'Cơ khí'],
+    ['TBCD', 'text-plant-tbcd border-t-plant-tbcd-soft', 'Chuyên dụng'],
+    ['NMK', 'text-plant-nmk border-t-plant-nmk-soft', 'Khuôn gá'],
+  ];
+
   const content = (
-    <aside className="thaco-sidebar w-64 bg-slate-900 text-slate-100 flex flex-col h-screen border-r border-slate-800 select-none shrink-0 sticky top-0">
-      <div className="thaco-sidebar-footer p-4 border-b border-slate-800 bg-slate-950/60">
+    <aside className="w-64 max-w-[85vw] bg-sb text-sb-fg flex flex-col h-screen border-r border-sb-line select-none shrink-0 sticky top-0">
+      <div className="p-4 border-b border-sb-line">
         <div className="flex items-center justify-between gap-2">
-          <ThacoLogo variant="light" />
+          <ThacoLogo />
           {onCloseMobile && (
-            <button type="button" onClick={onCloseMobile} className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800" aria-label="Đóng menu">
+            <button type="button" onClick={onCloseMobile} className="lg:hidden p-1.5 rounded-lg text-sb-muted hover:text-sb-fg hover:bg-sb-hover" aria-label="Đóng menu">
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
-        <div className="mt-3 pt-3 border-t border-slate-800/80 grid grid-cols-3 gap-1.5 text-center">
-          {[
-            ['THCK', 'text-amber-400', 'Cơ khí'],
-            ['TBCD', 'text-cyan-400', 'Chuyên dụng'],
-            ['NMK', 'text-purple-400', 'Khuôn gá'],
-          ].map(([c, cls, t]) => (
-            <div key={c} className="bg-slate-800/70 p-1 rounded border border-slate-700/60">
-              <div className={cn('text-[10px] font-bold', cls)}>{c}</div>
-              <div className="text-[9px] text-slate-400">{t}</div>
+        <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+          {PLANTS.map(([c, cls, t]) => (
+            <div key={c} className={cn('bg-sb-card p-1 rounded border border-sb-line border-t-2', cls)}>
+              <div className="text-[10px] font-bold">{c}</div>
+              <div className="text-[9px] text-sb-muted">{t}</div>
             </div>
           ))}
         </div>
@@ -156,16 +156,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
       <nav className="flex-1 px-2 py-3 space-y-0.5 overflow-y-auto">
         {MENU.filter((m) => m.stage === 'GD1' && m.id !== 'nen-tang').map(renderModule)}
         {MENU.filter((m) => m.id === 'nen-tang').map(renderModule)}
-        <div className="text-[10px] font-semibold text-slate-500 px-3 pt-4 pb-1 tracking-wider uppercase">Giai đoạn 2 – 3</div>
+        <div className="text-[10px] font-bold text-sb-muted px-3 pt-4 pb-1 tracking-wider uppercase">Giai đoạn 2 – 3</div>
         {MENU.filter((m) => m.stage !== 'GD1').map(renderModule)}
       </nav>
 
       {profile && (
-        <div className="thaco-sidebar-footer p-3 border-t border-slate-800 bg-slate-950/80">
-          <div className="flex items-center justify-between px-2 py-2 bg-black/25 rounded-lg border border-white/10">
+        <div className="p-3 border-t border-sb-line">
+          <div className="flex items-center justify-between px-2 py-2 bg-sb-card rounded-lg border border-sb-line">
             <div className="min-w-0 pr-2">
-              <div className="text-xs font-semibold text-white truncate">{tenNguoiDung(profile.msnv, profile.full_name)}</div>
-              <div className="text-[10px] text-slate-400 truncate">
+              <div className="text-xs font-semibold text-sb-fg truncate">{tenNguoiDung(profile.msnv, profile.full_name)}</div>
+              <div className="text-[10px] text-sb-muted truncate">
                 {isAdmin ? 'Quản trị viên' : 'Người dùng'} · {plantLabel(profile.plant)}
               </div>
             </div>
@@ -175,7 +175,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
                 await logout();
                 router.replace('/login');
               }}
-              className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-md transition shrink-0"
+              className="p-1.5 text-sb-muted hover:text-rose-600 hover:bg-sb-hover rounded-md transition shrink-0"
               title="Đăng xuất"
             >
               <LogOut className="w-3.5 h-3.5" />

@@ -28,7 +28,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, adminOnly = false 
 
   if (loading || !session) {
     return (
-      <div className="min-h-screen bg-slate-100 flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen bg-page flex flex-col items-center justify-center p-4">
         <Loader2 className="w-8 h-8 text-blue-600 animate-spin mb-3" />
         <p className="text-xs font-semibold text-slate-600">{loading ? 'Đang kiểm tra phiên đăng nhập…' : 'Đang chuyển đến trang đăng nhập…'}</p>
       </div>
@@ -37,7 +37,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, adminOnly = false 
 
   if (!profile) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-page flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl p-6 space-y-4">
           <ErrorBox message={authError || 'Không tải được hồ sơ tài khoản.'} />
           <button type="button" onClick={() => void logout().then(() => router.replace('/login'))} className="text-xs font-bold text-blue-700 hover:underline">
@@ -51,10 +51,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, adminOnly = false 
   // Chưa đổi mật khẩu: chỉ hiện màn hình đổi mật khẩu (máy chủ cũng chặn mọi chức năng khác)
   if (mustChangePassword) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-page flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-xl p-7 space-y-5">
           <div className="flex items-center justify-between">
-            <ThacoLogo variant="dark" />
+            <ThacoLogo />
             <button
               type="button"
               onClick={() => void logout().then(() => router.replace('/login'))}
@@ -74,11 +74,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children, adminOnly = false 
   }
 
   return (
-    <div className="flex h-screen bg-slate-100 overflow-hidden font-sans">
+    <div className="flex h-screen bg-page overflow-hidden font-sans">
       <Sidebar isMobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <Header onToggleMobileSidebar={() => setMobileOpen((v) => !v)} />
-        <main className="flex-1 overflow-y-auto bg-slate-100/70 p-4 lg:p-6 pb-12">
+        <main className="flex-1 overflow-y-auto bg-page p-3 sm:p-4 lg:p-6 pb-12">
           {adminOnly && !isAdmin ? <ErrorBox message="Trang này chỉ dành cho quản trị viên." /> : children}
         </main>
       </div>

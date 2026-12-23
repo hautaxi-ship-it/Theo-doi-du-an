@@ -2,192 +2,220 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+/* =====================================================================================================================
+ * MÀU GIAO DIỆN — khai báo MỘT CHỖ. Đổi màu chỉ sửa ở đây, không sửa từng màn hình.
+ *   3 giao diện: theme-xanh-nhat (mặc định), theme-sang (trắng xám trung tính), theme-toi (tối).
+ *   tailwind.config.ts trỏ dải màu `blue-*` (màu nhấn) vào --acc-*, `slate-*` (trung tính) vào --neu-*  (giá trị: "R G B").
+ *   Màu trạng thái giữ cố định theo Tailwind: emerald = xong, amber = đang làm / sắp trễ, rose = trễ.
+ * ===================================================================================================================== */
+
+/* ---------- 1. Xanh nhạt (mặc định) ---------- */
+:root,
+html.theme-xanh-nhat {
+  /* Màu nhấn: xanh dương #2F80ED */
+  --acc-50: 234 243 252;
+  --acc-100: 213 231 250;
+  --acc-200: 174 207 245;
+  --acc-300: 127 178 239;
+  --acc-400: 83 152 239;
+  --acc-500: 59 139 240;
+  --acc-600: 47 128 237;
+  --acc-700: 31 103 201;
+  --acc-800: 26 82 160;
+  --acc-900: 23 63 120;
+  --acc-950: 15 42 80;
+  /* Trung tính: xám xanh, chữ đậm đủ tương phản trên nền trắng */
+  --neu-50: 245 249 254;
+  --neu-100: 234 241 250;
+  --neu-200: 214 226 240;
+  --neu-300: 185 201 221;
+  --neu-400: 120 139 163;
+  --neu-500: 84 103 128;
+  --neu-600: 62 80 103;
+  --neu-700: 45 62 84;
+  --neu-800: 30 45 66;
+  --neu-900: 17 31 52;
+  --neu-950: 9 19 35;
+
+  --page-bg: #f5f9fe;
   --surface: #ffffff;
-  --border: #e2e8f0;
-  --theme-accent: #2563eb;
-  --theme-accent-hover: #1d4ed8;
-  --theme-sidebar-bg: #0f172a;
-  --theme-sidebar-footer: rgba(2, 6, 23, 0.8);
-  --theme-sidebar-border: #1e293b;
-  --theme-sidebar-active: #2563eb;
-  --theme-header-bg: #ffffff;
-  --theme-header-border: #e2e8f0;
-  --theme-header-text: #0f172a;
+  --line: #d6e2f0;
+  --background: #f5f9fe;
+  --foreground: #111f34;
+
+  --header-bg: #ffffff;
+  --header-line: #d6e2f0;
+  --header-fg: #111f34;
+
+  --sb-bg: #eaf3fc;
+  --sb-fg: #12355e;
+  --sb-muted: #4a6688;
+  --sb-hover: #d8e8f9;
+  --sb-open: #f4f9fe;
+  --sb-active: #2f80ed;
+  --sb-active-fg: #ffffff;
+  --sb-line: #cfe0f3;
+  --sb-card: #ffffff;
+
+  --brand: #0a3d78;
+  --brand-accent: #c8102e;
+  --brand-sub: #4a6688;
+
+  /* 3 nhà máy: chữ (đậm, đọc rõ) / nhạt (viền trên thẻ, nền) */
+  --plant-thck: #b45309;
+  --plant-thck-soft: #fcd9a0;
+  --plant-tbcd: #0e7490;
+  --plant-tbcd-soft: #a5e9f5;
+  --plant-nmk: #7e3fbf;
+  --plant-nmk-soft: #dcc6f5;
+
+  --theme-accent: #2f80ed;
+  --theme-accent-hover: #1f67c9;
+  --scroll-track: #eaf1fa;
+  --scroll-thumb: #b9c9dd;
   --radius: 0.5rem;
 }
 
-/* 1. Light (Default) */
-html.theme-light {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+/* ---------- 2. Sáng (trắng xám trung tính) ---------- */
+html.theme-sang {
+  --acc-50: 236 244 253;
+  --acc-100: 216 232 251;
+  --acc-200: 178 210 247;
+  --acc-300: 127 178 239;
+  --acc-400: 83 152 239;
+  --acc-500: 59 139 240;
+  --acc-600: 47 128 237;
+  --acc-700: 31 103 201;
+  --acc-800: 26 82 160;
+  --acc-900: 23 63 120;
+  --acc-950: 15 42 80;
+  --neu-50: 249 249 250;
+  --neu-100: 243 243 245;
+  --neu-200: 228 228 232;
+  --neu-300: 210 210 216;
+  --neu-400: 138 138 148;
+  --neu-500: 104 104 114;
+  --neu-600: 78 78 88;
+  --neu-700: 58 58 66;
+  --neu-800: 39 39 44;
+  --neu-900: 24 24 28;
+  --neu-950: 10 10 12;
+
+  --page-bg: #f6f6f7;
   --surface: #ffffff;
-  --border: #e2e8f0;
-  --theme-accent: #2563eb;
-  --theme-accent-hover: #1d4ed8;
-  --theme-sidebar-bg: #0f172a;
-  --theme-sidebar-footer: #060b16;
-  --theme-sidebar-border: #1e293b;
-  --theme-sidebar-active: #2563eb;
-  --theme-header-bg: #ffffff;
-  --theme-header-border: #e2e8f0;
-  --theme-header-text: #0f172a;
+  --line: #e4e4e8;
+  --background: #f6f6f7;
+  --foreground: #18181c;
+
+  --header-bg: #ffffff;
+  --header-line: #e4e4e8;
+  --header-fg: #18181c;
+
+  --sb-bg: #ffffff;
+  --sb-fg: #27272c;
+  --sb-muted: #63636c;
+  --sb-hover: #f0f0f2;
+  --sb-open: #f8f8f9;
+  --sb-active: #2f80ed;
+  --sb-active-fg: #ffffff;
+  --sb-line: #e4e4e8;
+  --sb-card: #f6f6f7;
+
+  --brand: #0a3d78;
+  --brand-accent: #c8102e;
+  --brand-sub: #63636c;
+
+  --plant-thck: #b45309;
+  --plant-thck-soft: #fcd9a0;
+  --plant-tbcd: #0e7490;
+  --plant-tbcd-soft: #a5e9f5;
+  --plant-nmk: #7e3fbf;
+  --plant-nmk-soft: #dcc6f5;
+
+  --theme-accent: #2f80ed;
+  --theme-accent-hover: #1f67c9;
+  --scroll-track: #f3f3f5;
+  --scroll-thumb: #d2d2d8;
 }
 
-/* 2. Dark */
-html.theme-dark {
+/* ---------- 3. Tối ---------- */
+/* Trung tính giữ dải slate chuẩn; các mảng sáng được đổi bằng luật ghi đè phía dưới (như bản trước). */
+html.theme-toi {
+  --acc-50: 239 246 255;
+  --acc-100: 219 234 254;
+  --acc-200: 191 219 254;
+  --acc-300: 147 197 253;
+  --acc-400: 96 165 250;
+  --acc-500: 59 130 246;
+  --acc-600: 47 128 237;
+  --acc-700: 29 78 216;
+  --acc-800: 30 64 175;
+  --acc-900: 30 58 138;
+  --acc-950: 23 37 84;
+  --neu-50: 248 250 252;
+  --neu-100: 241 245 249;
+  --neu-200: 226 232 240;
+  --neu-300: 203 213 225;
+  --neu-400: 148 163 184;
+  --neu-500: 100 116 139;
+  --neu-600: 71 85 105;
+  --neu-700: 51 65 85;
+  --neu-800: 30 41 59;
+  --neu-900: 15 23 42;
+  --neu-950: 2 6 23;
+
+  --page-bg: #0b1220;
+  --surface: #111a2e;
+  --line: #24324f;
   --background: #0b1220;
   --foreground: #f1f5f9;
-  --surface: #111a2e;
-  --border: #24324f;
-  --theme-accent: #3b82f6;
-  --theme-accent-hover: #2563eb;
-  --theme-sidebar-bg: #090e1a;
-  --theme-sidebar-footer: #050811;
-  --theme-sidebar-border: #1e293b;
-  --theme-sidebar-active: #2563eb;
-  --theme-header-bg: #0f172a;
-  --theme-header-border: #1e293b;
-  --theme-header-text: #f8fafc;
+
+  --header-bg: #0f172a;
+  --header-line: #1e293b;
+  --header-fg: #f8fafc;
+
+  --sb-bg: #090e1a;
+  --sb-fg: #e2e8f0;
+  --sb-muted: #94a3b8;
+  --sb-hover: rgba(255, 255, 255, 0.08);
+  --sb-open: rgba(255, 255, 255, 0.04);
+  --sb-active: #2f80ed;
+  --sb-active-fg: #ffffff;
+  --sb-line: #1e293b;
+  --sb-card: #111a2e;
+
+  --brand: #e2ecfa;
+  --brand-accent: #ff6b7f;
+  --brand-sub: #94a3b8;
+
+  --plant-thck: #fbbf24;
+  --plant-thck-soft: #92570f;
+  --plant-tbcd: #22d3ee;
+  --plant-tbcd-soft: #155e75;
+  --plant-nmk: #c084fc;
+  --plant-nmk-soft: #6b21a8;
+
+  --theme-accent: #2f80ed;
+  --theme-accent-hover: #1f67c9;
+  --scroll-track: #111a2e;
+  --scroll-thumb: #334155;
 }
 
-/* 3. THACO Blue */
-html.theme-thaco-blue {
-  --background: #eef4fb;
-  --foreground: #0a2540;
-  --surface: #ffffff;
-  --border: #bfdbfe;
-  --theme-accent: #0a3d78;
-  --theme-accent-hover: #082f5e;
-  --theme-sidebar-bg: linear-gradient(180deg, #072b57 0%, #0a3d78 65%, #06254a 100%);
-  --theme-sidebar-footer: rgba(4, 24, 52, 0.85);
-  --theme-sidebar-border: #0e4c94;
-  --theme-sidebar-active: #0284c7;
-  --theme-header-bg: linear-gradient(90deg, #0a3d78 0%, #0d4b94 100%);
-  --theme-header-border: #082f5e;
-  --theme-header-text: #ffffff;
-}
-
-/* 4. Ocean Blue (xanh dương tươi, sáng) */
-html.theme-ocean-blue {
-  --background: #f0f9ff;
-  --foreground: #0c4a6e;
-  --surface: #ffffff;
-  --border: #bae6fd;
-  --theme-accent: #0284c7;
-  --theme-accent-hover: #0369a1;
-  --theme-sidebar-bg: linear-gradient(180deg, #0284c7 0%, #0369a1 65%, #075985 100%);
-  --theme-sidebar-footer: rgba(7, 89, 133, 0.9);
-  --theme-sidebar-border: #0ea5e9;
-  --theme-sidebar-active: #0ea5e9;
-  --theme-header-bg: linear-gradient(90deg, #e0f2fe 0%, #f0f9ff 100%);
-  --theme-header-border: #bae6fd;
-  --theme-header-text: #0c4a6e;
-}
-
-/* 5. Rose Pink (hồng nhạt, nữ tính) */
-html.theme-rose-pink {
-  --background: #fff5f7;
-  --foreground: #4c0519;
-  --surface: #ffffff;
-  --border: #fecdd3;
-  --theme-accent: #e11d48;
-  --theme-accent-hover: #be123c;
-  --theme-sidebar-bg: linear-gradient(180deg, #9f1239 0%, #881337 65%, #4c0519 100%);
-  --theme-sidebar-footer: rgba(76, 5, 25, 0.88);
-  --theme-sidebar-border: #be123c;
-  --theme-sidebar-active: #f43f5e;
-  --theme-header-bg: linear-gradient(90deg, #ffe4e6 0%, #fff1f2 100%);
-  --theme-header-border: #fecdd3;
-  --theme-header-text: #881337;
-}
-
-/* 6. Lavender Purple (tím nhạt) */
-html.theme-lavender-purple {
-  --background: #f5f3ff;
-  --foreground: #2e1065;
-  --surface: #ffffff;
-  --border: #ddd6fe;
-  --theme-accent: #7c3aed;
-  --theme-accent-hover: #6d28d9;
-  --theme-sidebar-bg: linear-gradient(180deg, #5b21b6 0%, #4c1d95 65%, #2e1065 100%);
-  --theme-sidebar-footer: rgba(46, 16, 101, 0.88);
-  --theme-sidebar-border: #6d28d9;
-  --theme-sidebar-active: #8b5cf6;
-  --theme-header-bg: linear-gradient(90deg, #ede9fe 0%, #f5f3ff 100%);
-  --theme-header-border: #ddd6fe;
-  --theme-header-text: #4c1d95;
-}
-
-/* 7. Crimson Red (đỏ đậm, nam tính) */
-html.theme-crimson-red {
-  --background: #fef2f2;
-  --foreground: #450a0a;
-  --surface: #ffffff;
-  --border: #fecaca;
-  --theme-accent: #b91c1c;
-  --theme-accent-hover: #991b1b;
-  --theme-sidebar-bg: linear-gradient(180deg, #7f1d1d 0%, #631313 65%, #3b0808 100%);
-  --theme-sidebar-footer: rgba(59, 8, 8, 0.9);
-  --theme-sidebar-border: #991b1b;
-  --theme-sidebar-active: #dc2626;
-  --theme-header-bg: linear-gradient(90deg, #7f1d1d 0%, #991b1b 100%);
-  --theme-header-border: #7f1d1d;
-  --theme-header-text: #ffffff;
-}
-
-/* 8. Forest Green (xanh lá) */
-html.theme-forest-green {
-  --background: #ecfdf5;
-  --foreground: #064e3b;
-  --surface: #ffffff;
-  --border: #a7f3d0;
-  --theme-accent: #047857;
-  --theme-accent-hover: #065f46;
-  --theme-sidebar-bg: linear-gradient(180deg, #065f46 0%, #064e3b 65%, #022c22 100%);
-  --theme-sidebar-footer: rgba(2, 44, 34, 0.9);
-  --theme-sidebar-border: #047857;
-  --theme-sidebar-active: #10b981;
-  --theme-header-bg: linear-gradient(90deg, #064e3b 0%, #047857 100%);
-  --theme-header-border: #064e3b;
-  --theme-header-text: #ffffff;
-}
-
+/* =====================================================================================================================
+ * Dùng biến
+ * ===================================================================================================================== */
 body {
   color: var(--foreground);
-  background: var(--background);
+  background: var(--page-bg);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Unified Shell Application */
-main {
-  background-color: var(--background) !important;
-}
-
-aside.thaco-sidebar {
-  background: var(--theme-sidebar-bg) !important;
-  border-color: var(--theme-sidebar-border) !important;
-}
-
-aside.thaco-sidebar .thaco-sidebar-footer {
-  background-color: var(--theme-sidebar-footer) !important;
-  border-color: var(--theme-sidebar-border) !important;
-}
-
-aside.thaco-sidebar .thaco-sidebar-active {
-  background-color: var(--theme-sidebar-active) !important;
-  color: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-}
-
 header.thaco-header {
-  background: var(--theme-header-bg) !important;
-  border-color: var(--theme-header-border) !important;
-  color: var(--theme-header-text) !important;
+  background: var(--header-bg);
+  border-color: var(--header-line);
+  color: var(--header-fg);
 }
 
 .thaco-btn-primary {
@@ -199,133 +227,80 @@ header.thaco-header {
   background-color: var(--theme-accent-hover) !important;
 }
 
-/* Light-colored themed card borders (Ocean, Rose, Lavender, Crimson, Forest, THACO Blue) */
-html:not(.theme-light):not(.theme-dark) .bg-white.border-slate-200 {
-  border-color: var(--border) !important;
-}
-
-/* Popover readability inside dark-header themes */
-html:not(.theme-dark) header.thaco-header .bg-white {
-  color: #0f172a !important;
-}
-
-/* Header controls for dark-background headers (thaco-blue, crimson-red, forest-green, dark) */
-html.theme-thaco-blue header.thaco-header .thaco-header-control,
-html.theme-crimson-red header.thaco-header .thaco-header-control,
-html.theme-forest-green header.thaco-header .thaco-header-control {
-  background-color: rgba(255, 255, 255, 0.14) !important;
-  border-color: rgba(255, 255, 255, 0.28) !important;
-  color: #ffffff !important;
-}
-
-html.theme-thaco-blue header.thaco-header input.thaco-search-input,
-html.theme-crimson-red header.thaco-header input.thaco-search-input,
-html.theme-forest-green header.thaco-header input.thaco-search-input {
-  background-color: rgba(255, 255, 255, 0.15) !important;
-  border-color: rgba(255, 255, 255, 0.28) !important;
-  color: #ffffff !important;
-}
-
-html.theme-thaco-blue header.thaco-header input.thaco-search-input::placeholder,
-html.theme-crimson-red header.thaco-header input.thaco-search-input::placeholder,
-html.theme-forest-green header.thaco-header input.thaco-search-input::placeholder {
-  color: rgba(255, 255, 255, 0.8) !important;
-}
-
-/* Header controls for pastel-tinted headers (ocean-blue, rose-pink, lavender-purple) */
-html.theme-ocean-blue header.thaco-header .thaco-header-control,
-html.theme-rose-pink header.thaco-header .thaco-header-control,
-html.theme-lavender-purple header.thaco-header .thaco-header-control {
-  background-color: rgba(255, 255, 255, 0.78) !important;
-  border-color: var(--border) !important;
-  color: var(--foreground) !important;
-}
-
-html.theme-ocean-blue header.thaco-header input.thaco-search-input,
-html.theme-rose-pink header.thaco-header input.thaco-search-input,
-html.theme-lavender-purple header.thaco-header input.thaco-search-input {
-  background-color: rgba(255, 255, 255, 0.85) !important;
-  border-color: var(--border) !important;
-  color: var(--foreground) !important;
-}
-
-/* Dark theme full surface adaptation */
-html.theme-dark body,
-html.theme-dark main {
-  background-color: #0b1220 !important;
+/* ---------- Giao diện Tối: đổi các mảng sáng ---------- */
+html.theme-toi .bg-white {
+  background-color: var(--surface) !important;
   color: #e2e8f0;
 }
 
-html.theme-dark header.thaco-header .thaco-header-control {
-  background-color: #17223b !important;
-  border-color: #24324f !important;
-  color: #f1f5f9 !important;
-}
-
-html.theme-dark .bg-white {
-  background-color: #111a2e !important;
-  color: #e2e8f0;
-}
-
-html.theme-dark .bg-slate-50,
-html.theme-dark .bg-slate-50\/70,
-html.theme-dark .bg-slate-50\/50,
-html.theme-dark .bg-slate-100,
-html.theme-dark .bg-slate-100\/80,
-html.theme-dark .bg-slate-100\/70,
-html.theme-dark .bg-slate-100\/90 {
+html.theme-toi .bg-slate-50,
+html.theme-toi .bg-slate-50\/70,
+html.theme-toi .bg-slate-50\/60,
+html.theme-toi .bg-slate-50\/50,
+html.theme-toi .bg-slate-100,
+html.theme-toi .bg-slate-100\/80,
+html.theme-toi .bg-slate-100\/70,
+html.theme-toi .bg-slate-100\/90 {
   background-color: #17223b !important;
 }
 
-html.theme-dark .border-slate-200,
-html.theme-dark .border-slate-100,
-html.theme-dark .border-slate-300 {
+html.theme-toi .border-slate-200,
+html.theme-toi .border-slate-100,
+html.theme-toi .border-slate-300 {
   border-color: #24324f !important;
 }
 
-html.theme-dark .text-slate-900,
-html.theme-dark .text-slate-800 {
+html.theme-toi .text-slate-900,
+html.theme-toi .text-slate-800 {
   color: #f1f5f9 !important;
 }
 
-html.theme-dark .text-slate-700,
-html.theme-dark .text-slate-600 {
+html.theme-toi .text-slate-700,
+html.theme-toi .text-slate-600 {
   color: #cbd5e1 !important;
 }
 
-html.theme-dark .text-slate-500,
-html.theme-dark .text-slate-400 {
+html.theme-toi .text-slate-500,
+html.theme-toi .text-slate-400 {
   color: #94a3b8 !important;
 }
 
-html.theme-dark input,
-html.theme-dark select,
-html.theme-dark textarea {
+html.theme-toi .bg-blue-50,
+html.theme-toi .bg-blue-50\/40,
+html.theme-toi .bg-blue-50\/50,
+html.theme-toi .bg-blue-50\/70 {
+  background-color: rgba(47, 128, 237, 0.16) !important;
+}
+
+html.theme-toi .text-blue-700,
+html.theme-toi .text-blue-800 {
+  color: #93c5fd !important;
+}
+
+html.theme-toi input,
+html.theme-toi select,
+html.theme-toi textarea {
   background-color: #0f172a !important;
   color: #f1f5f9 !important;
   border-color: #334155 !important;
 }
 
-/* Custom scrollbars */
+/* Thanh cuộn */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: var(--scroll-track);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--scroll-thumb);
   border-radius: 3px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-/* Print utilities */
+/* In ấn */
 @media print {
   .no-print {
     display: none !important;

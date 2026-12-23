@@ -30,7 +30,7 @@ This app is replacing the old "Tiến độ SX" system for all three factories. 
 
 ## Project
 
-Order & production tracking for THACO Industries (mechanical / special-equipment block), coordinating three internal factories: **THCK** (which includes the Xưởng Dân dụng workshop, DD), **TBCD**, and **NMK**. There are also external plants (KTV, SMRM, NMKHAC, NCC). UI text, comments and domain terms are in Vietnamese; keep new UI strings and comments in Vietnamese to match.
+Order & production tracking for THACO ID TECH & AUTO (the brand shown in the UI; mechanical / special-equipment block), coordinating three internal factories: **THCK** (which includes the Xưởng Dân dụng workshop, DD), **TBCD**, and **NMK**. There are also external plants (KTV, SMRM, NMKHAC, NCC). UI text, comments and domain terms are in Vietnamese; keep new UI strings and comments in Vietnamese to match.
 
 Domain hierarchy: source → shared LSX (code `PLANT-LINE-YYYYMM-SEQ-L|M|F`, sequence issued by the server) → items with a route of stages (`items.steps`). Every LSX has exactly one source (`lsx_plan.src`, 0027): `PO` (customer PO) or `PHIEU` (BLĐ-approved request) get a number at once via `lsx_create`; `BLD` (board directive) goes through `lsx_proposal_create` and gets its number only when the lead plant's TP KH approves (`lsx_proposal_approve`; profile `io_title = 'TP_KH'` and matching `plant`, no admin bypass; the proposal's creator can never approve it, 0028). A PO can be attached later (`lsx_attach_po`, logged in `lsx_src_log`). F orders inherit the origin's source. All numbering goes through the internal `lsx_issue`. An IO arises only where the plant code changes along a route, and is never created automatically (milestone 6). The full rules are in `docs/quy-tac-nghiep-vu.md`.
 
@@ -88,5 +88,13 @@ Next.js 14 App Router + TypeScript + Tailwind + `@supabase/supabase-js`. Path al
   - `adminOnly` pages (Nhân sự) are refused for non-admins.
   - It also renders the Sidebar and Header.
   - The Sidebar is a 2-level menu built from `src/lib/menu.ts` (`MENU`): level 1 is the module, level 2 is the item. Items with an `href` are real pages, shown according to `right`. Items without one open the shared "Sắp có" page `/sap-co/<module>/<item>` (`src/app/sap-co/[...slug]`, `SapCoView`). To add a screen, give its menu item an `href` and a `right`.
-- Provider order: `ThemeProvider` → `AuthProvider`. The theme is the only thing kept in localStorage.
+- Provider order: `ThemeProvider` → `AuthProvider`.
+  - The theme is the only thing kept in localStorage, per user on that machine: `thaco_theme:<uid>`, with `thaco_theme_last` used before login. `AuthProvider` calls `bindUser`.
+  - There are 3 themes: `xanh-nhat` (default), `sang` and `toi`.
+  - Every color lives in one place, `src/app/globals.css`, as CSS variables:
+    - `--acc-*`: accent; Tailwind `blue-*` points to it.
+    - `--neu-*`: neutral; Tailwind `slate-*` points to it.
+    - `--sb-*`: menu. Also `--page-bg`, `--header-*`, `--brand*`, and `--plant-*` for the THCK / TBCD / NMK colors.
+  - `tailwind.config.ts` maps the variables to classes (`bg-sb`, `text-sb-fg`, `bg-page`, `text-plant-thck`, …). Do not hard-code theme colors in screens.
+  - Status colors are fixed: emerald = done, amber = in progress / at risk, rose = late.
 - Shared UI pieces live in `src/components/common/ui.tsx`: Card, Modal, Tabs, Field, ErrorBox, and the button/input classes. RPC result types are in `src/types/index.ts` and keep SQL field names.

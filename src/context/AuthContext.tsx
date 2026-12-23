@@ -5,6 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import { isSupabaseConfigured, loiTiengViet, rpc, supabase } from '@/lib/supabase';
 import { laMsnvHopLe, msnvToEmail } from '@/lib/msnv';
 import type { AppBoot, MyProfile } from '@/types';
+import { useTheme } from '@/context/ThemeContext';
 
 interface AuthContextValue {
   /** Đang kiểm tra phiên / tải hồ sơ */
@@ -93,6 +94,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const uid = session?.user?.id ?? null;
+  // Giao diện lưu theo từng người dùng trên máy này
+  const { bindUser } = useTheme();
+  useEffect(() => {
+    bindUser(uid);
+  }, [uid, bindUser]);
   useEffect(() => {
     if (!uid) return;
     if (loadedFor.current === uid) return;

@@ -22,7 +22,7 @@ const PAGE = 100;
 
 const STEP_CLS: Record<StepStatus, string> = {
   todo: 'bg-slate-100 text-slate-500 border-slate-200',
-  doing: 'bg-blue-50 text-blue-700 border-blue-200',
+  doing: 'bg-amber-50 text-amber-800 border-amber-200',
   late: 'bg-rose-50 text-rose-700 border-rose-200',
   done: 'bg-emerald-50 text-emerald-700 border-emerald-200',
 };
@@ -311,7 +311,7 @@ export function LenhView() {
             <button
               type="button"
               onClick={() => setF((o) => ({ ...o, st: '' }))}
-              className={cn('px-2.5 py-1 rounded-full border text-[11px] font-bold', !f.st ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200')}
+              className={cn('px-2.5 py-1 rounded-full border text-[11px] font-bold', !f.st ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200')}
             >
               Tất cả
             </button>

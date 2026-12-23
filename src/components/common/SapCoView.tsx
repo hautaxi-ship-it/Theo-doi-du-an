@@ -36,7 +36,7 @@ export function SapCoView({ slug }: { slug: string[] }) {
               onClick={() => router.push(itemHref(m, x))}
               className={cn(
                 'px-2.5 py-1 rounded-full border text-[11px] font-semibold',
-                x.id === i?.id ? 'bg-slate-800 text-white border-slate-800' : x.href ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-white text-slate-500 border-slate-200'
+                x.id === i?.id ? 'bg-blue-600 text-white border-blue-600' : x.href ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-white text-slate-500 border-slate-200'
               )}
             >
               {x.label}

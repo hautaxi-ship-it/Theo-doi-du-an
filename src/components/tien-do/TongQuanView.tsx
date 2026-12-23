@@ -15,9 +15,9 @@ import { KindBadge, Pct } from './common';
 // Đơn vị đếm là CHI TIẾT: một chi tiết đi qua 2 nhà máy được tính ở cả 2 nhà máy (theo các công đoạn của nhà máy đó).
 
 const PLANT_CLS: Record<string, string> = {
-  THCK: 'border-t-amber-400',
-  TBCD: 'border-t-cyan-400',
-  NMK: 'border-t-purple-400',
+  THCK: 'border-t-plant-thck-soft',
+  TBCD: 'border-t-plant-tbcd-soft',
+  NMK: 'border-t-plant-nmk-soft',
 };
 
 export function TongQuanView() {
@@ -66,7 +66,7 @@ export function TongQuanView() {
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {[
                 ['Tổng chi tiết', it.total, 'text-slate-900'],
-                ['Chi tiết đang làm', it.doing, 'text-blue-700'],
+                ['Chi tiết đang làm', it.doing, 'text-amber-700'],
                 ['Chi tiết trễ hạn', it.late, 'text-rose-700'],
                 ['Chi tiết hoàn thành', it.done, 'text-emerald-700'],
                 ['Chi tiết chưa bắt đầu', it.todo, 'text-slate-500'],
@@ -100,7 +100,7 @@ export function TongQuanView() {
                     </div>
                     <div className="grid grid-cols-4 gap-1 mt-3 text-center">
                       {[
-                        ['Đang làm', p.doing, 'text-blue-700'],
+                        ['Đang làm', p.doing, 'text-amber-700'],
                         ['Trễ hạn', p.late, 'text-rose-700'],
                         ['Xong', p.done, 'text-emerald-700'],
                         ['Chưa làm', p.todo, 'text-slate-500'],

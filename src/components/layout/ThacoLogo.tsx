@@ -3,28 +3,21 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
+// Logo chữ "THACO ID TECH & AUTO" + dòng phụ. Màu chữ theo giao diện (biến --brand*, src/app/globals.css).
+// variant 'light' = chữ trắng, dùng trên nền màu đậm.
+export const BRAND_NAME = 'THACO ID TECH & AUTO';
+
 interface ThacoLogoProps {
-  variant?: 'light' | 'dark';
+  variant?: 'auto' | 'light';
   compact?: boolean;
   className?: string;
 }
 
-export const ThacoLogo: React.FC<ThacoLogoProps> = ({
-  variant = 'dark',
-  compact = false,
-  className,
-}) => {
-  const isLightText = variant === 'light';
-
+export const ThacoLogo: React.FC<ThacoLogoProps> = ({ variant = 'auto', compact = false, className }) => {
+  const light = variant === 'light';
   return (
-    <div className={cn('inline-flex items-center gap-2.5 select-none', className)}>
-      {/* THACO Industries Geometric Emblem with crisp ring for contrast on any theme */}
-      <div
-        className={cn(
-          'relative w-9 h-9 rounded-xl bg-gradient-to-br from-[#0A3D78] to-[#082f5e] flex items-center justify-center shadow-sm shrink-0 overflow-hidden border',
-          isLightText ? 'border-white/40 ring-1 ring-white/20' : 'border-blue-300/60'
-        )}
-      >
+    <div className={cn('inline-flex items-center gap-2.5 select-none', className)} aria-label={BRAND_NAME}>
+      <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-[#0A3D78] to-[#082f5e] flex items-center justify-center shadow-sm shrink-0 overflow-hidden border border-white/40">
         <svg viewBox="0 0 36 36" className="w-7 h-7" fill="none" aria-hidden="true">
           <path d="M5 10H31V14H20.5V27H15.5V14H5V10Z" fill="#FFFFFF" />
           <path d="M5 25.5H13.5V28H5V25.5Z" fill="#C8102E" />
@@ -33,35 +26,12 @@ export const ThacoLogo: React.FC<ThacoLogoProps> = ({
       </div>
 
       {!compact && (
-        <div className="leading-tight text-left">
-          <div className="flex items-center gap-1.5">
-            <span
-              className={cn(
-                'font-black text-sm tracking-wide uppercase',
-                isLightText ? 'text-white' : 'text-[#0A3D78]'
-              )}
-            >
-              THACO
-            </span>
-            <span
-              className={cn(
-                'font-extrabold text-xs tracking-wider uppercase px-1.5 py-0.2 rounded',
-                isLightText
-                  ? 'bg-white/15 text-sky-200 border border-white/20'
-                  : 'text-[#C8102E]'
-              )}
-            >
-              INDUSTRIES
-            </span>
+        <div className="leading-tight text-left min-w-0">
+          <div className="flex items-baseline gap-1 whitespace-nowrap">
+            <span className={cn('font-black text-sm tracking-wide uppercase', light ? 'text-white' : 'text-brand')}>THACO</span>
+            <span className={cn('font-extrabold text-[11px] tracking-wide uppercase', light ? 'text-sky-200' : 'text-brand-accent')}>ID TECH &amp; AUTO</span>
           </div>
-          <div
-            className={cn(
-              'text-[10px] font-semibold tracking-tight mt-0.5',
-              isLightText ? 'text-white/80' : 'text-slate-600'
-            )}
-          >
-            Ban Kế hoạch • Cơ khí &amp; TBCD
-          </div>
+          <div className={cn('text-[10px] font-semibold tracking-tight mt-0.5', light ? 'text-white/80' : 'text-brand-sub')}>Ban Kế hoạch • Cơ khí &amp; TBCD</div>
         </div>
       )}
     </div>
