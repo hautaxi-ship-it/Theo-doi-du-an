@@ -29,8 +29,8 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
             <Menu className="w-4 h-4" />
           </button>
         )}
-        <button type="button" onClick={() => router.push('/')} className="hidden sm:inline-flex items-center shrink-0" title="Về trang đầu">
-          <ThacoLogo />
+        <button type="button" onClick={() => router.push('/')} className="inline-flex lg:hidden items-center min-w-0 overflow-hidden" title="Về trang đầu">
+          <ThacoLogo gonTrenDienThoai />
         </button>
       </div>
 

@@ -35,9 +35,9 @@
 | # | Phân hệ | Giai đoạn | Tình trạng (23/12/2026) |
 |---|---|---|---|
 | 0 | Nền tảng dùng chung | 1 (làm dần cùng các phân hệ) | Có: Nhân sự (MSNV), Danh mục, Đổi mật khẩu. Có SQL cũ: phân quyền theo chức vụ, E-Sign, thông báo, nhật ký cấu hình |
-| 1 | Quản trị đơn hàng | 1 | Chưa có. Cần chốt nghiệp vụ (mục 6) |
+| 1 | Quản trị đơn hàng | 1 | Chưa có. Đã chốt một phần nghiệp vụ (mục 6) |
 | 2 | Kế hoạch & lệnh sản xuất | 1 | Có SQL: cấp số LSX, 3 nguồn, đề xuất BLĐ (0025–0028). Có danh sách LSX chỉ xem |
-| 3 | Kỹ thuật | 1 | Mốc 3 đang làm dở: đọc BOM, ghép công đoạn, công nghệ máy (đang cất trong `git stash`) |
+| 3 | Kỹ thuật | 1 | Mốc 3 đang làm dở: đọc BOM, ghép công đoạn, công nghệ máy (để ở nhánh `moc-3-dang-lam`) |
 | 4 | Đơn hàng nội bộ (IO) | 1 | Có SQL cũ: BBGH (0004, 0010). IO 5 cấp chưa có trên Supabase |
 | 5 | Kho vật tư | 1 | Chưa có (hiện dùng Google Sheet) |
 | 6 | Tiến độ sản xuất | 1 | **Đã có (Mốc 1–2):** Tổng quan, Quét, Chuyển giao, Lịch sử, Báo cáo, Lệnh & In QR (chỉ xem) |
@@ -105,8 +105,9 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   - Báo giá chờ khách phản hồi.
   - Tiến độ của từng PO (lấy từ các LSX của PO đó).
 - **Bảng dự kiến:**
-  - *`customer`*: khách hàng.
+  - *`customer_node`*: cây danh mục khách hàng nhiều cấp; *`customer`*: khách hàng, gắn vào một nút.
   - *`po`* và *`po_line`*: PO và các hạng mục của PO.
+  - *`lsx_po_line`*: bảng nối LSX ↔ hạng mục, kèm số lượng (nhiều – nhiều, cùng 1 PO).
   - *`quote`* và *`quote_line`*: báo giá.
   - *`po_delivery`*: các đợt giao theo PO.
   - *`po_log`*: nhật ký thay đổi.
@@ -338,9 +339,10 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   - Dự kiến dạng `RM-<NM>-YYYYMM-SEQ`, có nhãn QR riêng, quét bằng màn hình quét chung.
   - Phải chốt khi làm phân hệ 5.
 - **Migration mới:** đánh số từ `0031`.
-  - Bản Mốc 3 đang làm dở (`0031_quan_ly_lenh.sql`, đang cất trong `git stash`) **đã chạy trên dev**.
+  - Bản Mốc 3 đang làm dở (`0031_quan_ly_lenh.sql`, ở nhánh `moc-3-dang-lam`) **đã chạy trên dev**.
   - Vì vậy migration kế tiếp của bước chốt cấu trúc phải lấy số **0032** trở đi, hoặc dùng lại 0031 khi lấy Mốc 3 ra.
 
 ## 6. Câu hỏi nghiệp vụ cần chốt trước khi làm phân hệ 1 (Quản trị đơn hàng)
 
-Danh sách đầy đủ, kèm phương án đề xuất, ở `docs/doi-chieu-chuc-nang.md` mục 4.
+- **Đã chốt câu 1–5** (23/12/2026): xem `docs/quy-tac-nghiep-vu.md` mục 10.
+- **Còn lại:** danh sách kèm phương án đề xuất ở `docs/doi-chieu-chuc-nang.md` mục 4.

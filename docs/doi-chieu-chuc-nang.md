@@ -17,11 +17,11 @@ Hệ thống cũ "Tiến độ SX" (`BaoCaoTienDoSanXuat/web/modules`, quyền �
 | Báo cáo tiến độ (`report`) | `rep.*` | 6 · Báo cáo tiến độ | có (`bc_tien_do`) | `/bao-cao` | **Xong** (Mốc 2) |
 | Báo cáo đồng bộ (`sync-report`) | `syn.*` | 6 · Báo cáo đồng bộ | có (SQL cũ) | — | Chưa |
 | Lệnh & In QR (`orders`): xem | `data.x` | 6 · Lệnh & In QR | có (`data_page`) | `/lenh` (chỉ xem) | **Xong** (Mốc 1) |
-| Lệnh & In QR: import lệnh / BOM | `data.t` | 3 · Up BOM, Phát hành BOM | có (`import_items`, `import_bom`) + 0031 đang làm dở | đang làm dở (stash) | Dở |
+| Lệnh & In QR: import lệnh / BOM | `data.t` | 3 · Up BOM, Phát hành BOM | có (`import_items`, `import_bom`) + 0031 đang làm dở | đang làm dở (nhánh `moc-3-dang-lam`) | Dở |
 | Lệnh & In QR: sửa / xóa chi tiết | `data.s`, `data.d` | 3 · So sánh / đổi BOM; 2 · Dừng / hủy | có (SQL cũ) | — | Chưa |
-| Lệnh & In QR: báo hủy / khôi phục | `data.huy` | 6 · Báo hủy chi tiết | có (0018) + giảm SL 0031 dở | đang làm dở (stash) | Dở |
-| Lệnh & In QR: in nhãn QR | `data.qr` | 6 · Lệnh & In QR | có (`app_settings.label`) + nhật ký in 0031 dở | đang làm dở (stash) | Dở |
-| Lệnh & In QR: công nghệ máy | `data.cn`, `data.cfg` | 3 · Công nghệ máy | có (0003, 0011) | đang làm dở (stash) | Dở |
+| Lệnh & In QR: báo hủy / khôi phục | `data.huy` | 6 · Báo hủy chi tiết | có (0018) + giảm SL 0031 dở | đang làm dở (nhánh `moc-3-dang-lam`) | Dở |
+| Lệnh & In QR: in nhãn QR | `data.qr` | 6 · Lệnh & In QR | có (`app_settings.label`) + nhật ký in 0031 dở | đang làm dở (nhánh `moc-3-dang-lam`) | Dở |
+| Lệnh & In QR: công nghệ máy | `data.cn`, `data.cfg` | 3 · Công nghệ máy | có (0003, 0011) | đang làm dở (nhánh `moc-3-dang-lam`) | Dở |
 | Kiểm tra BOM (`bom-check`) | — | 3 · Kiểm tra cấu trúc BOM | có (0022) | — | Chưa |
 | Nesting (`nesting`) | `nest.*` | 3 · Nesting (+ gợi ý remnant) | có (0020) | — | Chưa |
 | Tạo BBGH (`bbgh`) | `bb.*` | 4 · Biên bản giao hàng | có (0004, 0010) | — | Chưa |
@@ -91,11 +91,11 @@ Nguồn đã đối chiếu:
 - Bổ sung 0027–0028: nguồn LSX và đề xuất LSX.
 - Mốc 2: tiến độ (quét, chuyển giao, lịch sử, báo cáo, tổng quan), cùng bản sửa 0030.
 
-**Đang làm dở, đã cất ngày 23/12/2026** (`git stash`, tên "Moc 3 dang lam do"):
+**Đang làm dở, đã cất ngày 23/12/2026** (nhánh `moc-3-dang-lam`, đã push lên GitHub):
 
 - Migration 0031: đã chạy trên dev; test 47/47 đạt.
 - Bộ đọc BOM, ghép công đoạn, nhãn QR, công nghệ máy, báo hủy / giảm SL, tạo LSX.
-- Phần này được chia vào các mốc 4, 5 và 9 bên dưới; lấy ra bằng `git stash pop`.
+- Chưa đưa vào `chuyen-supabase`. Tới mốc nào thì lấy phần đó từ nhánh: tạo LSX ở Mốc 5, Up BOM và công nghệ máy ở Mốc 7, In QR và báo hủy ở Mốc 10.
 
 Số ngày là ngày làm việc ước tính, gồm cả viết SQL, giao diện, test, tài liệu và một vòng sửa theo góp ý.
 
@@ -118,6 +118,8 @@ Số ngày là ngày làm việc ước tính, gồm cả viết SQL, giao diệ
 Giai đoạn 2 (mua hàng & gia công ngoài; thiết bị & bảo trì) và Giai đoạn 3 (giá thành) sẽ ước tính khi xong Giai đoạn 1.
 
 ## 4. Câu hỏi cần chốt trước khi làm phân hệ 1 (Quản trị đơn hàng)
+
+**Câu 1–5 đã chốt ngày 23/12/2026**, xem `docs/quy-tac-nghiep-vu.md` mục 10; chỗ nào khác ĐX dưới đây thì theo mục 10. Các câu còn lại chưa chốt.
 
 Mỗi câu có kèm phương án đề xuất (**ĐX**). Anh/chị chỉ cần trả lời "đồng ý ĐX" hoặc ghi phương án khác.
 

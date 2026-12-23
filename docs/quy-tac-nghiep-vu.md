@@ -348,3 +348,39 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
 | Giữ dữ liệu Firestore cũ, gắn nhãn "kiểu cũ" | Bỏ Firebase; dữ liệu Firestore không chuyển |
 | Chặn nhảy cóc công đoạn; bước nhận hàng từ nhà máy khác / bên ngoài / THCK ↔ Xưởng Dân dụng không quét thẳng, phải nhận qua Chuyển giao; chặn hoàn tác làm công đoạn trước ít hơn công đoạn sau (0029, Mốc 2) | Giống hệt hệ thống cũ: không chặn nhảy cóc, bước trước tự bù theo công đoạn sau, mọi bước quét thẳng được, chặn vượt SL/ĐH theo số báo thật; hoàn tác như cũ (mục 6a, chốt 23/12/2026, 0030) |
 | Khối "TCT Thiết bị Cơ khí Dân dụng" là mã công đoạn riêng `THCK.DD_*` trong `process-stages.ts` | Vẫn thuộc THCK, đặt là **Xưởng Dân dụng** (`DD`), dùng công đoạn trong danh mục chung; chuyển với THCK không lập IO (mục 1, chốt 22/12/2026) |
+
+## 10. Quản trị đơn hàng (phân hệ 1; chốt 23/12/2026)
+
+Phần này chưa có trong phần mềm, sẽ làm ở Mốc 4.
+
+### 10.1. Số PO
+- Lưu **số PO của khách**, không trùng trong cùng một khách. Phần mềm **không cấp mã riêng**.
+
+### 10.2. Người nhập và quyền xem giá trị tiền
+- **Người nhập PO:** chức danh mới **"CV kế hoạch quản trị đơn hàng"**.
+- **Giá trị tiền** xem theo quyền riêng **`po.gia`**. Ai không có quyền thì **ẩn mọi số tiền**: màn hình, dashboard, xuất Excel, và **hàm SQL cũng không trả về**.
+
+### 10.3. Hạng mục PO và quan hệ với LSX
+- Một PO có **1 hoặc nhiều hạng mục** (sản phẩm): tên, mã (nếu có), số lượng, ĐVT, đơn giá, hạn giao.
+- **LSX ↔ hạng mục là quan hệ nhiều – nhiều:**
+  - Một LSX gồm nhiều hạng mục của **cùng 1 PO** (không trộn PO khác).
+  - Một hạng mục có thể thuộc nhiều LSX (M / L / F).
+- Có **bảng nối** LSX ↔ hạng mục (`po_line`), kèm số lượng.
+- **Cảnh báo** khi tổng số lượng của các LSX **L** cho một hạng mục vượt số lượng PO.
+
+### 10.4. Tiền tệ
+- PO và hạng mục có **2 trường giá trị riêng: USD và VNĐ**. Không bắt buộc điền cả hai.
+- **Không tự quy đổi.** Báo cáo hiện tổng theo từng loại tiền.
+
+### 10.5. Danh mục khách hàng
+- Danh mục dạng **cây nhiều cấp**. Quản trị viên thêm, sửa, đổi tên, sắp xếp nhánh, không phải sửa code.
+- **Cây khởi tạo:**
+  - Khách hàng kinh doanh ngoài
+    - KH xuất khẩu: Thị trường Mỹ, Thị trường Âu – Á, Thị trường Úc
+    - KH trong nước: Miền Bắc, Miền Trung, Miền Nam
+  - Khách hàng trong hệ thống THACO
+    - THACO AUTO: Thaco Tải, Thaco Bus, Thaco Mazda, Thaco KIA, Thaco Luxury car
+    - THACO ID: Thaco Kính, Thaco M&E, Thaco Nhíp
+    - THACO AGRI, THISO, THILOGI, THADICO
+- Khách hàng gắn vào một nút của cây; một nút cũng có thể chính là khách hàng.
+- **Còn thiếu:** phần sau của câu trên (ví dụ và các ý tiếp theo) chưa nhận được, chờ bổ sung.

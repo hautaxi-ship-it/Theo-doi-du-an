@@ -18,7 +18,7 @@ This app is replacing the old "Tiến độ SX" system for all three factories. 
 - `supabase/`:
   - `nen/` holds the base schema and `migrations/` holds `0000`–`0023`, both verbatim copies. Never edit them.
   - Run order and conventions are in `supabase/README.md`.
-  - New DB changes go in `migrations/0024_*.sql` and later. `0031_quan_ly_lenh` is reserved for the paused Mốc 3 work: it is in `git stash` ("Moc 3 dang lam do") and has already run on dev. The next free number is 0032. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
+  - New DB changes go in `migrations/0024_*.sql` and later. `0031_quan_ly_lenh` is reserved for the paused Mốc 3 work: it is on branch `moc-3-dang-lam` (pushed; take parts from it only at milestone 5, 7 or 10) and has already run on dev. The next free number is 0032. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
   - `seed/` is for the dev project only.
 - The UI calls the old SQL through RPC. Key facts:
   - Login uses the MSNV (digits only) plus `@nhanvien.vn`. The suffix is internal: never show it or ask for it in the UI. Always display the MSNV with the full name.
