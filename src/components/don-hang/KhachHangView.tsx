@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import { Col, DataTable, FilterBar, KpiStrip, PageHeader, ProgressBar, Skeleton, StatusChip, plantFill, useFilters } from '@/components/chung';
-import { Card, ErrorBox, Field, Modal, btnPrimary, btnSecondary, inputCls } from '@/components/common/ui';
+import { ErrorBox, Field, Modal, btnPrimary, inputCls } from '@/components/common/ui';
 import { useAuth } from '@/context/AuthContext';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
-import type { Customer, DeliveryRow, KhNode, KhTree, PoRow } from '@/types';
+import type { Customer, DeliveryRow, KhTree, PoRow } from '@/types';
 import { flatTree, nodeSet, thut, useAction, useRpc } from './common';
+import { CayKhach } from './CayKhach';
+import { KhForm } from './KhForm';
 import { KhHoSoDrawer } from './KhHoSoDrawer';
 import { MaTran } from './MaTran';
 import { today } from './PoForm';
@@ -25,8 +27,6 @@ const TAGS: [string, string][] = [
   ['TAP_DOAN', 'Tập đoàn'],
 ];
 type NodeForm = { id?: number; parent_id: string; name: string; tag: string };
-type CusForm = Record<'code' | 'name' | 'tax_code' | 'address' | 'contact' | 'phone' | 'email', string> & { id?: number; node_id: string; is_node: boolean; active: boolean };
-
 const MAC_DINH = { q: '', node_id: '', gd: '' };
 
 export function KhachHangView() {
@@ -38,21 +38,14 @@ export function KhachHangView() {
   const { filters: f, set, replace, reset } = useFilters('khach-hang', MAC_DINH);
   const sel = f.node_id ? Number(f.node_id) : null;
   const setSel = (v: number | null) => set('node_id', v === null ? '' : String(v));
-  const [shut, setShut] = useState<Set<number>>(new Set());
   const [node, setNode] = useState<NodeForm | null>(null);
-  const [cus, setCus] = useState<CusForm | null>(null);
+  const [cus, setCus] = useState<{ khach?: Customer; nodeId?: number | null } | null>(null);
   const [hoSo, setHoSo] = useState<number | null>(null);
-  const [moCay, setMoCay] = useState(false);
   const [chiSo, setChiSo] = useState<ChiSo>('po');
   const canSua = can('po.t') || can('po.s');
   const metric: ChiSo = data?.can_gia ? chiSo : 'po';
 
   const nodes = flatTree(data?.nodes || []);
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const hidden = (n: KhNode) => {
-    for (let p = n.parent_id; p; p = byId.get(p)?.parent_id ?? null) if (shut.has(p)) return true;
-    return false;
-  };
   const nhom = useMemo(() => (sel === null ? null : nodeSet(data?.nodes || [], sel)), [data, sel]);
   const pos = useMemo(() => (po.data?.rows || []).filter((r) => r.status !== 'HUY'), [po.data]);
   const td = today();
@@ -98,20 +91,7 @@ export function KhachHangView() {
     after?.();
     reload();
   });
-  const editCus = (c?: Customer) =>
-    setCus({
-      id: c?.id,
-      node_id: String(c?.node_id ?? sel ?? ''),
-      code: c?.code || '',
-      name: c?.name || '',
-      tax_code: c?.tax_code || '',
-      address: c?.address || '',
-      contact: c?.contact || '',
-      phone: c?.phone || '',
-      email: c?.email || '',
-      is_node: c?.is_node || false,
-      active: c?.active ?? true,
-    });
+  const editCus = (c?: Customer) => setCus({ khach: c, nodeId: sel });
   const nodeOptions = nodes.map((n) => (
     <option key={n.id} value={n.id}>
       {thut(n.depth)}
@@ -133,6 +113,7 @@ export function KhachHangView() {
       cell: (c) => (
         <div className={cn(!c.active && 'opacity-50')}>
           <b>{c.name}</b>
+          {c.is_demo && <span className="ml-1 text-[9px] px-1 rounded border border-slate-300 text-slate-400">demo</span>}
           <div className="text-[11px] text-slate-400">{c.po_moi ? `PO gần nhất ${c.po_moi.split('-').reverse().join('/')}` : 'Chưa có PO'}</div>
         </div>
       ),
@@ -239,65 +220,23 @@ export function KhachHangView() {
       />
       {loading && !data && <Skeleton />}
       {data && (
-        <div className="grid lg:grid-cols-[230px_minmax(0,1fr)] gap-3 items-start">
-          <button type="button" className={cn(btnSecondary, 'lg:hidden w-full')} aria-expanded={moCay} onClick={() => setMoCay(!moCay)}>
-            Cây nhóm khách{sel !== null && `: ${byId.get(sel)?.name}`} {moCay ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-          </button>
-          <Card className={cn('p-2 overflow-x-auto lg:block', !moCay && 'hidden')}>
-            <div className="flex items-center justify-between px-2 py-1">
-              <button type="button" className={cn('text-xs font-bold', sel === null ? 'text-blue-700' : 'text-slate-600')} onClick={() => setSel(null)}>
-                Tất cả nhóm
-              </button>
-              {isAdmin && (
-                <button type="button" className={icon} title="Thêm nhánh gốc" onClick={() => setNode({ parent_id: '', name: '', tag: '' })}>
-                  <Plus className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-            {nodes
-              .filter((n) => !hidden(n))
-              .map((n) => {
-                const hasKid = nodes.some((x) => x.parent_id === n.id);
-                return (
-                  <div key={n.id} className={cn('group flex items-center gap-1 rounded-lg pr-1 text-xs', sel === n.id ? 'bg-blue-50' : 'hover:bg-slate-50')} style={{ paddingLeft: n.depth * 16 }}>
-                    <button
-                      type="button"
-                      className="p-1 text-slate-400 w-6"
-                      onClick={() => setShut((s) => (s.has(n.id) ? new Set(Array.from(s).filter((x) => x !== n.id)) : new Set(Array.from(s).concat(n.id))))}
-                      aria-label="Mở / đóng nhánh"
-                    >
-                      {hasKid && (shut.has(n.id) ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />)}
-                    </button>
-                    <button type="button" className="flex-1 text-left py-1.5 font-semibold text-slate-700" onClick={() => setSel(n.id)}>
-                      {n.name}
-                      {n.n_po > 0 && <span className="ml-1.5 text-[10px] text-slate-400">{n.n_po} PO</span>}
-                      {n.n_late > 0 && <span className="ml-1.5 text-[10px] text-rose-600">{n.n_late} trễ</span>}
-                    </button>
-                    {isAdmin && sel === n.id && (
-                      <span className="flex shrink-0">
-                        <button type="button" className={icon} title="Thêm nhánh con" onClick={() => setNode({ parent_id: String(n.id), name: '', tag: '' })}>
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                        <button type="button" className={icon} title="Đổi tên / chuyển nhánh" onClick={() => setNode({ id: n.id, parent_id: String(n.parent_id ?? ''), name: n.name, tag: n.tag || '' })}>
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button type="button" className={icon} title="Lên" onClick={() => run('kh_node_move', { p_id: n.id, p_dir: -1 })}>
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
-                        <button type="button" className={icon} title="Xuống" onClick={() => run('kh_node_move', { p_id: n.id, p_dir: 1 })}>
-                          <ArrowDown className="w-3.5 h-3.5" />
-                        </button>
-                        <button type="button" className={icon} title="Xóa" onClick={() => window.confirm(`Xóa nhánh “${n.name}”?`) && run('kh_node_delete', { p_id: n.id }, () => setSel(null))}>
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-          </Card>
+        <div className="grid lg:grid-cols-[250px_minmax(0,1fr)] gap-3 items-start">
+          <CayKhach
+            nodes={data.nodes}
+            customers={data.customers}
+            sel={sel}
+            onSel={setSel}
+            onOpen={setHoSo}
+            onThemNhom={(parent) => setNode({ parent_id: parent === null ? '' : String(parent), name: '', tag: '' })}
+            onThemKhach={(nodeId) => setCus({ nodeId })}
+            onSuaNhom={(n) => setNode({ id: n.id, parent_id: String(n.parent_id ?? ''), name: n.name, tag: n.tag || '' })}
+            onSuaKhach={(c) => editCus(c)}
+            onLenXuong={(id, dir) => run('kh_node_move', { p_id: id, p_dir: dir })}
+            onXoaNhom={(n) => window.confirm(`Xóa nhóm “${n.name}”?`) && run('kh_node_delete', { p_id: n.id }, () => setSel(null))}
+            onXoaKhach={(c) => window.confirm(`Xóa khách hàng “${c.name}”?`) && run('kh_delete', { p_id: c.id })}
+          />
           <div className="space-y-3 min-w-0">
-            <MaTran nodes={data.nodes} pos={pos} sel={sel} metric={metric} chon={data.can_gia && <ChiSoChon value={metric} onChange={setChiSo} />} />
+            <MaTran nodes={data.nodes} customers={data.customers} pos={pos} sel={sel} metric={metric} chon={data.can_gia && <ChiSoChon value={metric} onChange={setChiSo} />} />
             <FilterBar
               page="khach-hang"
               filters={f}
@@ -329,7 +268,7 @@ export function KhachHangView() {
           </div>
         </div>
       )}
-      {hoSo && data && po.data && (
+      {hoSo && data && po.data && data.customers.some((c) => c.id === hoSo) && (
         <KhHoSoDrawer
           khach={data.customers.find((c) => c.id === hoSo)!}
           pos={(po.data.rows || []).filter((r) => r.customer_id === hoSo)}
@@ -337,12 +276,13 @@ export function KhachHangView() {
           canGia={data.can_gia}
           onClose={() => setHoSo(null)}
           onChanged={reload}
+          onEdit={() => editCus(data.customers.find((c) => c.id === hoSo))}
         />
       )}
 
       <Modal
         open={!!node}
-        title={node?.id ? 'Sửa nhánh' : 'Thêm nhánh'}
+        title={node?.id ? 'Sửa nhóm' : 'Thêm nhóm'}
         onClose={() => setNode(null)}
         footer={
           <button
@@ -358,16 +298,16 @@ export function KhachHangView() {
         <ErrorBox message={act.error} />
         {node && (
           <>
-            <Field label="Tên nhánh" required>
+            <Field label="Tên nhóm" required>
               <input className={inputCls} value={node.name} onChange={(e) => setNode({ ...node, name: e.target.value })} />
             </Field>
-            <Field label="Thuộc nhánh">
+            <Field label="Thuộc nhóm">
               <select className={inputCls} value={node.parent_id} onChange={(e) => setNode({ ...node, parent_id: e.target.value })}>
-                <option value="">— Nhánh gốc —</option>
+                <option value="">— Nhóm gốc —</option>
                 {nodeOptions}
               </select>
             </Field>
-            <Field label="Ý nghĩa của nhánh" hint="Dùng để suy ra xuất khẩu / thị trường / miền / tập đoàn cho khách bên dưới">
+            <Field label="Ý nghĩa của nhóm" hint="Dùng để suy ra xuất khẩu / thị trường / miền / tập đoàn cho khách bên dưới">
               <select className={inputCls} value={node.tag} onChange={(e) => setNode({ ...node, tag: e.target.value })}>
                 {TAGS.map(([v, l]) => (
                   <option key={v} value={v}>
@@ -380,52 +320,17 @@ export function KhachHangView() {
         )}
       </Modal>
 
-      <Modal
-        open={!!cus}
-        title={cus?.id ? 'Sửa khách hàng' : 'Thêm khách hàng'}
-        onClose={() => setCus(null)}
-        footer={
-          <button type="button" className={btnPrimary} disabled={act.busy} onClick={() => run('kh_save', { p: { ...cus, node_id: Number(cus!.node_id) || null } }, () => setCus(null))}>
-            Lưu
-          </button>
-        }
-      >
-        <ErrorBox message={act.error} />
-        {cus && (
-          <>
-            <Field label="Thuộc nhánh" required>
-              <select className={inputCls} value={cus.node_id} onChange={(e) => setCus({ ...cus, node_id: e.target.value })}>
-                <option value="">— Chọn —</option>
-                {nodeOptions}
-              </select>
-            </Field>
-            <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={cus.is_node} onChange={(e) => setCus({ ...cus, is_node: e.target.checked })} />
-              Khách hàng chính là nhánh này (tên lấy theo nhánh, ví dụ Thaco Tải, THISO)
-            </label>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {(
-                [
-                  ['code', 'Mã khách hàng', true],
-                  ['name', 'Tên khách hàng', true],
-                  ['tax_code', 'Mã số thuế', false],
-                  ['contact', 'Người liên hệ', false],
-                  ['phone', 'Điện thoại', false],
-                  ['email', 'Email', false],
-                  ['address', 'Địa chỉ', false],
-                ] as const
-              ).map(([k, label, req]) => (
-                <Field key={k} label={label} required={req}>
-                  <input className={inputCls} value={cus[k]} disabled={k === 'name' && cus.is_node} onChange={(e) => setCus({ ...cus, [k]: e.target.value })} />
-                </Field>
-              ))}
-            </div>
-            <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={cus.active} onChange={(e) => setCus({ ...cus, active: e.target.checked })} /> Đang giao dịch
-            </label>
-          </>
-        )}
-      </Modal>
+      {cus && data && (
+        <KhForm
+          {...cus}
+          nodes={data.nodes}
+          onClose={() => setCus(null)}
+          onSaved={() => {
+            setCus(null);
+            reload();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -13,7 +13,7 @@ import { PoDetail } from './PoDetail';
 import { PoForm, today } from './PoForm';
 import { PoImport } from './PoImport';
 
-const MAC_DINH = { q: '', node_id: '', plant: '', status: '', delay: '' };
+const MAC_DINH = { q: '', node_id: '', kh: '', plant: '', status: '', delay: '' };
 const dangMo = (r: PoRow) => r.status !== 'HOAN_THANH' && r.status !== 'HUY';
 const khopTrangThai = (r: PoRow, s: string) => !s || (s === '_mo' ? dangMo(r) : s === '_khong_huy' ? r.status !== 'HUY' : r.status === s);
 
@@ -27,7 +27,7 @@ export function PoView() {
   const [imp, setImp] = useState(false);
   const act = useAction();
 
-  // Liên kết từ trang khác: ?id= mở chi tiết; ?node_id=&plant=&delay=&status= áp bộ lọc
+  // Liên kết từ trang khác: ?id= mở chi tiết; ?node_id=&kh=&plant=&delay=&status= áp bộ lọc
   useEffect(() => {
     const u = new URLSearchParams(window.location.search);
     const id = Number(u.get('id'));
@@ -46,11 +46,12 @@ export function PoView() {
       (r) =>
         (!q || `${r.po_no} ${r.customer_name} ${r.customer_code} ${r.project}`.toLowerCase().includes(q)) &&
         (!nhom || nhom.has(r.node_id)) &&
+        (!f.kh || String(r.customer_id) === f.kh) &&
         (!f.plant || r.plant === f.plant) &&
         khopTrangThai(r, f.status) &&
         (!f.delay || r.delay === f.delay)
     );
-  }, [all, f.q, f.node_id, f.plant, f.status, f.delay, tree.data]);
+  }, [all, f.q, f.node_id, f.kh, f.plant, f.status, f.delay, tree.data]);
 
   const mau = () => act.run(async () => downloadBytes(buildTemplate(await rpc<DhLists>('dh_lists')), 'mau-nhap-PO.xlsx'));
   const dem = (g: (r: PoRow) => boolean) => (all || []).filter(g).length;
@@ -181,6 +182,7 @@ export function PoView() {
         search={{ key: 'q', placeholder: 'Tìm số PO, khách, dự án…' }}
         defs={[
           { key: 'node_id', label: 'Nhóm khách', options: treeOptions(tree.data?.nodes || []) },
+          { key: 'kh', label: 'Khách hàng', options: (tree.data?.customers || []).map((c) => [String(c.id), c.name]) },
           { key: 'plant', label: 'Nhà máy', options: PLANTS.map((p) => [p, p]) },
           {
             key: 'status',

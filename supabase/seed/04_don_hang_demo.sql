@@ -1,7 +1,7 @@
 -- =====================================================================
 -- seed/04_don_hang_demo.sql · DỮ LIỆU DEMO — CHỈ chạy trên Supabase thử nghiệm. KHÔNG chạy trên máy chủ thật.
 -- Chạy SAU 0032, seed/01 và seed/02. Chạy lại an toàn: đã có PO demo thì bỏ qua. Xóa: seed/xoa_demo.sql
---   · Khách: xuất khẩu (Mỹ, Úc), trong nước (Miền Nam), 2 khách THACO (Thaco Tải, THISO).
+--   · Khách: xuất khẩu (Mỹ, Úc), trong nước (Miền Nam), PO mẫu cho 2 khách THACO có sẵn (Thaco Tải, THISO).
 --   · 5 PO: DEMO-PO-SMRM-01 (USD), DEMO-PO-KCT-01 (nhiều hạng mục, TRỄ), DEMO-PO-DOGA-01, DEMO-PO-THISO-01, DEMO-PO-UC-01.
 --     SMRM-01 và KCT-01 trùng số PO với LSX demo nên tự ghép, hạng mục nối bằng lsx_lines_write. LSX đồ gá là nguồn BLĐ (seed/02) nên không nối.
 --   · 2 BBGH: DEMO-BBGH-01 đã duyệt, DEMO-BBGH-02 chờ kiểm tra (ghi thẳng, người lập / ký là tên giả "Demo · …").
@@ -13,7 +13,7 @@ do $$
 declare a uuid; td date := public.v8_today(); k_my bigint; k_uc bigint; k_nam bigint; k_tai bigint; k_thiso bigint;
   p_smrm bigint; p_kct bigint; p_doga bigint; q bigint; n bigint; c record;
 begin
-  if not exists (select 1 from public.app_migrations m where m.version = '0032') then raise exception 'Chạy migrations đến 0032 trước'; end if;
+  if not exists (select 1 from public.app_migrations m where m.version = '0034') then raise exception 'Chạy migrations đến 0034 trước'; end if;
   if exists (select 1 from public.po where po_no like 'DEMO-%') then raise notice 'Đã có PO demo — bỏ qua'; return; end if;
   select id into a from public.profiles where role = 'admin' and not locked and not must_change_pw order by email limit 1;
   if a is null then raise exception 'Cần một quản trị viên đang hoạt động'; end if;
@@ -27,10 +27,11 @@ begin
      'code', 'DEMO-AU01', 'name', 'Southern Cross Haulage (demo)')) ->> 'id')::bigint;
   k_nam := (public.kh_save(jsonb_build_object('node_id', (select id from public.customer_node where name = 'Miền Nam'),
      'code', 'DEMO-MN01', 'name', 'Công ty Kho lạnh Phương Nam (demo)', 'tax_code', 'DEMO-0300000000')) ->> 'id')::bigint;
-  k_tai := (public.kh_save(jsonb_build_object('node_id', (select id from public.customer_node where name = 'Thaco Tải'),
-     'code', 'DEMO-TTAI', 'name', 'Thaco Tải', 'is_node', true)) ->> 'id')::bigint;
-  k_thiso := (public.kh_save(jsonb_build_object('node_id', (select id from public.customer_node where name = 'THISO'),
-     'code', 'DEMO-THISO', 'name', 'THISO', 'is_node', true)) ->> 'id')::bigint;
+  -- Thaco Tải, THISO là khách THẬT trên cây (0034): chỉ PO mẫu mang cờ demo
+  select id into k_tai from public.customer where name = 'Thaco Tải' order by id limit 1;
+  if k_tai is null then k_tai := (public.kh_save(jsonb_build_object('node_id', (select id from public.customer_node where name = 'THACO AUTO'), 'name', 'Thaco Tải')) ->> 'id')::bigint; end if;
+  select id into k_thiso from public.customer where name = 'THISO' order by id limit 1;
+  if k_thiso is null then k_thiso := (public.kh_save(jsonb_build_object('node_id', (select id from public.customer_node where name = 'Khách hàng trong hệ thống THACO'), 'name', 'THISO')) ->> 'id')::bigint; end if;
 
   p_smrm := (public.po_save(jsonb_build_object('customer_id', k_my, 'po_no', 'DEMO-PO-SMRM-01', 'po_date', (td - 20)::text, 'plant', 'TBCD',
      'project', 'Sơ mi rơ moóc sàn 40ft xuất Mỹ',

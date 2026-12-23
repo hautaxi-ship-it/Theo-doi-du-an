@@ -134,6 +134,8 @@ Màn hình Mốc 4 (`src/components/don-hang/`):
 
 **Nâng cấp giao diện phân hệ 1** (23/12/2026, migration 0033, chờ duyệt): chuẩn giao diện dùng chung `docs/chuan-giao-dien.md` (`src/components/chung`); tạm tắt Báo giá; ma trận nhóm khách × nhà máy và hồ sơ khách 360°; BBGH lưu nháp, vận chuyển, in; theo dõi giao hàng 3 chế độ xem; thêm dữ liệu demo (`seed/05`).
 
+**Sửa cây khách hàng** (23/12/2026, migration 0034, chờ duyệt): khách hàng là cấp cuối của cây; thêm khách ngay trên nhánh; cờ dữ liệu demo và nút xóa toàn bộ dữ liệu demo.
+
 **Kế hoạch, chưa làm:** áp chuẩn giao diện cho các trang Tiến độ sản xuất (`/tong-quan`, `/quet`, `/chuyen-giao`, `/lich-su`, `/bao-cao`), làm dần khi đụng tới từng trang.
 
 Chưa làm trong Mốc 4: thẻ BOM / vật tư / đề nghị mua trên chi tiết PO (thuộc phân hệ 3, 5); màn hình tạo LSX (Mốc 5).

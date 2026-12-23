@@ -16,6 +16,7 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 5 | `migrations/0024_nha_may_cong_doan.sql` → `0025_ma_lsx_chung.sql` → `0026_tai_khoan_msnv.sql` → `0027_nguon_lsx.sql` → `0028_chan_tu_duyet_de_xuat.sql` → `0029_tien_do_quet.sql` → `0030_tien_do_nhu_cu.sql` | Viết mới cho phần mềm này (Mốc 1; 0027–0028 sau Mốc 1; 0029–0030 Mốc 2) |
 | 5b | `migrations/0032_don_hang.sql` (số 0031 dành cho Mốc 3 đang tạm dừng ở nhánh `moc-3-dang-lam`) | Mốc 4 |
 | 5c | `migrations/0033_giao_dien_don_hang.sql` | Nâng cấp giao diện đơn hàng |
+| 5d | `migrations/0034_khach_hang_cay.sql` | Cây khách hàng, dữ liệu demo |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
 | 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` → `seed/05_don_hang_demo_them.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 
@@ -46,6 +47,7 @@ Thứ tự này dựa trên dòng "Chạy SAU …" ghi trong từng file: v7_1 c
 | `0026_tai_khoan_msnv` | `profiles.plant / io_title / must_change_pw`; dựng lại `is_active`, `is_admin`, `can_do`, `perm_need` để chặn khi chưa đổi mật khẩu; `my_profile`, `pw_change`; Nhân sự cơ bản `nv_list / nv_create / nv_update / nv_set_lock / nv_reset_pw` (dùng lại `admin_create_user`, `admin_reset_password`, `admin_set_lock`, `perm_put`). |
 | `0032_don_hang` | Mốc 4 Quản trị đơn hàng: cây khách hàng (`customer_node`, `customer`), `po` / `po_line` / `po_delivery`, `quote`, BBGH dùng chung (`bb_note`, loại KHACH / NOI_BO), `lsx_po_line`, trao đổi khách, hồ sơ đính kèm (bucket riêng tư `dh`), nhật ký, thông báo; quyền `po.*`, `bbgh.*` và 3 chức vụ mới; dựng lại `lsx_create` (nguồn PO phải chọn PO + hạng mục) và `perm_codes`. Bảng mới không cấp quyền đọc thẳng, chỉ qua hàm SQL. |
 | `0033_giao_dien_don_hang` | Bật / tắt phân hệ Báo giá (`sub_modules`, trigger chặn ghi báo giá khi tắt), `customer_contact`, hồ sơ khách 360° (`kh_ho_so`), BBGH lưu nháp + thông tin vận chuyển. |
+| `0034_khach_hang_cay` | Nhánh lá đứng thay khách → bản ghi khách; mã khách tự đặt; `kh_delete`; cờ `is_demo`, `demo_preview` / `demo_delete` / `demo_purge`. |
 
 Bảng `lsx_plan` (đầu LSX) có từ 0025 vì `lsx_create` cần nơi lưu mã đã cấp; Mốc 5 bổ sung cột kế hoạch cho bảng này.
 

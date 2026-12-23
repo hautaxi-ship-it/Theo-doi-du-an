@@ -20,7 +20,7 @@ This app is replacing the old "Tiến độ SX" system for all three factories. 
 - `supabase/`:
   - `nen/` holds the base schema and `migrations/` holds `0000`–`0023`, both verbatim copies. Never edit them.
   - Run order and conventions are in `supabase/README.md`.
-  - New DB changes go in `migrations/0024_*.sql` and later. `0031_quan_ly_lenh` is reserved for the paused Mốc 3 work: it is on branch `moc-3-dang-lam` (pushed; take parts from it only at milestone 5, 7 or 10) and has already run on dev. 0032 is milestone 4 (don_hang), 0033 its UI upgrade. The next free number is 0034. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
+  - New DB changes go in `migrations/0024_*.sql` and later. `0031_quan_ly_lenh` is reserved for the paused Mốc 3 work: it is on branch `moc-3-dang-lam` (pushed; take parts from it only at milestone 5, 7 or 10) and has already run on dev. 0032 is milestone 4 (don_hang), 0033 its UI upgrade, 0034 the customer tree (customers are always leaves; `is_demo` flags and `demo_purge()`, also used by `seed/xoa_demo.sql`). The next free number is 0035. Each must be re-runnable, record itself in `app_migrations`, and keep the `perm_need(...)` line in every rebuilt function.
   - `seed/` is for the dev project only.
 - The UI calls the old SQL through RPC. Key facts:
   - Login uses the MSNV (digits only) plus `@nhanvien.vn`. The suffix is internal: never show it or ask for it in the UI. Always display the MSNV with the full name.

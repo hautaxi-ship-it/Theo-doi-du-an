@@ -2,10 +2,10 @@
 
 import React, { useState } from 'react';
 import { Settings } from 'lucide-react';
-import { Card, Empty, ErrorBox, Field, Loading, Modal, PageHeader, SuccessBox, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
+import { Card, Empty, ErrorBox, Field, Loading, Modal, PageHeader, SuccessBox, btnDanger, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { KpiStrip, Skeleton } from '@/components/chung';
 import { useAuth } from '@/context/AuthContext';
-import { rpc } from '@/lib/supabase';
+import { getSupabase, rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import type { KhTree, PoRow } from '@/types';
 import { DELAY, Money, PO_STATUS, StatusBadge, flatTree, resetSubModules, td, th, useAction, useRpc, useSubModules } from './common';
@@ -35,6 +35,58 @@ interface Storage_ {
   quota: number;
   pct: number;
   warn_pct: number;
+}
+
+/** Dọn dữ liệu demo trước khi chạy thật (chỉ quản trị viên) */
+function XoaDemo({ onDone }: { onDone: () => void }) {
+  const { data, error, reload } = useRpc<{ customers: string[]; pos: string[]; notes: number; contacts: number; lsx: number }>('demo_preview');
+  const act = useAction();
+  const [xn, setXn] = useState('');
+  const [done, setDone] = useState<string | null>(null);
+  const trong = data && !data.customers.length && !data.pos.length && !data.contacts && !data.lsx && !data.notes;
+  const xoa = () =>
+    act.run(async () => {
+      const r = await rpc<{ customers: number; pos: number; notes: number; lsx: number; files: string[] }>('demo_delete', { p_confirm: xn });
+      let sot = '';
+      if (r.files.length) {
+        const x = await getSupabase().storage.from('dh').remove(r.files);
+        if (x.error) sot = ` Còn ${r.files.length} tệp chưa xóa khỏi kho: ${x.error.message}`;
+      }
+      setDone(`Đã xóa ${r.customers} khách, ${r.pos} PO, ${r.notes} BBGH, ${r.lsx} LSX demo.${sot}`);
+      setXn('');
+      await reload();
+      onDone();
+    });
+  return (
+    <div className="pt-3 border-t border-slate-100 space-y-2">
+      <div className="text-xs font-bold">Dữ liệu demo</div>
+      <ErrorBox message={error || act.error} />
+      <SuccessBox message={done} />
+      {trong && <div className="text-xs text-slate-500">Không còn dữ liệu demo.</div>}
+      {data && !trong && (
+        <>
+          <div className="text-xs text-slate-600">
+            Sẽ xóa vĩnh viễn: <b>{data.customers.length}</b> khách demo, <b>{data.pos.length}</b> PO, <b>{data.notes}</b> BBGH, <b>{data.contacts}</b> người liên hệ mẫu,{' '}
+            <b>{data.lsx}</b> LSX demo (kèm chi tiết và tiến độ). Khách hàng thật trên cây được giữ.
+          </div>
+          {(data.customers.length > 0 || data.pos.length > 0) && (
+            <div className="text-[11px] text-slate-500 max-h-24 overflow-y-auto border border-slate-200 rounded-lg p-2">
+              {data.customers.length > 0 && <div>Khách: {data.customers.join('; ')}</div>}
+              {data.pos.length > 0 && <div>PO: {data.pos.join(', ')}</div>}
+            </div>
+          )}
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label='Gõ "XOA DEMO" để xác nhận'>
+              <input className={inputCls} value={xn} onChange={(e) => setXn(e.target.value)} />
+            </Field>
+            <button type="button" className={btnDanger} disabled={act.busy || xn.trim().toUpperCase() !== 'XOA DEMO'} onClick={xoa}>
+              Xóa toàn bộ dữ liệu demo
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 function ThietLap({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
@@ -147,6 +199,7 @@ function ThietLap({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
             </tbody>
           </table>
           <div className="text-[11px] text-slate-400">Đổi quyền áp dụng cho mọi tài khoản đang giữ chức vụ đó.</div>
+          <XoaDemo onDone={onSaved} />
         </>
       )}
     </Modal>

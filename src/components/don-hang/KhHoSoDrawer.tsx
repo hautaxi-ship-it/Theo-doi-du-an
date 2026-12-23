@@ -135,6 +135,7 @@ export function KhHoSoDrawer({
   canGia,
   onClose,
   onChanged,
+  onEdit,
 }: {
   khach: Customer;
   pos: PoRow[];
@@ -142,6 +143,7 @@ export function KhHoSoDrawer({
   canGia: boolean;
   onClose: () => void;
   onChanged: () => void;
+  onEdit: () => void;
 }) {
   const { can } = useAuth();
   const canSua = can('po.t') || can('po.s');
@@ -194,8 +196,15 @@ export function KhHoSoDrawer({
             <div>Mã số thuế: {k.tax_code || '—'}</div>
             <div>{k.active ? <StatusChip tone="xong">Đang giao dịch</StatusChip> : <StatusChip tone="mo">Ngừng giao dịch</StatusChip>}</div>
             <div className="sm:col-span-2">Địa chỉ: {k.address || '—'}</div>
+            {canSua && (
+              <div className="sm:col-span-2">
+                <button type="button" className={btnSecondary} onClick={onEdit}>
+                  Sửa thông tin khách
+                </button>
+              </div>
+            )}
           </Card>
-          <LienHe customerId={k.id} canSua={canSua} onChanged={onChanged} />
+          <LienHe key={`${k.contact}|${k.phone}|${k.name}`} customerId={k.id} canSua={canSua} onChanged={onChanged} />
           <Card className="p-3">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <b className="text-xs text-slate-800">{CHI_SO[metric]} theo năm và nhà máy</b>

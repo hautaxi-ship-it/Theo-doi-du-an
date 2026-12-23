@@ -452,6 +452,7 @@ export interface Customer {
   email: string | null;
   is_node: boolean;
   active: boolean;
+  is_demo: boolean;
   created_at: string;
   attrs: KhAttrs;
   n_po: number;
@@ -640,6 +641,7 @@ export interface BbDetailData extends BbRow {
 export interface Contact {
   id?: number;
   customer_id?: number;
+  is_demo?: boolean;
   name: string;
   title: string | null;
   phone: string | null;

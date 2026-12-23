@@ -41,7 +41,9 @@ end $$;
 -- 0. Cây khách hàng khởi tạo + cây nhánh riêng để kiểm cộng theo cấp
 do $$ declare g bigint; a bigint; b bigint; k bigint; begin
   perform pg_temp.vai('QTV');
-  assert (select count(*) from public.customer_node where name in ('Thaco Tải', 'THISO', 'Thị trường Úc', 'Miền Trung', 'Thaco Nhíp', 'THADICO')) = 6, 'cây khởi tạo đủ nhánh';
+  assert (select count(*) from public.customer_node where name in ('Thị trường Úc', 'Miền Trung', 'THACO AUTO', 'THACO ID')) = 4, 'cây khởi tạo đủ nhóm';
+  assert not exists (select 1 from public.customer_node where name in ('Thaco Tải', 'THISO', 'Thaco Nhíp', 'THADICO')), 'khách không còn là nhánh';
+  assert (select count(*) from public.customer where name in ('Thaco Tải', 'THISO', 'Thaco Nhíp', 'THADICO') and not is_demo and not is_node) = 4, 'đã thành khách, không trùng';
   g := (public.kh_node_save('{"name":"TEST-GỐC"}') ->> 'id')::bigint;
   a := (public.kh_node_save(jsonb_build_object('name', 'TEST-A', 'parent_id', g)) ->> 'id')::bigint;
   b := (public.kh_node_save(jsonb_build_object('name', 'TEST-B', 'parent_id', a)) ->> 'id')::bigint;
@@ -55,7 +57,7 @@ do $$ declare g bigint; a bigint; b bigint; k bigint; begin
   perform set_config('test.k2', k::text, true);
   perform pg_temp.phai_loi(format('select public.kh_save(%L)', jsonb_build_object('node_id', b, 'code', 'TEST-K1', 'name', 'x')), 'đã có', 'trùng mã khách');
   assert (public.kh_attrs((select id from public.customer_node where name = 'Thị trường Mỹ')) ->> 'xk')::boolean, 'xuất khẩu suy từ cây';
-  assert public.kh_attrs((select id from public.customer_node where name = 'Thaco Bus')) ->> 'tap_doan' = 'THACO AUTO', 'tập đoàn suy từ cây';
+  assert public.kh_attrs((select node_id from public.customer where name = 'Thaco Bus')) ->> 'tap_doan' = 'THACO AUTO', 'tập đoàn suy từ cây';
   raise notice 'ĐẠT 0: cây khách hàng, mã khách, thuộc tính suy từ cây';
 end $$;
 
@@ -305,6 +307,30 @@ do $$ declare p1 bigint := current_setting('test.p1')::bigint; l1 bigint; d1 big
   perform pg_temp.vai('99990015');
   perform pg_temp.phai_loi(format('select public.kh_ho_so(%s)', current_setting('test.k1')), 'quyền', 'không có po.x không xem hồ sơ khách');
   raise notice 'ĐẠT 9: BBGH nháp + vận chuyển; người liên hệ; hồ sơ khách 360°';
+end $$;
+
+-- 10. Mã tự đặt, nhiều người liên hệ khi thêm khách, cờ demo, xóa dữ liệu demo
+do $$ declare a bigint := current_setting('test.a')::bigint; k jsonb; k2 jsonb; pid bigint; r jsonb; real_po int; begin
+  perform pg_temp.vai('99990011');
+  k := public.kh_save(jsonb_build_object('node_id', a, 'code', '', 'name', 'Đại Phát Ơi', 'contacts', '[{"name":"Một","phone":"1"},{"name":"Hai"}]'::jsonb));
+  k2 := public.kh_save(jsonb_build_object('node_id', a, 'name', 'Đại Phát Ơi', 'is_demo', true));
+  assert k ->> 'code' = 'DAIPHATOI' and k2 ->> 'code' = 'DAIPHATOI2' and k ->> 'contact' = 'Một' and not (k2 ->> 'is_demo')::boolean, 'mã tự đặt; không phải quản trị không đặt cờ demo';
+  perform pg_temp.phai_loi(format('select public.kh_delete(%s)', k ->> 'id'), 'quản trị', 'chỉ quản trị viên xóa khách');
+  perform pg_temp.phai_loi($q$select public.demo_preview()$q$, 'quản trị', 'chỉ quản trị viên xem dữ liệu demo');
+  perform pg_temp.phai_loi($q$select public.demo_delete('XOA DEMO')$q$, 'quản trị', 'chỉ quản trị viên xóa demo');
+  perform pg_temp.vai('QTV');
+  perform public.kh_delete((k ->> 'id')::bigint);
+  perform pg_temp.phai_loi(format('select public.kh_delete(%s)', current_setting('test.k1')), 'không xóa được', 'khách có PO không xóa');
+  perform public.kh_save(k2 || '{"is_demo": true}');
+  perform pg_temp.phai_loi($q$select public.demo_delete('xoa')$q$, 'XOA DEMO', 'phải gõ xác nhận');
+  assert public.demo_preview() -> 'customers' @> jsonb_build_array('DAIPHATOI2 · Đại Phát Ơi'), 'xem trước';
+  select count(*) into real_po from public.po p join public.customer c on c.id = p.customer_id where not p.is_demo and not c.is_demo;
+  r := public.demo_delete('xoa demo');
+  assert not exists (select 1 from public.customer where is_demo) and not exists (select 1 from public.po where is_demo)
+     and not exists (select 1 from public.customer_contact where is_demo), 'hết dữ liệu demo';
+  assert (select count(*) from public.po) = real_po, 'PO thật còn nguyên';
+  assert (select count(*) from public.customer where name in ('Thaco Tải', 'THISO', 'Thaco Bus') and not is_demo) = 3, 'khách thật còn';
+  raise notice 'ĐẠT 10: mã tự đặt, người liên hệ, cờ demo, xóa dữ liệu demo giữ nguyên dữ liệu thật';
 end $$;
 
 rollback;

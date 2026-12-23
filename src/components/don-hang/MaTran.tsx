@@ -6,11 +6,11 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { EmptyState, PlantBadge } from '@/components/chung';
 import { Card } from '@/components/common/ui';
 import { cn } from '@/lib/utils';
-import type { KhNode, PoRow } from '@/types';
+import type { Customer, KhNode, PoRow } from '@/types';
 import { PLANTS, flatTree, nodeSet } from './common';
 import { CHI_SO, ChiSo, giaTri, soGon } from './kh-chung';
 
-export function MaTran({ nodes, pos, sel, metric, chon }: { nodes: KhNode[]; pos: PoRow[]; sel: number | null; metric: ChiSo; chon: React.ReactNode }) {
+export function MaTran({ nodes, customers, pos, sel, metric, chon }: { nodes: KhNode[]; customers: Customer[]; pos: PoRow[]; sel: number | null; metric: ChiSo; chon: React.ReactNode }) {
   const [mo, setMo] = useState<Set<number>>(new Set());
   const all = flatTree(nodes);
   const byId = new Map(all.map((n) => [n.id, n]));
@@ -23,20 +23,29 @@ export function MaTran({ nodes, pos, sel, metric, chon }: { nodes: KhNode[]; pos
     for (let p = n.parent_id; p && p !== goc?.parent_id; p = byId.get(p)?.parent_id ?? null) if (!mo.has(p) && p !== goc?.id) return false;
     return true;
   });
-  const dong = hien.map((n) => {
+  const tinh = (key: string, ten: string, depth: number, link: string, rs: PoRow[], nodeId: number | null, co: boolean) => ({
+    key, ten, depth, link, nodeId, co,
+    cot: PLANTS.map((p) => giaTri(rs.filter((r) => r.plant === p), metric)),
+    tong: giaTri(rs, metric),
+  });
+  // hàng nhóm; nhóm đang mở thì hiện thêm khách trực thuộc (cấp cuối)
+  const dong = hien.flatMap((n) => {
     const ids = nodeSet(nodes, n.id);
-    const rs = pos.filter((r) => ids.has(r.node_id));
-    return { n, cot: PLANTS.map((p) => giaTri(rs.filter((r) => r.plant === p), metric)), tong: giaTri(rs, metric), co: nodes.some((x) => x.parent_id === n.id) };
+    const khach = customers.filter((c) => c.node_id === n.id);
+    const co = khach.length > 0 || nodes.some((x) => x.parent_id === n.id);
+    const hang = tinh(`n${n.id}`, n.name, n.depth, `node_id=${n.id}`, pos.filter((r) => ids.has(r.node_id)), n.id, co);
+    const con = mo.has(n.id) || n.id === goc?.id ? khach.map((c) => tinh(`k${c.id}`, c.name, n.depth + 1, `kh=${c.id}&node_id=`, pos.filter((r) => r.customer_id === c.id), null, false)) : [];
+    return [hang, ...con];
   });
   // thang màu tính trên các ô đang hiện, không tính cột Tổng
   const max = Math.max(1, ...dong.flatMap((d) => d.cot));
-  const o = (v: number, nodeId: number, plant: string, tong?: boolean) => {
+  const o = (v: number, link: string, ten: string, plant: string, tong?: boolean) => {
     const muc = tong || !v ? 0 : 0.12 + 0.73 * (v / max);
     return (
       <td key={plant || 'tong'} className="p-[1px]">
         <a
-          href={v ? `/po?node_id=${nodeId}&plant=${plant}&status=_khong_huy` : undefined}
-          title={v ? `${byId.get(nodeId)?.name} · ${plant || 'Tất cả'}: ${v.toLocaleString('vi-VN')} (${CHI_SO[metric]}) — bấm để xem PO` : undefined}
+          href={v ? `/po?${link}&plant=${plant}&status=_khong_huy` : undefined}
+          title={v ? `${ten} · ${plant || 'Tất cả'}: ${v.toLocaleString('vi-VN')} (${CHI_SO[metric]}) — bấm để xem PO` : undefined}
           className={cn('block rounded px-2 py-1.5 text-right text-xs tabular-nums', tong && 'font-bold', v ? 'hover:ring-2 hover:ring-blue-500' : 'text-slate-300')}
           style={muc ? { background: `rgb(var(--acc-600) / ${muc.toFixed(2)})`, color: muc > 0.5 ? '#fff' : undefined } : undefined}
         >
@@ -69,22 +78,22 @@ export function MaTran({ nodes, pos, sel, metric, chon }: { nodes: KhNode[]; pos
             </tr>
           </thead>
           <tbody>
-            {dong.map(({ n, cot, tong, co }) => (
-              <tr key={n.id}>
-                <td className="text-xs text-slate-800 pr-2 whitespace-nowrap" style={{ paddingLeft: (n.depth - sau) * 14 }}>
+            {dong.map((d) => (
+              <tr key={d.key}>
+                <td className="text-xs text-slate-800 pr-2 whitespace-nowrap" style={{ paddingLeft: (d.depth - sau) * 14 }}>
                   <button
                     type="button"
                     className="w-5 align-middle text-slate-400"
                     aria-label="Mở / gập nhóm"
-                    disabled={!co}
-                    onClick={() => setMo((s) => (s.has(n.id) ? new Set(Array.from(s).filter((x) => x !== n.id)) : new Set(Array.from(s).concat(n.id))))}
+                    disabled={!d.co}
+                    onClick={() => setMo((s) => (s.has(d.nodeId!) ? new Set(Array.from(s).filter((x) => x !== d.nodeId)) : new Set(Array.from(s).concat(d.nodeId!))))}
                   >
-                    {co && n.id !== goc?.id && (mo.has(n.id) ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />)}
+                    {d.co && d.nodeId !== goc?.id && (mo.has(d.nodeId!) ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />)}
                   </button>
-                  <span className={n.depth === sau ? 'font-bold' : ''}>{n.name}</span>
+                  <span className={d.nodeId === null ? 'text-slate-500' : d.depth === sau ? 'font-bold' : ''}>{d.ten}</span>
                 </td>
-                {PLANTS.map((p, i) => o(cot[i], n.id, p))}
-                {o(tong, n.id, '', true)}
+                {PLANTS.map((p, i) => o(d.cot[i], d.link, d.ten, p))}
+                {o(d.tong, d.link, d.ten, '', true)}
               </tr>
             ))}
           </tbody>

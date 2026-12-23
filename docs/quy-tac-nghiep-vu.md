@@ -385,6 +385,10 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
 - Khách hàng gắn vào một nút của cây; một nút cũng có thể chính là khách hàng (ví dụ Thaco Tải, THISO).
 - **Thông tin khách:** mã, tên, MST, địa chỉ, **nhiều người liên hệ** (tên, chức vụ, điện thoại, email); người đầu danh sách là liên hệ chính.
 - Xuất khẩu / trong nước, thị trường / miền, tập đoàn **suy ra từ vị trí trên cây**, không nhập lại.
+- **Cây gồm 2 loại mục: nhóm và khách hàng; khách hàng luôn là cấp cuối.** Mỗi khách gắn vào một nhóm. Không còn kiểu "khách chính là nhánh" (Thaco Tải, THISO… là khách hàng).
+- Mã khách để trống thì phần mềm tự đặt theo tên (bỏ dấu, chữ hoa, tối đa 12 ký tự; trùng thì thêm số).
+- Thêm / sửa khách: người có quyền lập / sửa PO. Sửa cây nhóm và xóa khách: quản trị viên. Khách đã có PO không xóa được, chỉ ngừng giao dịch.
+- **Dữ liệu demo** mang cờ `is_demo` (khách, PO, người liên hệ). Nút **"Xóa toàn bộ dữ liệu demo"** (quản trị viên, Tổng quan đơn hàng › Thiết lập) xóa khách demo cùng mọi PO, BBGH, hồ sơ của họ, PO demo đặt cho khách thật và LSX demo; khách thật được giữ.
 - Báo cáo và dashboard đơn hàng lọc, cộng theo **mọi cấp** của cây.
 - Khách trong hệ thống THACO đặt hàng bằng **PO** như khách ngoài, **không phải IO** (IO chỉ giữa THCK, NMK, TBCD).
 

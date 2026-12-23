@@ -11,7 +11,7 @@ for (const l of fs.readFileSync(path.join(__dirname, '..', '.env.local'), 'utf8'
   if (m) env[m[1]] = m[2].replace(/^(["'])(.*)\1$/, '$2');
 }
 const db = new pg.Client({ host: 'aws-1-ap-northeast-2.pooler.supabase.com', port: 5432, database: 'postgres', user: 'postgres.qnsmwytsbkoufmrpyvmd', password: env.SUPABASE_DB_PASSWORD, ssl: { rejectUnauthorized: false } });
-const USERS = [['99990021', 'khdh'], ['99990022', 'cu'], ['99990023', 'nv']];
+const USERS = [['99990021', 'khdh'], ['99990022', 'cu'], ['99990023', 'nv'], ['99990024', 'nv']];
 const PW = 'ThuNghiem@2026';
 let pass = 0, fail = 0;
 const ok = (c, t, extra = '') => { c ? pass++ : fail++; console.log(`${c ? 'ĐẠT     ' : 'KHÔNG ĐẠT'} ${t}${extra ? ' — ' + extra : ''}`); };
@@ -38,7 +38,9 @@ async function dang_nhap(ms) {
       await db.query('select public.nv_create($1::jsonb)', [JSON.stringify({ msnv: ms, full_name: 'Thử ' + ms, plant: 'TBCD', cv })]);
       await db.query('commit');
     }
+    await db.query("update public.profiles set role = 'admin' where email = '99990024@nhanvien.vn'");
     khdh = await dang_nhap('99990021');
+    const qt = await dang_nhap('99990024');
     const cu = await dang_nhap('99990022');
     const nv = await dang_nhap('99990023');
 
@@ -83,6 +85,15 @@ async function dang_nhap(ms) {
     r = await khdh.rpc('dh_file_del', { p_id: (await khdh.rpc('po_get', { p_id: po })).data.files[0].id });
     const rm = await khdh.storage.from('dh').remove([r.data?.path]);
     ok(!r.error && !rm.error && rm.data.length === 1, 'Xóa hồ sơ xóa cả tệp', r.error?.message || rm.error?.message);
+
+    // tệp mồ côi sau khi PO bị xóa (đường đi của “Xóa toàn bộ dữ liệu demo”): chỉ quản trị viên dọn được
+    const mo = `po/${po}/e2e-mo-coi-${Date.now()}.pdf`;
+    await khdh.storage.from('dh').upload(mo, pdf, { contentType: 'application/pdf' });
+    await db.query('delete from public.po where id = $1', [po]);
+    const k = await khdh.storage.from('dh').remove([mo]);
+    ok((k.data?.length || 0) === 0, 'PO đã xóa: người thường không xóa được tệp mồ côi');
+    const a = await qt.storage.from('dh').remove([mo]);
+    ok(!a.error && a.data.length === 1, 'PO đã xóa: quản trị viên dọn được tệp', a.error?.message);
   } catch (e) {
     fail++;
     console.log('LỖI DỪNG: ' + e.message);
