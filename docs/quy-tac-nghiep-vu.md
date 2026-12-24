@@ -115,7 +115,7 @@ Mỗi LSX phải có **đúng 1 trong 3 nguồn**:
 - **Nguồn 3 đi qua "Đề xuất LSX":**
   - CV KH lập Đề xuất LSX (đầu mối, dòng SP, loại L/M, tên đơn hàng, mục đích). Đề xuất **chưa có số**.
   - **TP KH của nhà máy đầu mối** duyệt thì LSX mới được phát hành và cấp số STT tại thời điểm duyệt.
-    - "TP KH" = tài khoản có chức danh duyệt IO là TP kế hoạch **và** thuộc đúng nhà máy đầu mối. Quản trị viên không được miễn.
+    - "TP KH" = tài khoản có chức danh duyệt IO là TP kế hoạch **và** thuộc đúng nhà máy đầu mối. Quản trị viên duyệt thay được khi công tắc ở mục 12.8 đang bật (0040).
   - **Người lập đề xuất không được tự duyệt đề xuất của chính mình**, kể cả khi người đó là TP KH của nhà máy đầu mối (chốt 23/12/2026, 0028).
   - TP KH từ chối thì **bắt buộc ghi lý do**; đề xuất bị từ chối **không tốn số**. Đề xuất đã duyệt / từ chối không xử lý lại.
   - Lưu người tạo, người duyệt / từ chối, thời điểm. Người tạo LSX là người lập đề xuất.
@@ -408,7 +408,7 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
   - Kiểm tra: tạm là Trưởng bộ phận cung ứng vật tư. Duyệt: tạm là TP kế hoạch nhà máy đầu mối.
   - Ai kiểm tra / duyệt cấu hình được theo chức danh trong phân quyền.
   - Từ chối ở bước nào thì ghi lý do, trả về người lập. Duyệt xong thì khóa.
-  - Người lập không tự kiểm tra / duyệt BBGH của mình.
+  - Người lập không tự kiểm tra / duyệt BBGH của mình (ngoại lệ: Quản trị viên duyệt thay, mục 12.8).
 - **Chỉ BBGH đã duyệt mới tính là đã giao.** Không cho giao vượt số lượng hạng mục còn lại của PO.
 - Dùng **chung một mô hình BBGH** với BBGH nội bộ của IO (phân hệ 4), phân biệt bằng loại "giao khách" / "giao nội bộ". Mốc 4 ký 3 bước ngay trong phần mềm; khi làm E-Sign dùng chung thì chuyển sang E-Sign.
 - Số đã làm xong ở công đoạn cuối (phân hệ Tiến độ) chỉ để **gợi ý "sẵn sàng giao"**, không tính là đã giao.
@@ -520,7 +520,8 @@ Tự xác định từ dữ liệu thật, xét từ dưới lên (điều kiệ
   - "Đang sản xuất" và "Hoàn thành" tự suy từ % quét QR (mục 6); không bấm tay.
   - LSX có trước Mốc 5 coi như đã phát hành. LSX duyệt từ Đề xuất BLĐ là đã phát hành (không duyệt hai lần).
 - **Người lập:** quyền `lsx.tao`, chỉ cho nhà máy trong phạm vi của mình (CV KH nhà máy đầu mối; Ban Kế hoạch khối thấy cả 3).
-- **Người duyệt:** TP kế hoạch của nhà máy đầu mối (chức danh TP_KH + đúng nhà máy) và có quyền `lsx.duyet`. Không tự duyệt LSX do mình lập hoặc trình. Quản trị viên không được miễn.
+- **Người duyệt:** TP kế hoạch của nhà máy đầu mối (chức danh TP_KH + đúng nhà máy) và có quyền `lsx.duyet`. Không tự duyệt LSX do mình lập hoặc trình. Ngoại lệ: Quản trị viên duyệt thay (mục 12.8).
+- **LSX Nháp / Chờ duyệt không quét được tiến độ** (0040, chặn ở máy chủ), trừ khi TP kế hoạch nhà máy đầu mối bật **"Cho phép sản xuất trước"** cho LSX đó (quyền `lsx.duyet`; bật / tắt đều ghi nhật ký; người lập không tự bật). LSX có trước Mốc 5 coi như đã phát hành.
 - Từ chối thì trả về Nháp, bắt buộc lý do.
 
 ### 12.2. Phân bổ hạng mục PO
@@ -554,3 +555,13 @@ Tự xác định từ dữ liệu thật, xét từ dưới lên (điều kiệ
 | `danhmuc.x` / `danhmuc.thoi_gian_chuan` | Xem / sửa thời gian chuẩn, năng lực | kh, ql, kt, cn / kh |
 
 Mã "xem" phải là `<nhóm>.x` vì cơ chế quyền cũ bỏ quyền của nhóm không có mã này.
+
+### 12.8. Quản trị viên duyệt thay (0040, chốt 24/12/2026)
+- Tạm thời Quản trị viên có toàn quyền ở mọi phân hệ: duyệt LSX, đề xuất, dừng / hủy / đổi hạn, cho phép sản xuất trước, kiểm tra / duyệt BBGH, **kể cả mục do chính mình lập**; sửa, hủy được BBGH nháp của người khác.
+- Mỗi lần Quản trị viên duyệt / từ chối, nhật ký và thanh duyệt ghi **"Duyệt bởi Quản trị viên – <họ tên>"**.
+- Công tắc **Thiết lập › "Quản trị viên được duyệt thay"** (mặc định BẬT). Tắt sau khi đã gán TP kế hoạch: quản trị viên chỉ còn duyệt được nếu chính mình mang chức danh đó, và không tự duyệt.
+- Kiểm tra ở máy chủ (`qtv_duyet()`).
+
+### 12.9. Phiếu yêu cầu BLĐ: tệp đính kèm
+- Tải tệp PDF / JPG / PNG / XLSX / DOCX, tối đa 10 MB, lưu ở bucket riêng tư `dh` (`lsx/<mã>/…`); vẫn giữ ô link.
+- Thêm: người có `lsx.tao` trong phạm vi nhà máy, LSX chưa hủy. Xóa: người tải lên khi LSX chưa phát hành, hoặc quản trị viên. Xem: `lsx.x` trong phạm vi nhà máy.

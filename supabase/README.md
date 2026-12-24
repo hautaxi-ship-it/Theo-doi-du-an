@@ -22,6 +22,7 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 5g | `migrations/0037_po_phap_nhan.sql` | PO "chỉ đứng pháp nhân", cách đếm PO có tham gia |
 | 5h | `migrations/0038_lsx_phap_nhan.sql` | LSX của PO "chỉ đứng pháp nhân", mã nhà máy mặc định |
 | 5i | `migrations/0039_ke_hoach_lsx.sql` | Mốc 5: kế hoạch LSX, duyệt, dừng / hủy, Gantt, cân tải |
+| 5j | `migrations/0040_duyet_sx_truoc_phieu.sql` | Quản trị viên duyệt thay, cho phép sản xuất trước, chặn quét LSX chưa phát hành, tệp phiếu |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
 | 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` → `seed/05_don_hang_demo_them.sql` → `seed/06_demo_po_vong_doi.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 
@@ -58,6 +59,7 @@ Thứ tự này dựa trên dòng "Chạy SAU …" ghi trong từng file: v7_1 c
 | `0037_po_chi_dung_phap_nhan` | `po.chi_phap_nhan`; dựng lại `po_row`, `po_write`, `po_import`, `dh_tong_quan`. |
 | `0038_lsx_po_phap_nhan` | Trigger chặn LSX trái quy tắc; `lsx_create`, `lsx_plan_list` viết lại; `po_chuoi`. |
 | `0039_ke_hoach_lsx` | Cột kế hoạch trên `lsx_plan`; bảng `lsx_dot`, `lsx_lich`, `stage_std`, `stage_cap`, `lsx_request`, `lsx_log`; quyền `lsx.*`, `danhmuc.*`; chặn phân bổ vượt và quét khi dừng. Seed demo: `seed/08`, kiểm thử: `tests/ke_hoach.sql`. |
+| `0040_duyet_sx_truoc_phieu` | `qtv_duyet()` và công tắc; cột `lsx_plan.sx_truoc`; bảng `lsx_file` + chính sách Storage; `lsx_dung_chan` chặn Nháp / Chờ duyệt. |
 
 Bảng `lsx_plan` (đầu LSX) có từ 0025 vì `lsx_create` cần nơi lưu mã đã cấp; Mốc 5 bổ sung cột kế hoạch cho bảng này.
 
