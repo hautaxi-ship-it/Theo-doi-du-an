@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { DetailDrawer, StatusChip, usePhamVi } from '@/components/chung';
 import { ErrorBox, Field, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { NhanPhapNhan, useAction } from '@/components/don-hang/common';
+import { taiTepLsx } from '@/lib/dh-files';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { DONG_SP, LOAI, NGUON } from './common';
@@ -48,6 +49,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
   const [note, setNote] = useState('');
   const [phieu, setPhieu] = useState({ req_no: '', req_approver: '', req_date: '', req_file: '' });
   const [purpose, setPurpose] = useState('');
+  const [teps, setTeps] = useState<File[]>([]);
   const [dsPo, setDsPo] = useState<PoChon[] | null>(null);
   const [po, setPo] = useState<number | ''>(poId || '');
   const [chon, setChon] = useState<Record<number, string>>({});
@@ -142,6 +144,12 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
               }),
         },
       });
+      // LSX đã tạo rồi: tệp lỗi thì báo, không tạo lại
+      if (src === 'PHIEU' && r.code) {
+        const loi: string[] = [];
+        for (const f of teps) await taiTepLsx(r.code, f).catch((e) => loi.push(`${f.name}: ${(e as Error).message}`));
+        if (loi.length) window.alert(`Đã tạo ${r.code} nhưng chưa tải được tệp (thêm lại ở trang LSX):\n${loi.join('\n')}`);
+      }
       onDone(r);
     });
 
@@ -319,6 +327,11 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
                 </Field>
               ))}
             </div>
+          )}
+          {src === 'PHIEU' && (
+            <Field label="Tệp phiếu (PDF, JPG, PNG, XLSX, DOCX, tối đa 10 MB)" hint="Tải lên khi bấm Tạo LSX. Có thể vừa gửi tệp vừa nhập link.">
+              <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.xlsx,.docx" className="block w-full text-xs" onChange={(e) => setTeps(Array.from(e.target.files || []))} />
+            </Field>
           )}
 
           {src === 'BLD' && (

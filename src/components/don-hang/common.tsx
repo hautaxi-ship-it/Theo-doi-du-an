@@ -71,13 +71,13 @@ export function bbSteps(n: BbRow): Step[] {
     {
       label: 'Kiểm tra',
       state: n.checked_name ? 'xong' : tra ? 'tu_choi' : n.status === 'CHO_KT' ? 'dang' : 'cho',
-      who: n.checked_name || (tra ? 'Trả lại' : null),
+      who: n.checked_name ? `Kiểm tra: ${n.checked_name}` : tra ? 'Trả lại' : null,
       at: n.checked_at,
     },
     {
       label: 'Duyệt',
       state: n.approved_name ? 'xong' : tra && n.checked_name ? 'tu_choi' : n.status === 'CHO_DUYET' ? 'dang' : 'cho',
-      who: n.approved_name || (tra && n.checked_name ? 'Trả lại' : null),
+      who: n.approved_name ? `Duyệt bởi ${n.approved_name}` : tra && n.checked_name ? 'Trả lại' : null,
       at: n.approved_at,
     },
   ];

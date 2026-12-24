@@ -72,7 +72,7 @@ function NguonCell({ p }: { p: LsxPlanRow }) {
     detail = (
       <>
         <div className="max-w-[260px]">{p.purpose}</div>
-        {p.approved_name && <div>TP KH duyệt: {p.approved_name}</div>}
+        {p.approved_name && <div>Duyệt bởi: {p.approved_name}</div>}
       </>
     );
   }

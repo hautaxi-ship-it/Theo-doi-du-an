@@ -36,6 +36,10 @@ export interface Lsx {
   submitted_name: string | null;
   submitted_at: string | null;
   approved_name: string | null;
+  sx_truoc: boolean;
+  sx_truoc_name: string | null;
+  sx_truoc_at: string | null;
+  can_sx_truoc: boolean;
   approved_at: string | null;
   reject_reason: string | null;
   req_no: string | null;

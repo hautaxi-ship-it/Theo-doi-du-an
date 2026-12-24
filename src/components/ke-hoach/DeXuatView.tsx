@@ -67,7 +67,7 @@ export function DeXuatView() {
       luc: d.created_at,
       duoc: d.can_duyet,
       tt: d.status,
-      ghiChu: d.reject_reason || (d.decided_name ? `Duyệt: ${d.decided_name}` : ''),
+      ghiChu: d.reject_reason || (d.decided_name ? `Duyệt bởi ${d.decided_name}` : ''),
     })),
   ].filter((v) => pv.trongPv(v.plant));
   const rows = tatCa.filter((v) => (tab === 'cho' ? v.tt === 'CHO_DUYET' : v.tt !== 'CHO_DUYET'));

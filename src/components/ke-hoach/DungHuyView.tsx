@@ -73,7 +73,7 @@ export function DungHuyView() {
           <StatusChip tone={DN_TT[d.status][1]}>{DN_TT[d.status][0]}</StatusChip>
           {d.decided_name && (
             <div className="text-[11px] text-slate-600">
-              {d.decided_name} · {fmtTime(d.decided_at!)}
+              {d.status === 'TU_CHOI' ? 'Từ chối bởi' : 'Duyệt bởi'} {d.decided_name} · {fmtTime(d.decided_at!)}
               {d.decide_note && `: ${d.decide_note}`}
             </div>
           )}

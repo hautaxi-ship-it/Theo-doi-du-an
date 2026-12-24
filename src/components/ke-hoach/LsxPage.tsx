@@ -9,6 +9,7 @@ import { ApprovalStepper, Card, EmptyState, PlantBadge, ProgressBar, Skeleton, S
 import { ErrorBox, Field, Modal, PageHeader, btnDanger, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { fmtTime, td, th, useAction, useRpc } from '@/components/don-hang/common';
 import { useAuth } from '@/context/AuthContext';
+import { moTep, taiTepLsx, xoaTepLsx } from '@/lib/dh-files';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { CanhBao, DN, DN_TT, HopLyDo, LOAI, LoaiDn, Lsx, DeNghi, NGUON, TtChip } from './common';
@@ -49,6 +50,8 @@ interface ChiTiet {
   log: { action: string; detail: string | null; by_name: string; at: string }[];
   lien_quan: { code: string; kind: string; status: string }[];
   quyen: { tao: boolean; dieu_do: boolean };
+  files: { id: number; path: string; name: string; size: number; at: string; by_name: string; xoa: boolean }[];
+  them_file: boolean;
 }
 type Tab = 'tt' | 'po' | 'dot' | 'lich' | 'td' | 'io' | 'nk';
 
@@ -56,7 +59,7 @@ function buoc(x: Lsx): Step[] {
   const trinh = x.duyet !== 'NHAP';
   return [
     { label: 'Lập (nháp)', state: trinh ? 'xong' : x.reject_reason ? 'tu_choi' : 'dang', who: x.created_name, at: x.created_at },
-    { label: 'TP kế hoạch duyệt', state: x.duyet === 'PHAT_HANH' ? 'xong' : x.duyet === 'CHO_DUYET' ? 'dang' : 'cho', who: x.approved_name, at: x.approved_at },
+    { label: 'TP kế hoạch duyệt', state: x.duyet === 'PHAT_HANH' ? 'xong' : x.duyet === 'CHO_DUYET' ? 'dang' : 'cho', who: x.approved_name ? `Duyệt bởi ${x.approved_name}` : null, at: x.approved_at },
     { label: 'Sản xuất', state: x.tt === 'HOAN_THANH' ? 'xong' : x.tt === 'DANG_SX' ? 'dang' : x.tt === 'DUNG' || x.tt === 'HUY' ? 'tu_choi' : 'cho', who: x.tt === 'DUNG' ? 'Đang dừng' : x.tt === 'HUY' ? 'Đã hủy' : null },
     { label: 'Hoàn thành', state: x.tt === 'HOAN_THANH' ? 'xong' : 'cho' },
   ];
@@ -118,6 +121,20 @@ export function LsxPage({ code }: { code: string }) {
                 </button>
               </>
             )}
+            {x.can_sx_truoc && (
+              <button
+                type="button"
+                className={btnSecondary}
+                disabled={act.busy}
+                title="Cho quét tiến độ khi LSX chưa phát hành"
+                onClick={() => {
+                  if (window.confirm(x.sx_truoc ? `Bỏ cho phép sản xuất trước với ${x.code}?` : `Cho phép sản xuất trước ${x.code}? Xưởng quét được tiến độ dù LSX chưa phát hành.`))
+                    goi('lsx_sx_truoc', { p_code: x.code, p_on: !x.sx_truoc });
+                }}
+              >
+                {x.sx_truoc ? 'Bỏ sản xuất trước' : 'Cho phép sản xuất trước'}
+              </button>
+            )}
             {x.kind === 'M' && !x.co_l && x.status !== 'HUY' && coTao && (
               <button type="button" className={btnSecondary} onClick={() => setChuyen(true)}>
                 Chuyển thành lệnh L
@@ -149,11 +166,17 @@ export function LsxPage({ code }: { code: string }) {
           <TtChip tt={x.tt} />
           <CanhBao x={x} />
           {x.cho_io && <StatusChip tone="cam">Chờ IO từ {x.cho_io}</StatusChip>}
+          {x.sx_truoc && x.duyet !== 'PHAT_HANH' && <StatusChip tone="xanh">Cho sản xuất trước</StatusChip>}
           <span className="text-xs text-slate-600">
             {LOAI[x.kind]} · SL {fmtNum(x.qty, 2)} · {fmtDate(x.start_date)} – {fmtDate(x.due_date)}
           </span>
         </div>
         <ApprovalStepper steps={buoc(x)} />
+        {x.sx_truoc && x.duyet !== 'PHAT_HANH' && (
+          <div className="mt-2 text-xs text-slate-700">
+            Cho phép sản xuất trước bởi <b>{x.sx_truoc_name}</b> · {fmtTime(x.sx_truoc_at!)}
+          </div>
+        )}
         {x.duyet === 'NHAP' && x.reject_reason && <div className="mt-2 text-xs text-rose-700 font-semibold">Bị trả lại: {x.reject_reason}</div>}
         {choDn.map((d) => (
           <div key={d.id} className="mt-2 text-xs bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
@@ -196,7 +219,7 @@ export function LsxPage({ code }: { code: string }) {
                       ['Số phiếu', x.req_no || '—'],
                       ['Người duyệt BLĐ', `${x.req_approver || '—'} · ${fmtDate(x.req_date)}`],
                       [
-                        'File phiếu',
+                        'Link phiếu',
                         x.req_file && /^https?:\/\//.test(x.req_file) ? (
                           <a className="text-blue-700 hover:underline break-all" href={x.req_file} target="_blank" rel="noopener noreferrer">
                             Mở link
@@ -220,6 +243,53 @@ export function LsxPage({ code }: { code: string }) {
               </React.Fragment>
             ))}
           </dl>
+          {x.src === 'PHIEU' && (
+            <div className="mt-3 pt-3 border-t border-slate-100 text-xs">
+              <div className="font-bold text-slate-800 mb-1">Tệp phiếu yêu cầu</div>
+              {!data.files.length && <div className="text-slate-600">Chưa có tệp.</div>}
+              <ul>
+                {data.files.map((f) => (
+                  <li key={f.id} className="flex items-center gap-2 py-1 border-b border-slate-100">
+                    <button
+                      type="button"
+                      className="font-semibold text-blue-700 hover:underline text-left break-all"
+                      onClick={() => act.run(() => moTep(f.path, 'lsx_file_cfg'))}
+                    >
+                      {f.name}
+                    </button>
+                    <span className="text-slate-500 whitespace-nowrap">
+                      {fmtNum(Math.max(1, f.size / 1024))} KB · {f.by_name}
+                    </span>
+                    {f.xoa && (
+                      <button
+                        type="button"
+                        className="ml-auto p-1 text-slate-500 hover:text-rose-600"
+                        title={`Xóa ${f.name}`}
+                        onClick={() => window.confirm(`Xóa tệp ${f.name}?`) && act.run(() => xoaTepLsx(f.id)).then(() => reload())}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {data.them_file && (
+                <label className="inline-block mt-2">
+                  <span className="text-slate-600 mr-2">Thêm tệp (tối đa 10 MB):</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,.xlsx,.docx"
+                    disabled={act.busy}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (f) act.run(() => taiTepLsx(x.code, f)).then(() => reload());
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+          )}
           {data.lien_quan.length > 0 && (
             <div className="mt-3 pt-3 border-t border-slate-100 text-xs">
               <span className="text-slate-500">LSX liên quan: </span>
@@ -396,6 +466,10 @@ const VIEC: Record<string, string> = {
   XEP_LICH: 'Xếp lịch',
   KEO_LICH: 'Sửa lịch',
   CHUYEN_L: 'Chuyển thành lệnh L',
+  SX_TRUOC: 'Cho phép sản xuất trước',
+  BO_SX_TRUOC: 'Bỏ cho phép sản xuất trước',
+  THEM_TEP: 'Thêm tệp phiếu',
+  XOA_TEP: 'Xóa tệp phiếu',
 };
 function tenViec(a: string) {
   if (VIEC[a]) return VIEC[a];

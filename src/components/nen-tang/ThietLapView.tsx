@@ -1,19 +1,46 @@
 'use client';
 
-// Nền tảng › Thiết lập (chỉ quản trị viên). Hiện có: dung lượng hồ sơ đính kèm.
+// Nền tảng › Thiết lập (chỉ quản trị viên): quản trị viên duyệt thay, dung lượng hồ sơ đính kèm.
 import React from 'react';
 import { PageHeader, Skeleton } from '@/components/chung';
 import { Card, ErrorBox, fmtNum } from '@/components/common/ui';
-import { useRpc } from '@/components/don-hang/common';
+import { useAction, useRpc } from '@/components/don-hang/common';
+import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 
 export function ThietLapView() {
   const { data, error } = useRpc<{ used: number; quota: number; pct: number; warn_pct: number }>('dh_storage');
   const day = !!data && data.pct >= data.warn_pct;
+  const qtv = useRpc<boolean>('qtv_duyet_get');
+  const act = useAction();
   return (
     <div className="max-w-3xl">
       <PageHeader title="Thiết lập" subtitle="Cấu hình chung của phần mềm." />
-      <ErrorBox message={error} />
+      <ErrorBox message={error || qtv.error || act.error} />
+      {qtv.data !== null && qtv.data !== undefined && (
+        <Card className="p-3 mb-3">
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              role="switch"
+              className="mt-0.5 w-4 h-4"
+              checked={qtv.data}
+              disabled={act.busy}
+              onChange={(e) => {
+                const on = e.target.checked;
+                act.run(() => rpc('qtv_duyet_put', { p_on: on })).then(() => qtv.reload());
+              }}
+            />
+            <span className="text-xs">
+              <span className="block font-bold text-slate-800">Quản trị viên được duyệt thay</span>
+              <span className="block text-slate-600 mt-0.5">
+                Bật: quản trị viên duyệt được LSX, dừng / hủy / đổi hạn, cho phép sản xuất trước, BBGH, kể cả mục do mình lập; nhật ký ghi “Duyệt bởi Quản trị viên”. Tắt khi đã gán TP kế
+                hoạch cho các nhà máy.
+              </span>
+            </span>
+          </label>
+        </Card>
+      )}
       {!data && !error && <Skeleton />}
       {data && (
         <Card className={cn('p-3', day && 'border-amber-200 bg-amber-50')}>
