@@ -294,3 +294,6 @@ export const NhanPhapNhan = () => (
     Chỉ đứng pháp nhân
   </span>
 );
+
+/** LSX của PO "chỉ đứng pháp nhân": chờ IO trọn gói của nhà máy pháp nhân (tới khi có phân hệ IO) */
+export const NhanChoIo = ({ tu }: { tu: string }) => <StatusChip tone="cam">Chờ IO từ {tu}</StatusChip>;

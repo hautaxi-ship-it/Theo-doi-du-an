@@ -146,4 +146,6 @@ Chưa làm trong Mốc 4: thẻ BOM / vật tư / đề nghị mua trên chi ti�
 
 **PO "chỉ đứng pháp nhân"** (24/12/2026, migration 0037, chờ duyệt): trường mới ở form PO, nhập Excel và file mẫu; nhãn ở danh sách và chi tiết; "PO có tham gia" tính cả PO chủ trì chưa có LSX, trừ PO chỉ đứng pháp nhân.
 
+**LSX của PO "chỉ đứng pháp nhân"** (24/12/2026, migration 0038, chờ duyệt): chặn LSX mang mã nhà máy pháp nhân, nhãn "Chờ IO", chuỗi PO → IO → LSX → IO ở chi tiết PO. Form Tạo LSX (mốc 5) và IO chưa làm.
+
 Chưa áp (làm dần): Báo cáo tiến độ, Quét, Chuyển giao, Lịch sử mới chỉ lọc theo công đoạn như cũ (Báo cáo tiến độ đã chặn nhà máy ngoài phạm vi ở máy chủ nhưng chưa có thanh phạm vi và chưa tách sheet).

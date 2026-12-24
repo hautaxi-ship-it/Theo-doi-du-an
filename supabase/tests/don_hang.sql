@@ -506,7 +506,7 @@ begin
 
   perform pg_temp.vai('QTV');
   select id into l from public.po_line where po_id = pid;
-  c := public.lsx_create(jsonb_build_object('plant', 'TBCD', 'line', 'SMRM', 'kind', 'L', 'lines', jsonb_build_array(jsonb_build_object('line_id', l, 'qty', 3)))) ->> 'code';
+  c := public.lsx_create(jsonb_build_object('plant', 'THCK', 'line', 'SMRM', 'kind', 'L', 'lines', jsonb_build_array(jsonb_build_object('line_id', l, 'qty', 3)))) ->> 'code';
   insert into public.items (lsx, po, item_no, part_code, part_name, qty_required, qty_per_product, steps, order_name)
     values (c, 'TEST-PN', '1', 'TEST-PN-CT', 'Chi tiết', 3, 1, '["Cắt Laser THCK","Kho NMK"]', 'thử');
   perform pg_temp.vai('99990017');
@@ -550,6 +550,42 @@ begin
   assert (r ->> 'saved_po')::int = 2 and r -> 'errors' ? '4', 'nhập Excel: ' || r::text;
   assert (select chi_phap_nhan from public.po where po_no = 'TEST-PN-X') and not (select chi_phap_nhan from public.po where po_no = 'TEST-PN-0'), 'cờ theo file';
   raise notice 'ĐẠT 12c: PO có tham gia = chủ trì (kể cả chưa LSX) trừ chỉ đứng pháp nhân, cộng PO có công đoạn; trường mới ở sửa PO và Excel';
+end $$;
+
+-- 12d. LSX của PO "chỉ đứng pháp nhân" và mã nhà máy mặc định (0038)
+do $$
+declare ca bigint := current_setting('test.k1')::bigint; pid bigint; p2 bigint; l1 bigint; l2 bigint; c text; c2 text; j jsonb; k text := 'TEST-PN2';
+begin
+  perform pg_temp.vai('QTV');
+  pid := (public.po_save(jsonb_build_object('customer_id', ca, 'po_no', k, 'po_date', '2020-04-01', 'plant', 'TBCD', 'chi_phap_nhan', true,
+           'lines', jsonb_build_array(jsonb_build_object('name', 'HM1', 'qty', 5, 'unit', 'cái', 'due', '2030-01-01'),
+                                      jsonb_build_object('name', 'HM2', 'qty', 5, 'unit', 'cái', 'due', '2030-01-01')))) ->> 'id')::bigint;
+  select id into l1 from public.po_line where po_id = pid and name = 'HM1';
+  select id into l2 from public.po_line where po_id = pid and name = 'HM2';
+  j := jsonb_build_object('line', 'SMRM', 'kind', 'L', 'lines', jsonb_build_array(jsonb_build_object('line_id', l1, 'qty', 5)));
+  perform pg_temp.phai_loi(format('select public.lsx_create(%L::jsonb)', j), 'chọn nhà máy sản xuất', 'bắt buộc chọn nhà máy sản xuất');
+  perform pg_temp.phai_loi(format('select public.lsx_create(%L::jsonb)', j || '{"plant":"TBCD"}'), 'chỉ đứng pháp nhân', 'không mở LSX ở nhà máy pháp nhân');
+  c := public.lsx_create(j || '{"plant":"THCK"}') ->> 'code';
+  assert c like 'THCK-%', 'LSX mang mã nhà máy sản xuất: ' || c;
+  perform pg_temp.phai_loi(format('select public.lsx_create(%L::jsonb)', j || '{"plant":"NMK"}'), 'một nhà máy sản xuất chính', 'một hạng mục không chia 2 nhà máy');
+  -- ngoại lệ: hạng mục tách bạch thì nhà máy khác mở LSX riêng
+  c2 := public.lsx_create(jsonb_build_object('plant', 'NMK', 'line', 'SMRM', 'kind', 'L', 'lines', jsonb_build_array(jsonb_build_object('line_id', l2, 'qty', 5)))) ->> 'code';
+  assert c2 like 'NMK-%', 'hạng mục riêng, LSX riêng';
+  insert into public.items (lsx, po, item_no, part_code, part_name, qty_required, qty_per_product, steps, order_name)
+    values (c, k, '1', 'TEST-PN2-CT', 'Chi tiết', 5, 1, '["Cắt Laser THCK","Kho NMK"]', 'thử');
+  j := public.po_chuoi(pid);
+  assert jsonb_array_length(j) = 2 and j -> 0 -> 'co' = '["NMK"]'::jsonb and j -> 1 -> 'co' = '[]'::jsonb, 'chuỗi IO theo LSX: ' || j::text;
+  assert (select z ->> 'cho_io' from jsonb_array_elements(public.lsx_plan_list(c)) z limit 1) = 'TBCD', 'LSX chờ IO từ TBCD';
+
+  -- PO thường: không chọn nhà máy thì LSX mang mã nhà máy chủ trì; không đánh dấu được khi đã có LSX mang mã đó
+  p2 := (public.po_save(jsonb_build_object('customer_id', ca, 'po_no', 'TEST-PN3', 'po_date', '2020-04-01', 'plant', 'NMK',
+           'lines', jsonb_build_array(jsonb_build_object('name', 'A', 'qty', 1, 'unit', 'cái', 'due', '2030-01-01')))) ->> 'id')::bigint;
+  select id into l1 from public.po_line where po_id = p2;
+  c := public.lsx_create(jsonb_build_object('line', 'SMRM', 'kind', 'L', 'lines', jsonb_build_array(jsonb_build_object('line_id', l1, 'qty', 1)))) ->> 'code';
+  assert c like 'NMK-%', 'mặc định mã nhà máy chủ trì: ' || c;
+  assert (select z ->> 'cho_io' from jsonb_array_elements(public.lsx_plan_list(c)) z limit 1) is null, 'PO thường không chờ IO';
+  perform pg_temp.phai_loi(format('update public.po set chi_phap_nhan = true where id = %s', p2), 'đã có LSX', 'không đánh dấu khi LSX mang mã đầu mối');
+  raise notice 'ĐẠT 12d: PO chỉ đứng pháp nhân: LSX ở nhà máy sản xuất, mỗi hạng mục một nhà máy, chuỗi IO, mã mặc định';
 end $$;
 
 -- 10. Mã tự đặt, nhiều người liên hệ khi thêm khách, cờ demo, xóa dữ liệu demo

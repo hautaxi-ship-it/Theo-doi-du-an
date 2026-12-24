@@ -92,6 +92,8 @@ export interface CatView {
 /** lsx_plan_list() */
 export interface LsxPlanRow {
   code: string;
+  /** nhà máy pháp nhân mà LSX đang chờ IO (PO chỉ đứng pháp nhân) */
+  cho_io?: string | null;
   yyyymm: string;
   seq: number;
   plant: string;

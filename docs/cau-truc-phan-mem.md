@@ -210,8 +210,13 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   - Số đã giao lấy từ chuyển giao và BBGH (phân hệ 6 và 4).
   - Giá thành (phân hệ 10) đọc đơn giá IO.
 
-- **Câu hỏi chờ chốt:**
-  - PO "chỉ đứng pháp nhân, không sản xuất" (quy tắc mục 10.18): nhà máy sản xuất có thể cần lập **IO gia công trọn gói** cho nhà máy đầu mối để xuất hóa đơn nội bộ. Chưa chốt: có bắt buộc không, ai lập, giá lấy theo đâu.
+- **Luồng PO "chỉ đứng pháp nhân" (đã chốt 24/12/2026, quy tắc mục 10.19; làm khi xây IO):**
+  1. IO trọn gói: nhà máy pháp nhân đặt một nhà máy sản xuất chính → LSX mang mã nhà máy sản xuất, gắn PO + hạng mục + IO.
+  2. IO gia công: nhà máy sản xuất chính đặt nhà máy cùng làm (không mở LSX riêng).
+  3. Ngoại lệ hạng mục tách bạch: nhiều IO trọn gói, mỗi nhà máy sản xuất một LSX.
+  4. LSX phải gắn IO trọn gói đã duyệt mới phát hành; TP KH nhà máy sản xuất "cho phép sản xuất trước" (lý do, nhật ký).
+- **Form Tạo LSX (mốc 5):** PO loại này bắt buộc chọn nhà máy sản xuất, không chọn được nhà máy pháp nhân; PO khác mặc định mã nhà máy chủ trì. Người lập LSX ở nhà máy sản xuất phải chọn được hạng mục của PO dù không xem được PO đó (chưa chốt cách mở phạm vi).
+- **Câu hỏi chờ chốt:** đơn giá IO trọn gói lấy theo đâu.
 
 ### 5. Kho vật tư
 

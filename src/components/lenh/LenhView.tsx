@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { rpc } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
+import { NhanChoIo } from '@/components/don-hang/common';
 import {
   DataPage,
   DataRow,
@@ -241,7 +242,14 @@ export function LenhView() {
                 const sel = f.lsx.includes(p.code);
                 return (
                   <tr key={p.code} onClick={() => toggleLsx(p.code)} className={cn('cursor-pointer hover:bg-blue-50/40', sel && 'bg-blue-50')}>
-                    <td className={cn(td, 'font-mono font-bold text-slate-900 whitespace-nowrap')}>{p.code}</td>
+                    <td className={cn(td, 'font-mono font-bold text-slate-900 whitespace-nowrap')}>
+                    {p.code}
+                    {p.cho_io && (
+                      <div className="font-sans mt-0.5">
+                        <NhanChoIo tu={p.cho_io} />
+                      </div>
+                    )}
+                  </td>
                     <td className={td}>
                       <Badge className={KIND_CLS[p.kind]}>{LSX_KIND_LABEL[p.kind]}</Badge>
                     </td>

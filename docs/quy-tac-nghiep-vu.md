@@ -479,6 +479,16 @@ Tự xác định từ dữ liệu thật, xét từ dưới lên (điều kiệ
 - PO được đánh dấu hiện nhãn "Chỉ đứng pháp nhân" ở danh sách và chi tiết PO; thẻ "Chuỗi 3 nhà máy tham gia" ghi rõ, ví dụ "TBCD: chỉ đứng pháp nhân, không sản xuất".
 - Ảnh hưởng tới số đếm: xem mục 11.2.
 
+### 10.19. LSX và IO của PO "chỉ đứng pháp nhân" (chốt 24/12/2026, migration 0038)
+- **Luồng chuẩn:** nhà máy pháp nhân (ví dụ TBCD) lập **IO trọn gói** đặt **một** nhà máy sản xuất chính (THCK hoặc NMK). LSX phát sinh tại nhà máy sản xuất chính, mang mã nhà máy đó (ví dụ `THCK-LKPT-202612-0008-L`), gắn với PO gốc + hạng mục PO + IO.
+- Nhà máy cùng làm khác (ví dụ NMK) **không mở LSX riêng**: làm công đoạn của mình trong LSX đó và nhận **IO gia công** từ nhà máy sản xuất chính.
+- **Ngoại lệ:** PO có nhiều hạng mục tách bạch, mỗi hạng mục do một nhà máy làm trọn → nhà máy pháp nhân đặt nhiều IO, mỗi nhà máy sản xuất mở LSX riêng cho hạng mục của mình (mỗi LSX vẫn chỉ gồm hạng mục của cùng 1 PO).
+- **Máy chủ chặn:** LSX của PO này không được mang mã nhà máy pháp nhân (bắt buộc chọn nhà máy sản xuất); một hạng mục không nằm trong LSX của hai nhà máy (trừ lệnh F); không đánh dấu được PO đã có LSX trái quy tắc.
+- **Trước khi có phân hệ IO:** LSX hiện nhãn "Chờ IO từ <nhà máy pháp nhân>".
+- **Khi có phân hệ IO:** LSX loại này phải gắn IO **đã duyệt** mới được phát hành; TP KH nhà máy sản xuất có quyền **"cho phép sản xuất trước"** (bắt buộc ghi lý do, có nhật ký).
+- **Số liệu:** PO, giá trị, giao khách tính cho nhà máy pháp nhân; LSX, tiến độ sản xuất tính cho nhà máy sản xuất.
+- **PO khác:** LSX mặc định mang mã nhà máy chủ trì PO.
+
 ## 11. Khối chung, số liệu tách theo nhà máy (bắt buộc cho mọi phân hệ; chốt 23/12/2026, migration 0036)
 
 ### 11.1. Phạm vi xem

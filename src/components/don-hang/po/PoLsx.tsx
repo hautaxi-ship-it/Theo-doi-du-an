@@ -9,7 +9,7 @@ import { LSX_KIND_LABEL, LSX_SRC_LABEL } from '@/types';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import type { PoDetailData } from '@/types';
-import { mauPct, td, th, useAction, useRpc } from '../common';
+import { NhanChoIo, mauPct, td, th, useAction, useRpc } from '../common';
 
 export function PoLsx({ po, onChanged }: { po: PoDetailData; onChanged: () => void }) {
   const { can } = useAuth();
@@ -75,6 +75,7 @@ export function PoLsx({ po, onChanged }: { po: PoDetailData; onChanged: () => vo
                       {x.code}
                     </a>
                     <div className="text-[11px] text-slate-400">{x.order_name}</div>
+                    {po.chi_phap_nhan && x.kind !== 'F' && x.status !== 'HUY' && <NhanChoIo tu={po.plant} />}
                   </td>
                   <td className={td}>{LSX_KIND_LABEL[x.kind] || x.kind}</td>
                   <td className={td}>{LSX_SRC_LABEL[x.src as keyof typeof LSX_SRC_LABEL] || x.src}</td>
