@@ -512,3 +512,45 @@ Tự xác định từ dữ liệu thật, xét từ dưới lên (điều kiệ
 - Số tại mốc (PO mở, giá trị, trễ, còn phải giao, BBGH chờ, bất cập mở) dựng lại theo ngày nhận PO, ngày giao của BBGH đã duyệt, ngày lập / đóng chứng từ. **Nguy cơ trễ** chỉ có cho hôm nay (không dựng lại được tiến độ quá khứ).
 - Giao đúng hạn %: các đợt giao đủ có ngày giao trong kỳ.
 - Bảng so sánh chỉ tô tốt / kém ở chỉ số hiệu quả (trễ, nguy cơ, đúng hạn, BBGH chờ, bất cập); số quy mô (số PO, giá trị, số lượng) không tô.
+
+## 12. Kế hoạch & lệnh sản xuất (Mốc 5, migration 0039)
+
+### 12.1. Trạng thái và duyệt
+- Luồng: **Nháp → Chờ duyệt → Đã phát hành → Đang sản xuất → Hoàn thành**; nhánh **Dừng** (tiếp tục được) và **Hủy**.
+  - "Đang sản xuất" và "Hoàn thành" tự suy từ % quét QR (mục 6); không bấm tay.
+  - LSX có trước Mốc 5 coi như đã phát hành. LSX duyệt từ Đề xuất BLĐ là đã phát hành (không duyệt hai lần).
+- **Người lập:** quyền `lsx.tao`, chỉ cho nhà máy trong phạm vi của mình (CV KH nhà máy đầu mối; Ban Kế hoạch khối thấy cả 3).
+- **Người duyệt:** TP kế hoạch của nhà máy đầu mối (chức danh TP_KH + đúng nhà máy) và có quyền `lsx.duyet`. Không tự duyệt LSX do mình lập hoặc trình. Quản trị viên không được miễn.
+- Từ chối thì trả về Nháp, bắt buộc lý do.
+
+### 12.2. Phân bổ hạng mục PO
+- LSX ↔ hạng mục PO là nhiều – nhiều; một LSX chỉ gồm hạng mục của một PO.
+- Tổng phân bổ của một hạng mục (mọi LSX chưa hủy, trừ lệnh F) **không được vượt** số lượng hạng mục — máy chủ chặn (trước 0039 chỉ cảnh báo).
+- **PO "chỉ đứng pháp nhân":** người lập LSX của nhà máy sản xuất chính (THCK / NMK) thấy số PO, khách hàng, hạng mục (tên, số lượng, hạn giao), **không thấy giá tiền** — hàm `lsx_po_chon` không trả giá, bảng không cấp quyền đọc thẳng.
+
+### 12.3. Kế hoạch, đợt, lịch công đoạn
+- Số lượng, ngày bắt đầu, hạn hoàn thành; đợt sản xuất (không bắt buộc) — có chia đợt thì tổng các đợt = số lượng LSX.
+- **Lùi lịch:** từ hạn hoàn thành lùi từng công đoạn (từ công đoạn cuối): số ngày = giờ chuẩn × số lượng ÷ (năng lực tuần ÷ 6), tối thiểu 1 ngày; chưa có năng lực thì tính 8 giờ/ngày; cộng ngày chờ chuyển; bỏ Chủ nhật. Sửa tay được.
+- **Cân tải:** giờ công = số lượng LSX × giờ chuẩn (theo công đoạn + dòng sản phẩm), rải đều các ngày làm việc của công đoạn; chỉ tính LSX đã phát hành, đang chạy, chưa hoàn thành. > 100% đỏ, 85–100% vàng.
+
+### 12.4. Gantt và đề nghị thay đổi
+- Kéo thanh (quyền `lsx.dieu_do`): không đẩy trễ hạn giao PO thì lưu luôn và ghi nhật ký; trễ thì tạo **đề nghị đổi hạn** chờ TP KH duyệt (thanh nét đứt).
+- Dừng / tiếp tục / hủy: CV KH đề nghị (lý do bắt buộc) → TP KH duyệt; không tự duyệt.
+- LSX **đang dừng hoặc đã hủy** không ghi được tiến độ (chặn khi ghi vào bảng `progress`: quét, xác nhận chuyển giao), báo "LSX … đang dừng, không ghi được tiến độ". Hủy không xóa tiến độ đã có.
+
+### 12.5. Lệnh mẫu → lệnh loạt
+- "Chuyển thành lệnh L" (một lần cho mỗi lệnh M): cấp mã mới, `origin_code` = lệnh M, chép chi tiết / công đoạn thành bản riêng; lệnh L bắt đầu ở Nháp, vẫn phải duyệt.
+
+### 12.6. Cảnh báo trễ
+- Cùng ngưỡng như PO (`delay_rules`: 7 ngày / 80% / 15 điểm), tính từ % quét thực tế so với lịch bắt đầu – hạn.
+
+### 12.7. Quyền
+| Mã | Nội dung | Mặc định |
+|---|---|---|
+| `lsx.x` | Xem (tên trong đề bài: lsx.xem) | kh, ql, khdh, kt, cn |
+| `lsx.tao` | Tạo, sửa nháp, đề nghị dừng / hủy | kh |
+| `lsx.duyet` | Duyệt (kèm điều kiện TP KH) | kh, ql |
+| `lsx.dieu_do` | Kéo Gantt, sửa lịch | kh |
+| `danhmuc.x` / `danhmuc.thoi_gian_chuan` | Xem / sửa thời gian chuẩn, năng lực | kh, ql, kt, cn / kh |
+
+Mã "xem" phải là `<nhóm>.x` vì cơ chế quyền cũ bỏ quyền của nhóm không có mã này.

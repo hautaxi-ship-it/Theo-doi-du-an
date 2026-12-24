@@ -149,3 +149,9 @@ Chưa làm trong Mốc 4: thẻ BOM / vật tư / đề nghị mua trên chi ti�
 **LSX của PO "chỉ đứng pháp nhân"** (24/12/2026, migration 0038, chờ duyệt): chặn LSX mang mã nhà máy pháp nhân, nhãn "Chờ IO", chuỗi PO → IO → LSX → IO ở chi tiết PO. Form Tạo LSX (mốc 5) và IO chưa làm.
 
 Chưa áp (làm dần): Báo cáo tiến độ, Quét, Chuyển giao, Lịch sử mới chỉ lọc theo công đoạn như cũ (Báo cáo tiến độ đã chặn nhà máy ngoài phạm vi ở máy chủ nhưng chưa có thanh phạm vi và chưa tách sheet).
+
+## Mốc 5 (Kế hoạch & lệnh sản xuất), 24/12/2026
+
+- Đã làm: Tổng quan kế hoạch, Lệnh sản xuất (tạo 3 nguồn, chi tiết), Đề xuất chờ duyệt, Dừng / tiếp tục / hủy, Gantt, Cân tải, Cảnh báo trễ, Thời gian chuẩn & năng lực (quy tắc: mục 12).
+- Không dùng lại mã nhánh `moc-3-dang-lam` cho phần tạo LSX (form cũ không có 3 nguồn / duyệt); Gantt viết mới vì `giao-dien-cu/MOGanttChart` gắn với dữ liệu Firebase. Đọc BOM, nhãn QR, báo hủy chi tiết vẫn để Mốc 7 / 10.
+- Còn để sau: IO (nhãn "Chờ IO", gắn IO trước khi phát hành, quyền "Cho phép sản xuất trước"); tải file phiếu yêu cầu (hiện nhập link).

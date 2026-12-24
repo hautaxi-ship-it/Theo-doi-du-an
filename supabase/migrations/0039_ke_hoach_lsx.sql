@@ -784,6 +784,24 @@ begin
                   where q.status = 'CHO_DUYET' and public.lsx_is_tpkh(x.plant) and q.requested_by is distinct from auth.uid()));
 end $$;
 
+-- 14b. Xóa dữ liệu demo: thêm thời gian chuẩn / năng lực demo (bọc demo_purge của 0034) -------------------------------
+do $$ begin
+  if not exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'demo_purge_0034') then
+    alter function public.demo_purge() rename to demo_purge_0034;
+  end if;
+end $$;
+create or replace function public.demo_purge() returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare r jsonb;
+begin
+  r := public.demo_purge_0034();
+  delete from public.stage_std where is_demo;
+  delete from public.stage_cap where is_demo;
+  return r;
+end $$;
+revoke all on function public.demo_purge() from public, anon, authenticated;
+revoke all on function public.demo_purge_0034() from public, anon, authenticated;
+
 -- 14. Cấp quyền gọi ----------------------------------------------------------------------------------------------------
 do $g$
 declare f regprocedure;

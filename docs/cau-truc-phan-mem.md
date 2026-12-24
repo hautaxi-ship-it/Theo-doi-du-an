@@ -215,7 +215,7 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   2. IO gia công: nhà máy sản xuất chính đặt nhà máy cùng làm (không mở LSX riêng).
   3. Ngoại lệ hạng mục tách bạch: nhiều IO trọn gói, mỗi nhà máy sản xuất một LSX.
   4. LSX phải gắn IO trọn gói đã duyệt mới phát hành; TP KH nhà máy sản xuất "cho phép sản xuất trước" (lý do, nhật ký).
-- **Form Tạo LSX (mốc 5):** PO loại này bắt buộc chọn nhà máy sản xuất, không chọn được nhà máy pháp nhân; PO khác mặc định mã nhà máy chủ trì. Người lập LSX ở nhà máy sản xuất phải chọn được hạng mục của PO dù không xem được PO đó (chưa chốt cách mở phạm vi).
+- **Form Tạo LSX (mốc 5):** PO loại này bắt buộc chọn nhà máy sản xuất, không chọn được nhà máy pháp nhân; PO khác mặc định mã nhà máy chủ trì. Người lập LSX ở nhà máy sản xuất phải chọn được hạng mục của PO dù không xem được PO đó (đã chốt 24/12/2026: thấy số PO, khách, hạng mục; không thấy giá — 0039, `lsx_po_chon`).
 - **Câu hỏi chờ chốt:** đơn giá IO trọn gói lấy theo đâu.
 
 ### 5. Kho vật tư
