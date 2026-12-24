@@ -2,7 +2,7 @@
 
 // Tạo LSX theo 3 nguồn, từng bước: Nguồn → Nội dung → Kế hoạch. Số LSX do máy chủ cấp khi lưu.
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { DetailDrawer, StatusChip, usePhamVi } from '@/components/chung';
 import { ErrorBox, Field, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { NhanPhapNhan, useAction } from '@/components/don-hang/common';
@@ -10,6 +10,7 @@ import { taiTepLsx } from '@/lib/dh-files';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { DONG_SP, LOAI, NGUON } from './common';
+import { DotNhap, DotSua, dotGui, soHopLe } from './DotSua';
 
 interface PoChon {
   id: number;
@@ -20,18 +21,12 @@ interface PoChon {
   customer: string;
   lines: { id: number; name: string; code: string | null; qty: number; unit: string; due: string; allocated: number }[] | null;
 }
-interface Dot {
-  qty: string;
-  start_date: string;
-  due_date: string;
-}
 export interface KqTao {
   code?: string;
   de_xuat?: boolean;
 }
 
 const conLai = (l: { qty: number; allocated: number }) => Math.max(0, Number(l.qty) - Number(l.allocated));
-const soHopLe = (v: string) => Number(v.replace(',', '.'));
 const TRINH_TU = ['cắt', 'chấn', 'tiện', 'phay', 'gia công', 'mài', 'hàn', 'mạ', 'sơn', 'lắp', 'đóng kiện'];
 const hangCd = (ten: string) => {
   const i = TRINH_TU.findIndex((k) => ten.toLowerCase().startsWith(k));
@@ -52,11 +47,13 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
   const [teps, setTeps] = useState<File[]>([]);
   const [dsPo, setDsPo] = useState<PoChon[] | null>(null);
   const [po, setPo] = useState<number | ''>(poId || '');
-  const [chon, setChon] = useState<Record<number, string>>({});
+  const [chon, setChon] = useState<Record<number, { qty: string; due: string }>>({});
+  const [tenSua, setTenSua] = useState(false); // đã tự gõ tên thì không điền đè
+  const [lech, setLech] = useState(30);
   const [qty, setQty] = useState('');
   const [bd, setBd] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [han, setHan] = useState('');
-  const [dots, setDots] = useState<Dot[]>([]);
+  const [dots, setDots] = useState<DotNhap[]>([]);
   const [cd, setCd] = useState<string[]>([]);
   const [dm, setDm] = useState<{ stages: { stage: string; plant: string | null }[]; std: { stage: string; line: string; hours_unit: number }[] } | null>(null);
   const { busy, error, setError, run } = useAction();
@@ -76,6 +73,11 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
       .then(setDm)
       .catch(() => setDm({ stages: [], std: [] }));
   }, []);
+  useEffect(() => {
+    rpc<{ lech_ngay: number }>('lsx_cfg_get')
+      .then((r) => setLech(r.lech_ngay))
+      .catch(() => undefined);
+  }, []);
   // công đoạn đề xuất: công đoạn của nhà máy đầu mối có giờ chuẩn cho dòng sản phẩm, theo trình tự gia công thường gặp
   useEffect(() => {
     if (!dm || !line) return;
@@ -89,10 +91,34 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
   }, [dm, line, plant]);
 
   const poDang = dsPo?.find((x) => x.id === po) || null;
-  const dongChon = useMemo(() => Object.entries(chon).map(([id, q]) => ({ line_id: Number(id), qty: soHopLe(q) })), [chon]);
-  const tongChon = dongChon.reduce((s, x) => s + (x.qty || 0), 0);
-  const hanPo = poDang?.lines?.filter((l) => chon[l.id] !== undefined).map((l) => l.due).sort()[0];
-  const tongDot = dots.reduce((s, d) => s + (soHopLe(d.qty) || 0), 0);
+  const dongPo = useMemo(() => (src === 'PO' ? (poDang?.lines || []).filter((l) => chon[l.id] !== undefined) : []), [src, poDang, chon]);
+  const hm = dongPo.map((l) => ({ line_id: l.id, name: l.name, unit: l.unit, qty: soHopLe(chon[l.id].qty) || 0 }));
+  const hanSom = dongPo.map((l) => chon[l.id].due).filter(Boolean).sort()[0] || ''; // hạn LSX = hạn sớm nhất
+  const nay = new Date().toLocaleDateString('en-CA');
+  // cảnh báo (không chặn): hạn giao các hạng mục cách xa nhau, hạng mục đã quá hạn giao
+  const hanGiao = dongPo.map((l) => l.due).sort();
+  const cachNgay = hanGiao.length > 1 ? Math.round((Date.parse(hanGiao[hanGiao.length - 1]) - Date.parse(hanGiao[0])) / 86400000) : 0;
+  const quaHan = dongPo.filter((l) => l.due < nay);
+  const canhBaoHan = (cachNgay > lech || quaHan.length > 0) && (
+    <div role="alert" className="text-[11px] text-slate-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-0.5">
+      {cachNgay > lech && (
+        <div>
+          Hạn giao các hạng mục cách nhau {cachNgay} ngày (quá {lech} ngày): nên tách thành nhiều LSX.
+        </div>
+      )}
+      {quaHan.map((l) => (
+        <div key={l.id} className="font-semibold text-rose-700">
+          “{l.name}” đã quá hạn giao ({fmtDate(l.due)}).
+        </div>
+      ))}
+    </div>
+  );
+
+  // tên đơn hàng tự điền theo hạng mục
+  const tenGoiY = dongPo.length > 3 ? `${dongPo.slice(0, 3).map((l) => l.name).join(', ')} và ${dongPo.length - 3} hạng mục khác` : dongPo.map((l) => l.name).join(', ');
+  useEffect(() => {
+    if (!tenSua && src === 'PO') setTen(tenGoiY);
+  }, [tenGoiY, tenSua, src]);
 
   const loi1 = !plant
     ? 'Chọn nhà máy đầu mối'
@@ -101,11 +127,13 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
       : src === 'PO'
         ? !po
           ? 'Chọn PO khách hàng'
-          : !dongChon.length
+          : !hm.length
             ? 'Chọn ít nhất một hạng mục của PO'
-            : dongChon.some((x) => !(x.qty > 0))
+            : hm.some((x) => !(x.qty > 0))
               ? 'Số lượng hạng mục phải lớn hơn 0'
-              : null
+              : dongPo.some((l) => !chon[l.id].due)
+                ? 'Nhập hạn của từng hạng mục'
+                : null
         : src === 'PHIEU'
           ? !phieu.req_no || !phieu.req_approver || !phieu.req_date
             ? 'Nhập số phiếu, người duyệt bên BLĐ và ngày duyệt'
@@ -114,11 +142,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
             ? 'Ghi mục đích / phục vụ cho hạng mục gì'
             : null;
 
-  const sangKeHoach = () => {
-    if (!qty && tongChon) setQty(String(tongChon));
-    if (!han && hanPo) setHan(hanPo);
-    setBuoc(2);
-  };
+  const theoHm = src === 'PO';
 
   const gui = () =>
     run(async () => {
@@ -132,14 +156,13 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
           note,
           ...(src === 'PHIEU' ? phieu : {}),
           ...(src === 'BLD' ? { purpose } : {}),
-          ...(src === 'PO' ? { lines: dongChon } : {}),
+          ...(theoHm ? { lines: hm.map((h) => ({ line_id: h.line_id, qty: h.qty, due: chon[h.line_id].due })) } : {}),
           ...(src === 'BLD'
             ? {}
             : {
-                qty,
+                ...(theoHm ? {} : { qty, due_date: han }),
                 start_date: bd,
-                due_date: han,
-                dots: dots.map((d) => ({ ...d, qty: String(soHopLe(d.qty)) })),
+                dots: dotGui(dots, hm),
                 stages: cd,
               }),
         },
@@ -180,12 +203,12 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
             </button>
           )}
           {buoc === 1 && src !== 'BLD' && (
-            <button type="button" className={btnPrimary} disabled={!!loi1} title={loi1 || undefined} onClick={sangKeHoach}>
+            <button type="button" className={btnPrimary} disabled={!!loi1} title={loi1 || undefined} onClick={() => setBuoc(2)}>
               Tiếp tục
             </button>
           )}
           {((buoc === 1 && src === 'BLD') || buoc === 2) && (
-            <button type="button" className={btnPrimary} disabled={busy || !!loi1 || (src !== 'BLD' && (!qty || !han))} onClick={gui}>
+            <button type="button" className={btnPrimary} disabled={busy || !!loi1 || (src === 'PHIEU' && (!qty || !han))} onClick={gui}>
               {src === 'BLD' ? 'Gửi đề xuất' : 'Tạo LSX (nháp)'}
             </button>
           )}
@@ -251,7 +274,15 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
             </Field>
           </div>
           <Field label="Tên đơn hàng / sản phẩm">
-            <input className={inputCls} value={ten} onChange={(e) => setTen(e.target.value)} />
+            <input
+              className={inputCls}
+              value={ten}
+              placeholder={src === 'PO' ? 'Tự điền theo hạng mục đã chọn' : undefined}
+              onChange={(e) => {
+                setTen(e.target.value);
+                setTenSua(!!e.target.value);
+              }}
+            />
           </Field>
 
           {src === 'PO' && (
@@ -282,33 +313,45 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
               {poDang?.lines?.map((l) => {
                 const co = chon[l.id] !== undefined;
                 const con = conLai(l);
+                const doi = (v: Partial<{ qty: string; due: string }>) => setChon((c) => ({ ...c, [l.id]: { ...c[l.id], ...v } }));
                 return (
-                  <label key={l.id} className={cn('flex flex-wrap items-center gap-2 border rounded-lg px-3 py-2', co ? 'border-blue-500' : 'border-slate-200', !con && 'bg-slate-50')}>
-                    <input
-                      type="checkbox"
-                      checked={co}
-                      disabled={!con && !co}
-                      onChange={(e) =>
-                        setChon((c) => {
-                          const n = { ...c };
-                          if (e.target.checked) n[l.id] = String(con);
-                          else delete n[l.id];
-                          return n;
-                        })
-                      }
-                    />
-                    <span className="flex-1 min-w-[160px] text-xs">
-                      <b className="text-slate-800">{l.name}</b>
-                      <span className="block text-[11px] text-slate-600">
-                        PO {fmtNum(l.qty, 2)} {l.unit} · còn phân bổ {fmtNum(con, 2)} · giao {fmtDate(l.due)}
+                  <div key={l.id} className={cn('border rounded-lg px-3 py-2 space-y-2', co ? 'border-blue-500' : 'border-slate-200', !con && 'bg-slate-50')}>
+                    <label className="flex items-start gap-2">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={co}
+                        disabled={!con && !co}
+                        onChange={(e) =>
+                          setChon((c) => {
+                            const n = { ...c };
+                            if (e.target.checked) n[l.id] = { qty: String(con), due: l.due };
+                            else delete n[l.id];
+                            return n;
+                          })
+                        }
+                      />
+                      <span className="flex-1 min-w-0 text-xs">
+                        <b className="text-slate-800">{l.name}</b>
+                        <span className="block text-[11px] text-slate-600">
+                          PO {fmtNum(l.qty, 2)} {l.unit} · còn phân bổ {fmtNum(con, 2)} · giao {fmtDate(l.due)}
+                        </span>
                       </span>
-                    </span>
+                    </label>
                     {co && (
-                      <input className={cn(inputCls, 'w-24')} inputMode="decimal" aria-label={`Số lượng ${l.name}`} value={chon[l.id]} onChange={(e) => setChon((c) => ({ ...c, [l.id]: e.target.value }))} />
+                      <div className="grid grid-cols-2 gap-2">
+                        <Field label={`Số lượng (${l.unit})`}>
+                          <input className={inputCls} inputMode="decimal" aria-label={`Số lượng ${l.name}`} value={chon[l.id].qty} onChange={(e) => doi({ qty: e.target.value })} />
+                        </Field>
+                        <Field label="Hạn hoàn thành">
+                          <input type="date" className={inputCls} aria-label={`Hạn ${l.name}`} value={chon[l.id].due} onChange={(e) => doi({ due: e.target.value })} />
+                        </Field>
+                      </div>
                     )}
-                  </label>
+                  </div>
                 );
               })}
+              {canhBaoHan}
             </>
           )}
 
@@ -348,42 +391,46 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
 
       {buoc === 2 && (
         <>
-          <div className="grid sm:grid-cols-3 gap-2">
-            <Field label="Số lượng LSX" required>
-              <input className={inputCls} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
-            </Field>
-            <Field label="Ngày bắt đầu">
-              <input type="date" className={inputCls} value={bd} onChange={(e) => setBd(e.target.value)} />
-            </Field>
-            <Field label="Hạn hoàn thành" required hint={hanPo ? `Hạn giao PO: ${fmtDate(hanPo)}` : undefined}>
-              <input type="date" className={inputCls} value={han} onChange={(e) => setHan(e.target.value)} />
-            </Field>
-          </div>
-          {hanPo && han > hanPo && <div className="text-[11px] font-semibold text-rose-700">Hạn hoàn thành trễ hạn giao PO.</div>}
-
-          <div className="text-xs font-bold text-slate-800 pt-1">Đợt sản xuất (không bắt buộc)</div>
-          {dots.map((d, i) => (
-            <div key={i} className="grid grid-cols-[70px_1fr_1fr_auto] gap-2 items-center">
-              <input className={inputCls} inputMode="decimal" placeholder="SL" aria-label={`Số lượng đợt ${i + 1}`} value={d.qty} onChange={(e) => setDots((a) => a.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} />
-              <input type="date" className={inputCls} aria-label={`Bắt đầu đợt ${i + 1}`} value={d.start_date} onChange={(e) => setDots((a) => a.map((x, j) => (j === i ? { ...x, start_date: e.target.value } : x)))} />
-              <input type="date" className={inputCls} aria-label={`Hạn đợt ${i + 1}`} value={d.due_date} onChange={(e) => setDots((a) => a.map((x, j) => (j === i ? { ...x, due_date: e.target.value } : x)))} />
-              <button type="button" className="p-1.5 text-slate-500 hover:text-rose-600" title="Bỏ đợt" onClick={() => setDots((a) => a.filter((_, j) => j !== i))}>
-                <Trash2 className="w-4 h-4" />
-              </button>
+          {theoHm ? (
+            <>
+              <ul className="border border-slate-200 rounded-lg divide-y divide-slate-100">
+                {dongPo.map((l) => (
+                  <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 py-1.5 text-xs">
+                    <b className="text-slate-800 min-w-0">{l.name}</b>
+                    <span className={cn('whitespace-nowrap', chon[l.id].due > l.due ? 'text-rose-700 font-semibold' : 'text-slate-600')}>
+                      {chon[l.id].qty} {l.unit} · hạn {fmtDate(chon[l.id].due)}
+                      {chon[l.id].due > l.due && ' (trễ hạn giao PO)'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {canhBaoHan}
+              <div className="grid sm:grid-cols-2 gap-2">
+                <Field label="Ngày bắt đầu">
+                  <input type="date" className={inputCls} value={bd} onChange={(e) => setBd(e.target.value)} />
+                </Field>
+                <Field label="Hạn LSX" hint="Hạn sớm nhất của các hạng mục">
+                  <input type="date" className={inputCls} value={hanSom} disabled />
+                </Field>
+              </div>
+            </>
+          ) : (
+            <div className="grid sm:grid-cols-3 gap-2">
+              <Field label="Số lượng LSX" required>
+                <input className={inputCls} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
+              </Field>
+              <Field label="Ngày bắt đầu">
+                <input type="date" className={inputCls} value={bd} onChange={(e) => setBd(e.target.value)} />
+              </Field>
+              <Field label="Hạn hoàn thành" required>
+                <input type="date" className={inputCls} value={han} onChange={(e) => setHan(e.target.value)} />
+              </Field>
             </div>
-          ))}
-          <div className="flex items-center gap-3">
-            <button type="button" className={btnSecondary} onClick={() => setDots((a) => [...a, { qty: String(Math.max(0, (soHopLe(qty) || 0) - tongDot) || ''), start_date: bd, due_date: han }])}>
-              <Plus className="w-3.5 h-3.5" /> Thêm đợt
-            </button>
-            {dots.length > 0 && (
-              <span className={cn('text-[11px] font-semibold', tongDot === soHopLe(qty) ? 'text-emerald-700' : 'text-rose-700')}>
-                Tổng các đợt {fmtNum(tongDot, 2)} / {qty || '0'}
-              </span>
-            )}
-          </div>
+          )}
 
-          <div className="text-xs font-bold text-slate-800 pt-1">Công đoạn theo thứ tự làm (tự lùi lịch từ hạn hoàn thành)</div>
+          <DotSua dots={dots} set={setDots} hm={hm} tong={theoHm ? (hm[0]?.qty ?? 0) : soHopLe(qty) || 0} bd={bd} han={theoHm ? hanSom : han} />
+
+          <div className="text-xs font-bold text-slate-800 pt-1">Công đoạn theo thứ tự làm (tự lùi lịch từ hạn của từng hạng mục)</div>
           {!cd.length && <div className="text-[11px] text-slate-600">Dòng {line} chưa có thời gian chuẩn: chọn công đoạn bên dưới, hoặc xếp lịch sau.</div>}
           <ol className="space-y-1">
             {cd.map((s, i) => (

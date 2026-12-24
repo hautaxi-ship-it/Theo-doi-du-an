@@ -1,6 +1,6 @@
 'use client';
 
-// Gantt: theo PO → LSX → đợt · theo LSX → công đoạn · theo nhà máy → công đoạn. Kéo thanh (hoặc mép phải) để đổi ngày:
+// Gantt: theo PO → LSX → đợt · theo LSX → hạng mục → công đoạn · theo nhà máy → công đoạn. Kéo thanh (hoặc mép phải) để đổi ngày:
 // không trễ hạn giao PO thì lưu luôn; trễ thì thành đề nghị đổi hạn, thanh đề nghị hiện nét đứt.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
@@ -12,8 +12,8 @@ import { cn } from '@/lib/utils';
 import { Lsx, trangLsx } from './common';
 
 interface GLsx extends Lsx {
-  dots: { no: number; qty: number; start: string; end: string }[];
-  stages: { stage: string; start: string; end: string; manual: boolean; plant: string | null; workshop: string | null; pct: number }[];
+  dots: { no: number; qty: number | null; start_date: string; due_date: string; lines: { line_id: number; qty: number }[] }[];
+  stages: { line_id: number; stage: string; start_date: string; end_date: string; manual: boolean; plant: string | null; workshop: string | null; pct: number }[];
   cho: { target: string; start: string; end: string }[];
 }
 interface GData {
@@ -47,15 +47,18 @@ const NGAY = 86400000;
 const so = (d: string) => Math.round(Date.parse(d) / NGAY);
 const chu = (n: number) => new Date(n * NGAY).toISOString().slice(0, 10);
 
-/** Màu theo trạng thái trễ (docs/chuan-giao-dien.md): xanh lá xong, cam nguy cơ, đỏ trễ, xám dừng */
-const mauTre = (x: Lsx) =>
-  x.tt === 'DUNG' ? 'bg-slate-500' : x.tt === 'HOAN_THANH' ? 'bg-emerald-600' : x.delay === 'TRE' ? 'bg-rose-600' : x.delay === 'NGUY_CO' ? 'bg-amber-500' : x.duyet === 'PHAT_HANH' ? 'bg-blue-600' : 'bg-slate-400';
+/** Màu theo trạng thái trễ (docs/chuan-giao-dien.md): xanh lá xong, cam nguy cơ, đỏ trễ, xám dừng; hạng mục tô theo cảnh báo riêng */
+const mauTre = (x: Lsx, delay = x.delay) =>
+  x.tt === 'DUNG' ? 'bg-slate-500' : x.tt === 'HOAN_THANH' || delay === 'HOAN_THANH' ? 'bg-emerald-600' : delay === 'TRE' ? 'bg-rose-600' : delay === 'NGUY_CO' ? 'bg-amber-500' : x.duyet === 'PHAT_HANH' ? 'bg-blue-600' : 'bg-slate-400';
 
 function thanhCua(x: GLsx, target: string, start: string, end: string, title: string, keo: boolean, mau = mauTre(x)): Thanh[] {
   const t: Thanh = { code: x.code, target, start, end, mau, title: `${title}: ${fmtDate(start)} – ${fmtDate(end)}`, keo: keo && x.tt !== 'HOAN_THANH' && x.duyet !== 'CHO_DUYET' };
   const cho = x.cho.find((c) => c.target === target);
   return cho ? [t, { ...t, start: cho.start, end: cho.end, cho: true, keo: false, title: `Đề nghị đổi hạn chờ duyệt: ${fmtDate(cho.start)} – ${fmtDate(cho.end)}` }] : [t];
 }
+
+const tenHm = (x: GLsx, line: number) => (x.hm.length > 1 ? x.hm.find((h) => h.line_id === line)?.name : undefined);
+const mauCd = (x: GLsx, line: number) => mauTre(x, x.hm.find((h) => h.line_id === line)?.delay ?? x.delay);
 
 function dungDong(ds: GLsx[], che: Che, dong: Set<string>, keo: boolean, pvNm: string): Dong[] {
   const out: Dong[] = [];
@@ -86,17 +89,41 @@ function dungDong(ds: GLsx[], che: Che, dong: Set<string>, keo: boolean, pvNm: s
         const sid = `${id}:${stage}`;
         const mo2 = !dong.has(sid);
         out.push({ id: sid, cap: 1, nhan: stage, phu: `${list.length} LSX`, mo: mo2, thanh: [] });
-        if (mo2) for (const { x, s } of list) out.push({ id: `${sid}:${x.code}`, cap: 2, nhan: x.code, phu: x.order_name, href: trangLsx(x.code), thanh: thanhCua(x, `CD:${stage}`, s.start, s.end, `${x.code} · ${stage}`, keo) });
+        if (mo2) for (const { x, s } of list) out.push({ id: `${sid}:${x.code}:${s.line_id}`, cap: 2, nhan: x.code, phu: tenHm(x, s.line_id) || x.order_name, href: trangLsx(x.code), thanh: thanhCua(x, `CD:${s.line_id}:${stage}`, s.start_date, s.end_date, `${x.code} · ${stage}`, keo, mauCd(x, s.line_id)) });
       }
     }
     return out;
   }
   if (che === 'lsx') {
+    const congDoan = (x: GLsx, line: number, cap: number, goc: string) => {
+      for (const s of x.stages.filter((z) => line < 0 || z.line_id === line))
+        out.push({ id: `${goc}:${s.line_id}:${s.stage}`, cap, nhan: s.stage, phu: `${s.plant || 'Bên ngoài'} · ${Math.round(s.pct)}%`, thanh: thanhCua(x, `CD:${s.line_id}:${s.stage}`, s.start_date, s.end_date, `${x.code} · ${s.stage}`, keo, mauCd(x, s.line_id)) });
+    };
     for (const x of ds) {
       const d = dongLsx(x, 0);
-      const mo = x.stages.length ? !dong.has(d.id) : undefined;
+      const nhieu = x.hm.length > 1;
+      const mo = nhieu || x.stages.length ? !dong.has(d.id) : undefined;
       out.push({ ...d, mo });
-      if (mo) for (const s of x.stages) out.push({ id: `${d.id}:${s.stage}`, cap: 1, nhan: s.stage, phu: `${s.plant || 'Bên ngoài'} · ${Math.round(s.pct)}%`, thanh: thanhCua(x, `CD:${s.stage}`, s.start, s.end, `${x.code} · ${s.stage}`, keo) });
+      if (!mo) continue;
+      if (!nhieu) {
+        congDoan(x, -1, 1, d.id);
+        continue;
+      }
+      // LSX → hạng mục → công đoạn
+      for (const h of x.hm) {
+        const id = `${d.id}:h${h.line_id}`;
+        const bd = x.stages.filter((s) => s.line_id === h.line_id).map((s) => s.start_date).sort()[0] || x.start_date!;
+        const moHm = x.stages.some((s) => s.line_id === h.line_id) ? !dong.has(id) : undefined;
+        out.push({
+          id,
+          cap: 1,
+          nhan: h.name,
+          phu: `${h.qty} ${h.unit} · ${Math.round(h.pct)}% · hạn ${fmtDate(h.due)}`,
+          mo: moHm,
+          thanh: thanhCua(x, `HM:${h.line_id}`, bd < h.due ? bd : h.due, h.due, `${x.code} · ${h.name}`, keo, mauTre(x, h.delay)),
+        });
+        if (moHm) congDoan(x, h.line_id, 2, id);
+      }
     }
     return out;
   }
@@ -112,7 +139,15 @@ function dungDong(ds: GLsx[], che: Che, dong: Set<string>, keo: boolean, pvNm: s
       const d = dongLsx(x, 1);
       const mo2 = x.dots.length ? !dong.has(d.id) : undefined;
       out.push({ ...d, mo: mo2 });
-      if (mo2) for (const t of x.dots) out.push({ id: `${d.id}:${t.no}`, cap: 2, nhan: `Đợt ${t.no}`, phu: `SL ${t.qty}`, thanh: thanhCua(x, `DOT:${t.no}`, t.start, t.end, `${x.code} · đợt ${t.no}`, keo) });
+      if (mo2)
+        for (const t of x.dots)
+          out.push({
+            id: `${d.id}:${t.no}`,
+            cap: 2,
+            nhan: `Đợt ${t.no}`,
+            phu: x.hm.length > 1 ? t.lines.map((k) => `${tenHm(x, k.line_id)}: ${k.qty}`).join(' · ') : `SL ${t.qty}`,
+            thanh: thanhCua(x, `DOT:${t.no}`, t.start_date, t.due_date, `${x.code} · đợt ${t.no}`, keo),
+          });
     }
   }
   return out;
@@ -204,7 +239,7 @@ export function GanttView() {
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <div className="inline-flex flex-wrap bg-slate-100 border border-slate-200 rounded-lg p-0.5">
           {nut('po', che, setChe, 'PO → LSX → đợt')}
-          {nut('lsx', che, setChe, 'LSX → công đoạn')}
+          {nut('lsx', che, setChe, 'LSX → hạng mục → công đoạn')}
           {nut('xuong', che, setChe, 'Theo nhà máy')}
         </div>
         <div className="inline-flex bg-slate-100 border border-slate-200 rounded-lg p-0.5">
@@ -246,7 +281,7 @@ export function GanttView() {
             <div style={{ width: `calc(var(--nhan) + ${rong}px)` }}>
               <div className="flex sticky top-0 z-20 bg-slate-50 border-b border-slate-200">
                 <div className="sticky left-0 z-10 bg-slate-50 border-r border-slate-200 px-2 py-2 text-[10px] font-bold uppercase text-slate-500 shrink-0 w-[var(--nhan)]">
-                  {che === 'po' ? 'PO / LSX / đợt' : che === 'lsx' ? 'LSX / công đoạn' : 'Nhà máy / công đoạn / LSX'}
+                  {che === 'po' ? 'PO / LSX / đợt' : che === 'lsx' ? 'LSX / hạng mục / công đoạn' : 'Nhà máy / công đoạn / LSX'}
                 </div>
                 <div className="relative h-9" style={{ width: rong }}>
                   {thangs.map((t) => (

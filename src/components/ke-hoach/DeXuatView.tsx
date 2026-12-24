@@ -6,7 +6,7 @@ import { Col, DataTable, PageHeader, PlantBadge, ScopeSwitcher, StatusChip, Tabs
 import { ErrorBox, SuccessBox, btnPrimary, btnSecondary, fmtDate, fmtNum } from '@/components/common/ui';
 import { fmtTime, useAction, useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
-import { DN_TT, HopLyDo, LOAI, LsxBang, NGUON, trangLsx } from './common';
+import { DN_TT, HopLyDo, LOAI, LsxBang, NGUON, slLsx, trangLsx } from './common';
 
 interface Viec {
   key: string;
@@ -16,7 +16,7 @@ interface Viec {
   ma: string;
   ten: string;
   nguon: string;
-  qty: number | null;
+  qty: number | string | null;
   han: string | null;
   nguoi: string;
   luc: string;
@@ -45,7 +45,7 @@ export function DeXuatView() {
         ma: x.code,
         ten: x.order_name,
         nguon: x.po || x.req_no || NGUON[x.src],
-        qty: x.qty,
+        qty: x.hm.length > 1 ? slLsx(x) : x.qty,
         han: x.due_date,
         nguoi: x.submitted_name || x.created_name || '',
         luc: x.submitted_at || x.created_at,
@@ -151,7 +151,7 @@ export function DeXuatView() {
         </div>
       ),
     },
-    { id: 'qty', label: 'SL', align: 'right', value: (v) => v.qty, cell: (v) => fmtNum(v.qty, 2) },
+    { id: 'qty', label: 'SL', align: 'right', value: (v) => v.qty, cell: (v) => (typeof v.qty === 'string' ? v.qty : fmtNum(v.qty, 2)) },
     { id: 'han', label: 'Hạn', value: (v) => v.han, cell: (v) => fmtDate(v.han) },
     {
       id: 'nguoi',

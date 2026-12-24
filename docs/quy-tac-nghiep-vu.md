@@ -565,3 +565,17 @@ Mã "xem" phải là `<nhóm>.x` vì cơ chế quyền cũ bỏ quyền của nh
 ### 12.9. Phiếu yêu cầu BLĐ: tệp đính kèm
 - Tải tệp PDF / JPG / PNG / XLSX / DOCX, tối đa 10 MB, lưu ở bucket riêng tư `dh` (`lsx/<mã>/…`); vẫn giữ ô link.
 - Thêm: người có `lsx.tao` trong phạm vi nhà máy, LSX chưa hủy. Xóa: người tải lên khi LSX chưa phát hành, hoặc quản trị viên. Xem: `lsx.x` trong phạm vi nhà máy.
+
+### 12.10. LSX nhiều hạng mục trong cùng một PO (0041, chốt 24/12/2026)
+Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" và "%" ở 12.3, 12.5, 12.6 đối với LSX nối hạng mục PO. LSX nguồn phiếu / chỉ đạo BLĐ giữ như cũ.
+- **Không còn số lượng chung:** mỗi hạng mục là một dòng có SL phân bổ, hạn hoàn thành (mặc định = hạn giao PO, sửa được) và BOM riêng. Danh sách LSX hiện "n hạng mục" khi nhiều hơn một; **không cộng SL các hạng mục khác nhau**.
+- **Hạn LSX = hạn sớm nhất** của các hạng mục (máy chủ tự tính).
+- **BOM:** chi tiết gắn hạng mục (`items.po_line_id`); SL cần = SL hạng mục × định mức. **Mục** trên nhãn QR không trùng giữa các hạng mục (ví dụ 1.1, 2.1). Cách quét không đổi. LSX chỉ có một hạng mục thì chi tiết tự gắn vào hạng mục đó.
+- **Tiến độ hạng mục:** bình quân % công đoạn theo giờ công chuẩn; có công đoạn chưa khai giờ chuẩn (khai 0 giờ cũng là đã khai) thì tính theo số chi tiết. **% LSX:** bình quân trọng số giờ công (SL hạng mục × giờ chuẩn); có hạng mục chưa tính được giờ thì trọng số theo số chi tiết. Còn chi tiết hay hạng mục chưa xong thì không lên 100%.
+- LSX nhiều hạng mục mà còn chi tiết **chưa gắn hạng mục** (dữ liệu cũ): mọi hạng mục lấy % chung của LSX.
+- **Cảnh báo trễ** tính theo từng hạng mục; LSX hiện "Trễ x/n hạng mục".
+- **Đợt sản xuất** ghi SL theo từng hạng mục; tổng các đợt của mỗi hạng mục = SL hạng mục; hạn đợt không vượt hạn của hạng mục có trong đợt.
+- **Lịch công đoạn** riêng cho từng hạng mục, lùi từ hạn của hạng mục; hạng mục đã có BOM thì theo công đoạn của BOM. **Gantt:** LSX → hạng mục → công đoạn; kéo quá hạn giao PO của hạng mục thì thành đề nghị đổi hạn.
+- **Cân tải:** giờ công = SL hạng mục × giờ chuẩn, theo lịch của hạng mục.
+- **M → L:** nhập SL theo từng hạng mục; BOM chép theo hạng mục được chọn.
+- **Form Tạo LSX:** cảnh báo (không chặn) khi hạn giao các hạng mục chọn cách nhau quá 30 ngày (ngưỡng chỉnh ở Thiết lập) hoặc có hạng mục đã quá hạn giao. Tên đơn hàng tự điền theo hạng mục, sửa được.

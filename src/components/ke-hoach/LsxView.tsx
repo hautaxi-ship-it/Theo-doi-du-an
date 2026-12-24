@@ -8,7 +8,7 @@ import { Col, DataTable, DetailDrawer, FilterBar, KpiStrip, PageHeader, Progress
 import { ErrorBox, SuccessBox, btnPrimary, fmtDate, fmtNum } from '@/components/common/ui';
 import { useRpc } from '@/components/don-hang/common';
 import { useAuth } from '@/context/AuthContext';
-import { CanhBao, LOAI, Lsx, LsxBang, NGUON, NhanNm, OLsx, TT, Tt, TtChip, canhBao, dangChay, trangLsx } from './common';
+import { BangHm, CanhBao, LOAI, Lsx, LsxBang, NGUON, NhanNm, OLsx, TT, Tt, TtChip, canhBao, dangChay, slLsx, trangLsx } from './common';
 import { LsxForm } from './LsxForm';
 
 const MAC_DINH = { q: '', tt: '', loai: '', nguon: '', dong: '', cb: '', tu: '', den: '' };
@@ -76,7 +76,27 @@ export function LsxView() {
         </div>
       ),
     },
-    { id: 'qty', label: 'SL', align: 'right', value: (x) => x.qty, cell: (x) => fmtNum(x.qty, 2) },
+    {
+      id: 'qty',
+      label: 'SL',
+      align: 'right',
+      value: (x) => (x.hm.length > 1 ? slLsx(x) : x.qty),
+      cell: (x) =>
+        x.hm.length > 1 ? (
+          <button
+            type="button"
+            className="font-semibold text-blue-700 hover:underline whitespace-nowrap"
+            onClick={(e) => {
+              e.stopPropagation();
+              setChon(x);
+            }}
+          >
+            {slLsx(x)}
+          </button>
+        ) : (
+          slLsx(x)
+        ),
+    },
     { id: 'han', label: 'Hạn', value: (x) => x.due_date, export: (x) => (x.due_date ? fmtDate(x.due_date) : ''), cell: (x) => <span className="whitespace-nowrap">{fmtDate(x.due_date)}</span> },
     {
       id: 'pct',
@@ -185,7 +205,7 @@ export function LsxView() {
               ['Nguồn', NGUON[chon.src]],
               ['PO', chon.po || '—'],
               ['Khách hàng', chon.customer || '—'],
-              ['Số lượng', fmtNum(chon.qty, 2)],
+              ['Số lượng', slLsx(chon)],
               ['Thời gian', `${fmtDate(chon.start_date)} – ${fmtDate(chon.due_date)}`],
               ['Hạn giao PO', fmtDate(chon.han_po)],
               ['Người lập', chon.created_name || '—'],
@@ -197,6 +217,7 @@ export function LsxView() {
               </React.Fragment>
             ))}
           </dl>
+          {chon.hm.length > 0 && <BangHm hm={chon.hm} />}
         </DetailDrawer>
       )}
       {tao && (

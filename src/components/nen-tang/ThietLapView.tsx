@@ -3,7 +3,7 @@
 // Nền tảng › Thiết lập (chỉ quản trị viên): quản trị viên duyệt thay, dung lượng hồ sơ đính kèm.
 import React from 'react';
 import { PageHeader, Skeleton } from '@/components/chung';
-import { Card, ErrorBox, fmtNum } from '@/components/common/ui';
+import { Card, ErrorBox, fmtNum, inputCls } from '@/components/common/ui';
 import { useAction, useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,7 @@ export function ThietLapView() {
   const day = !!data && data.pct >= data.warn_pct;
   const qtv = useRpc<boolean>('qtv_duyet_get');
   const act = useAction();
+  const form = useRpc<{ lech_ngay: number }>('lsx_cfg_get');
   return (
     <div className="max-w-3xl">
       <PageHeader title="Thiết lập" subtitle="Cấu hình chung của phần mềm." />
@@ -39,6 +40,28 @@ export function ThietLapView() {
               </span>
             </span>
           </label>
+        </Card>
+      )}
+      {form.data && (
+        <Card className="p-3 mb-3 text-xs">
+          <label className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-slate-800">Cảnh báo khi hạn giao các hạng mục trong một LSX cách nhau quá</span>
+            <input
+              key={form.data.lech_ngay}
+              type="number"
+              min={1}
+              max={365}
+              className={cn(inputCls, 'w-20')}
+              defaultValue={form.data.lech_ngay}
+              disabled={act.busy}
+              onBlur={(e) => {
+                const v = Number(e.target.value);
+                if (v !== form.data!.lech_ngay) act.run(() => rpc('lsx_cfg_put', { p_lech: v })).then(() => form.reload());
+              }}
+            />
+            <span>ngày</span>
+          </label>
+          <div className="text-slate-600 mt-1">Chỉ cảnh báo ở form Tạo LSX, không chặn.</div>
         </Card>
       )}
       {!data && !error && <Skeleton />}

@@ -1,14 +1,30 @@
 'use client';
 
-// Kiểu dữ liệu và phần dùng chung của phân hệ Kế hoạch & LSX (hàm SQL 0039).
+// Kiểu dữ liệu và phần dùng chung của phân hệ Kế hoạch & LSX (hàm SQL 0039, 0041).
 import React, { useState } from 'react';
-import { PlantBadge, StatusChip, WarningChip, type Tone } from '@/components/chung';
-import { ErrorBox, Field, Modal, btnDanger, btnPrimary, btnSecondary, inputCls } from '@/components/common/ui';
+import { PlantBadge, ProgressBar, StatusChip, WarningChip, type Tone } from '@/components/chung';
+import { ErrorBox, Field, Modal, btnDanger, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { useAction } from '@/components/don-hang/common';
 import { cn } from '@/lib/utils';
 
 export type Tt = 'NHAP' | 'CHO_DUYET' | 'PHAT_HANH' | 'DANG_SX' | 'HOAN_THANH' | 'DUNG' | 'HUY';
+/** Một hạng mục PO trong LSX: SL, hạn, tiến độ và cảnh báo riêng */
+export interface HangMuc {
+  line_id: number;
+  name: string;
+  code: string | null;
+  unit: string;
+  qty: number;
+  due: string;
+  po_due: string;
+  po_qty: number;
+  pct: number;
+  co_bom: boolean;
+  delay: string | null;
+}
 export interface Lsx {
+  hm: HangMuc[];
+  n_tre: number;
   code: string;
   plant: string;
   line: string;
@@ -135,8 +151,15 @@ export function OLsx({ x }: { x: Lsx }) {
     </div>
   );
 }
+/** SL hiển thị của LSX: nhiều hạng mục thì không cộng, chỉ đếm */
+export const slLsx = (x: Lsx) => (x.hm.length > 1 ? `${x.hm.length} hạng mục` : fmtNum(x.qty, 2));
+
 export const NhanNm = ({ x }: { x: { plant: string } }) => <PlantBadge plant={x.plant} />;
-export const CanhBao = ({ x }: { x: Lsx }) => (canhBao(x) ? <WarningChip level={x.delay} /> : null);
+export const CanhBao = ({ x }: { x: Lsx }) => {
+  if (!canhBao(x)) return null;
+  if (x.hm.length > 1 && x.n_tre > 0) return <StatusChip tone="do">{`Trễ ${x.n_tre}/${x.hm.length} hạng mục`}</StatusChip>;
+  return <WarningChip level={x.delay} />;
+};
 
 /** Hộp nhập lý do (bắt buộc hoặc không) rồi chạy thao tác */
 export function HopLyDo({
@@ -187,5 +210,25 @@ export function HopLyDo({
         <textarea className={inputCls} rows={3} autoFocus value={v} onChange={(e) => setV(e.target.value)} />
       </Field>
     </Modal>
+  );
+}
+
+/** Danh sách hạng mục của LSX (ngăn chi tiết nhanh) */
+export function BangHm({ hm }: { hm: HangMuc[] }) {
+  return (
+    <ul className="border-t border-slate-200">
+      {hm.map((h) => (
+        <li key={h.line_id} className="py-1.5 border-b border-slate-100 text-xs">
+          <div className="flex items-start justify-between gap-2">
+            <b className="text-slate-800 break-words min-w-0">{h.name}</b>
+            {(h.delay === 'TRE' || h.delay === 'NGUY_CO') && <WarningChip level={h.delay} />}
+          </div>
+          <div className="text-[11px] text-slate-600">
+            {fmtNum(h.qty, 2)} {h.unit} · hạn {fmtDate(h.due)} · {fmtNum(h.pct)}%
+          </div>
+          <ProgressBar value={h.pct} />
+        </li>
+      ))}
+    </ul>
   );
 }
