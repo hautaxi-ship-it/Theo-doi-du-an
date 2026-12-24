@@ -11,6 +11,7 @@ export function useViecCho() {
   const [so, setSo] = useState<Record<string, number>>({});
   const bbgh = can('bbgh.x');
   const quet = can('scan.x');
+  const lsx = can('lsx.x');
   useEffect(() => {
     if (!profile) return;
     let huy = false;
@@ -24,9 +25,16 @@ export function useViecCho() {
       rpc<CgListIn>('cg_list', { p_view: 'in', p_limit: 1 })
         .then((r) => dat('tien-do/chuyen-giao', r.total_rows || 0))
         .catch(() => {});
+    if (lsx)
+      rpc<{ de_xuat: number; dung_huy: number }>('lsx_cho')
+        .then((r) => {
+          dat('ke-hoach/de-xuat', r.de_xuat);
+          dat('ke-hoach/dung-huy', r.dung_huy);
+        })
+        .catch(() => {});
     return () => {
       huy = true;
     };
-  }, [profile?.id, bbgh, quet]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [profile?.id, bbgh, quet, lsx]); // eslint-disable-line react-hooks/exhaustive-deps
   return so;
 }

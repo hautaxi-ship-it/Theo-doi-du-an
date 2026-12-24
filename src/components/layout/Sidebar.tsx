@@ -117,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
                     .filter((i) => i.group === g)
                     .map((i) => {
                       const h = itemHref(m, i);
-                      const active = pathname === h || pathname.startsWith(h + '/');
+                      const active = cur?.m.id === m.id && cur.i.id === i.id;
                       const tat = !!i.sub && sub !== null && !sub[i.sub];
                       const nhan = tat ? 'Tạm chưa dùng' : !i.href ? 'Sắp có' : null;
                       const so = viec[`${m.id}/${i.id}`] || 0;

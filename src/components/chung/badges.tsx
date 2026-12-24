@@ -111,7 +111,7 @@ export function ApprovalStepper({ steps, gon }: { steps: Step[]; gon?: boolean }
       {steps.map((s, i) => (
         <li key={s.label} className="flex-1 min-w-0 text-center relative">
           {i > 0 && <span className={cn('absolute top-3.5 right-1/2 w-full h-0.5', s.state === 'cho' ? 'bg-slate-200' : 'bg-emerald-500')} />}
-          <span className="relative bg-white rounded-full inline-flex">{dot(s, i)}</span>
+          <span className="relative z-[1] bg-white rounded-full inline-flex">{dot(s, i)}</span>
           <div className="text-[11px] font-bold text-slate-800 mt-1">{s.label}</div>
           <div className="text-[10px] text-slate-500 px-1">{s.who || (s.state === 'dang' ? 'Đang chờ' : '')}</div>
           {s.at && <div className="text-[10px] text-slate-400">{gio(s.at)}</div>}

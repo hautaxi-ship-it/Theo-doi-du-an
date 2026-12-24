@@ -1,0 +1,587 @@
+'use client';
+
+// Trang chi tiết LSX: thông tin, hạng mục PO, đợt, lịch công đoạn, tiến độ, IO, nhật ký; duyệt và đề nghị thay đổi.
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { ApprovalStepper, Card, EmptyState, PlantBadge, ProgressBar, Skeleton, StatusChip, Step, Tabs } from '@/components/chung';
+import { ErrorBox, Field, Modal, PageHeader, btnDanger, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
+import { fmtTime, td, th, useAction, useRpc } from '@/components/don-hang/common';
+import { useAuth } from '@/context/AuthContext';
+import { rpc } from '@/lib/supabase';
+import { cn } from '@/lib/utils';
+import { CanhBao, DN, DN_TT, HopLyDo, LOAI, LoaiDn, Lsx, DeNghi, NGUON, TtChip } from './common';
+
+interface Line {
+  line_id: number;
+  po_no: string;
+  name: string;
+  code: string | null;
+  unit: string;
+  po_qty: number;
+  qty: number;
+  due: string;
+}
+interface Dot {
+  no: number;
+  qty: number;
+  start_date: string;
+  due_date: string;
+}
+interface Cd {
+  stage: string;
+  start_date: string;
+  end_date: string;
+  manual: boolean;
+  plant: string | null;
+  workshop: string | null;
+  pct: number;
+}
+interface ChiTiet {
+  lsx: Lsx;
+  lines: Line[];
+  dots: Dot[];
+  stages: Cd[];
+  goi_y: string[];
+  items: { item_no: string; part_code: string; part_name: string; qty_required: number; steps: string[] }[];
+  de_nghi: DeNghi[];
+  log: { action: string; detail: string | null; by_name: string; at: string }[];
+  lien_quan: { code: string; kind: string; status: string }[];
+  quyen: { tao: boolean; dieu_do: boolean };
+}
+type Tab = 'tt' | 'po' | 'dot' | 'lich' | 'td' | 'io' | 'nk';
+
+function buoc(x: Lsx): Step[] {
+  const trinh = x.duyet !== 'NHAP';
+  return [
+    { label: 'Lập (nháp)', state: trinh ? 'xong' : x.reject_reason ? 'tu_choi' : 'dang', who: x.created_name, at: x.created_at },
+    { label: 'TP kế hoạch duyệt', state: x.duyet === 'PHAT_HANH' ? 'xong' : x.duyet === 'CHO_DUYET' ? 'dang' : 'cho', who: x.approved_name, at: x.approved_at },
+    { label: 'Sản xuất', state: x.tt === 'HOAN_THANH' ? 'xong' : x.tt === 'DANG_SX' ? 'dang' : x.tt === 'DUNG' || x.tt === 'HUY' ? 'tu_choi' : 'cho', who: x.tt === 'DUNG' ? 'Đang dừng' : x.tt === 'HUY' ? 'Đã hủy' : null },
+    { label: 'Hoàn thành', state: x.tt === 'HOAN_THANH' ? 'xong' : 'cho' },
+  ];
+}
+
+export function LsxPage({ code }: { code: string }) {
+  const router = useRouter();
+  const { can } = useAuth();
+  const { data, error, loading, reload, setError } = useRpc<ChiTiet>('lsx_chi_tiet', { p_code: code });
+  const [tab, setTab] = useState<Tab>('tt');
+  const [hop, setHop] = useState<'DUNG' | 'TIEP_TUC' | 'HUY' | 'TU_CHOI' | null>(null);
+  const [sua, setSua] = useState(false);
+  const [chuyen, setChuyen] = useState(false);
+  const act = useAction();
+  const x = data?.lsx;
+
+  const goi = (fn: string, args: Record<string, unknown>) => act.run(() => rpc(fn, args)).then(async (ok) => void (ok && (await reload())));
+
+  if (!x)
+    return (
+      <>
+        <ErrorBox message={error} onClose={() => setError(null)} />
+        {loading ? <Skeleton /> : <EmptyState text="Không có dữ liệu" />}
+      </>
+    );
+
+  const dong = x.status === 'HUY' || x.tt === 'HOAN_THANH';
+  const choDn = data.de_nghi.filter((d) => d.status === 'CHO_DUYET');
+  const coTao = can('lsx.tao');
+  const suaDuoc = !dong && (x.duyet === 'NHAP' ? coTao : x.duyet === 'PHAT_HANH' && can('lsx.dieu_do'));
+
+  return (
+    <>
+      <Link href="/ke-hoach/lsx" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline mb-2">
+        <ArrowLeft className="w-3.5 h-3.5" /> Lệnh sản xuất
+      </Link>
+      <PageHeader
+        title={x.code}
+        subtitle={x.order_name || NGUON[x.src]}
+        actions={
+          <>
+            {suaDuoc && (
+              <button type="button" className={btnSecondary} onClick={() => setSua(true)}>
+                Sửa kế hoạch
+              </button>
+            )}
+            {x.duyet === 'NHAP' && x.status === 'DANG_CHAY' && coTao && (
+              <button type="button" className={btnPrimary} disabled={act.busy} onClick={() => goi('lsx_trinh', { p_code: x.code })}>
+                Trình duyệt
+              </button>
+            )}
+            {x.can_duyet && (
+              <>
+                <button type="button" className={btnPrimary} disabled={act.busy} onClick={() => goi('lsx_duyet', { p_code: x.code, p_ok: true })}>
+                  Duyệt phát hành
+                </button>
+                <button type="button" className={btnSecondary} onClick={() => setHop('TU_CHOI')}>
+                  Từ chối
+                </button>
+              </>
+            )}
+            {x.kind === 'M' && !x.co_l && x.status !== 'HUY' && coTao && (
+              <button type="button" className={btnSecondary} onClick={() => setChuyen(true)}>
+                Chuyển thành lệnh L
+              </button>
+            )}
+            {coTao && x.status === 'DANG_CHAY' && !dong && (
+              <button type="button" className={btnSecondary} onClick={() => setHop('DUNG')}>
+                Đề nghị dừng
+              </button>
+            )}
+            {coTao && x.status === 'TAM_DUNG' && (
+              <button type="button" className={btnPrimary} onClick={() => setHop('TIEP_TUC')}>
+                Đề nghị tiếp tục
+              </button>
+            )}
+            {coTao && x.status !== 'HUY' && x.tt !== 'HOAN_THANH' && (
+              <button type="button" className={btnDanger} onClick={() => setHop('HUY')}>
+                Đề nghị hủy
+              </button>
+            )}
+          </>
+        }
+      />
+      <ErrorBox message={act.error || error} onClose={() => (act.setError(null), setError(null))} />
+
+      <Card className="p-3 mb-3">
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <PlantBadge plant={x.plant} />
+          <TtChip tt={x.tt} />
+          <CanhBao x={x} />
+          {x.cho_io && <StatusChip tone="cam">Chờ IO từ {x.cho_io}</StatusChip>}
+          <span className="text-xs text-slate-600">
+            {LOAI[x.kind]} · SL {fmtNum(x.qty, 2)} · {fmtDate(x.start_date)} – {fmtDate(x.due_date)}
+          </span>
+        </div>
+        <ApprovalStepper steps={buoc(x)} />
+        {x.duyet === 'NHAP' && x.reject_reason && <div className="mt-2 text-xs text-rose-700 font-semibold">Bị trả lại: {x.reject_reason}</div>}
+        {choDn.map((d) => (
+          <div key={d.id} className="mt-2 text-xs bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            Đang chờ duyệt: <b>{DN[d.kind]}</b> — {d.reason} ({d.requested_name}).{' '}
+            <Link href="/ke-hoach/dung-huy" className="font-bold text-blue-700 hover:underline">
+              Xem đề nghị
+            </Link>
+          </div>
+        ))}
+      </Card>
+
+      <Tabs<Tab>
+        cuon
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'tt', label: 'Thông tin' },
+          { id: 'po', label: 'Hạng mục PO', count: data.lines.length },
+          { id: 'dot', label: 'Đợt', count: data.dots.length },
+          { id: 'lich', label: 'Lịch công đoạn', count: data.stages.length },
+          { id: 'td', label: 'Tiến độ' },
+          { id: 'io', label: 'IO' },
+          { id: 'nk', label: 'Nhật ký' },
+        ]}
+      />
+
+      {tab === 'tt' && (
+        <Card className="p-3">
+          <dl className="grid grid-cols-[130px_1fr] sm:grid-cols-[150px_1fr_150px_1fr] gap-x-3 gap-y-2 text-xs">
+            {(
+              [
+                ['Nhà máy đầu mối', x.plant],
+                ['Dòng sản phẩm', x.line],
+                ['Nguồn', NGUON[x.src]],
+                ['PO', x.po || '—'],
+                ['Khách hàng', x.customer || '—'],
+                ['Hạn giao PO', fmtDate(x.han_po)],
+                ...(x.src === 'PHIEU'
+                  ? [
+                      ['Số phiếu', x.req_no || '—'],
+                      ['Người duyệt BLĐ', `${x.req_approver || '—'} · ${fmtDate(x.req_date)}`],
+                      [
+                        'File phiếu',
+                        x.req_file && /^https?:\/\//.test(x.req_file) ? (
+                          <a className="text-blue-700 hover:underline break-all" href={x.req_file} target="_blank" rel="noopener noreferrer">
+                            Mở link
+                          </a>
+                        ) : (
+                          x.req_file || '—'
+                        ),
+                      ],
+                    ]
+                  : []),
+                ...(x.purpose ? [['Mục đích (BLĐ)', x.purpose]] : []),
+                ['Ghi chú', x.note || '—'],
+                ['Người lập', x.created_name || '—'],
+                ['Người trình', x.submitted_name || '—'],
+                ['Người duyệt', x.approved_name || '—'],
+              ] as [string, React.ReactNode][]
+            ).map(([k, v]) => (
+              <React.Fragment key={k}>
+                <dt className="text-slate-500">{k}</dt>
+                <dd className="text-slate-800 font-medium break-words min-w-0">{v}</dd>
+              </React.Fragment>
+            ))}
+          </dl>
+          {data.lien_quan.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-slate-100 text-xs">
+              <span className="text-slate-500">LSX liên quan: </span>
+              {data.lien_quan.map((z) => (
+                <Link key={z.code} href={`/ke-hoach/lsx/${z.code}`} className="mr-3 font-bold text-blue-700 hover:underline whitespace-nowrap">
+                  {z.code}
+                </Link>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {tab === 'po' && (
+        <Bang
+          rong="LSX chưa nối hạng mục PO"
+          cot={['Hạng mục', 'PO', 'SL phân bổ', 'SL trong PO', 'Hạn giao']}
+          dong={data.lines.map((l) => [
+            <span key="n" className="font-semibold">
+              {l.name}
+            </span>,
+            <Link key="p" href={`/po/${x.po_id}`} className="text-blue-700 hover:underline">
+              {l.po_no}
+            </Link>,
+            `${fmtNum(l.qty, 2)} ${l.unit}`,
+            fmtNum(l.po_qty, 2),
+            fmtDate(l.due),
+          ])}
+        />
+      )}
+
+      {tab === 'dot' && (
+        <Bang
+          rong="LSX chưa chia đợt (làm một đợt)"
+          cot={['Đợt', 'Số lượng', 'Bắt đầu', 'Hạn hoàn thành']}
+          dong={data.dots.map((d) => [`Đợt ${d.no}`, fmtNum(d.qty, 2), fmtDate(d.start_date), fmtDate(d.due_date)])}
+        />
+      )}
+
+      {tab === 'lich' && (
+        <>
+          {suaDuoc && (
+            <div className="mb-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={btnSecondary}
+                disabled={act.busy || !(data.stages.length || data.goi_y.length) || !x.due_date}
+                title="Lùi ngày bắt đầu từng công đoạn từ hạn hoàn thành theo thời gian chuẩn"
+                onClick={() => {
+                  if (data.stages.some((s) => s.manual) && !window.confirm('Xếp lại sẽ bỏ các ngày đã sửa tay. Tiếp tục?')) return;
+                  goi('lsx_xep_lich', { p_code: x.code, p_stages: data.stages.length ? data.stages.map((s) => s.stage) : data.goi_y });
+                }}
+              >
+                Tự xếp lịch từ hạn hoàn thành
+              </button>
+              <Link href="/ke-hoach/gantt" className={btnSecondary}>
+                Mở Gantt
+              </Link>
+            </div>
+          )}
+          <Bang
+            rong="Chưa có lịch công đoạn"
+            cot={['Công đoạn', 'Nhà máy', 'Bắt đầu', 'Kết thúc', 'Tiến độ']}
+            dong={data.stages.map((s) => [
+              <span key="s" className="font-semibold">
+                {s.stage}
+                {s.manual && <span className="ml-1 text-[10px] text-slate-500">(sửa tay)</span>}
+              </span>,
+              s.plant ? <PlantBadge key="p" plant={s.plant} /> : '—',
+              <NgaySua key="b" v={s.start_date} duoc={suaDuoc} onSave={(v) => goi('lsx_keo', { p_code: x.code, p_target: `CD:${s.stage}`, p_start: v, p_end: s.end_date })} />,
+              <NgaySua key="k" v={s.end_date} duoc={suaDuoc} onSave={(v) => goi('lsx_keo', { p_code: x.code, p_target: `CD:${s.stage}`, p_start: s.start_date, p_end: v })} />,
+              <div key="t" className="w-28">
+                <ProgressBar value={s.pct} />
+                <div className="text-[11px] text-slate-600">{fmtNum(s.pct)}%</div>
+              </div>,
+            ])}
+          />
+        </>
+      )}
+
+      {tab === 'td' && (
+        <>
+          <Card className="p-3 mb-3">
+            <div className="text-xs font-bold text-slate-800 mb-1">
+              Toàn LSX: {fmtNum(x.pct)}% · {x.n_items} chi tiết
+            </div>
+            <ProgressBar value={x.pct} />
+            <div className="text-[11px] text-slate-600 mt-1">Số liệu lấy từ quét QR (phân hệ Tiến độ).</div>
+          </Card>
+          <Bang
+            rong="Chưa có chi tiết (BOM nhập ở mốc Vật tư & định mức)"
+            cot={['Mục', 'Mã chi tiết', 'Tên', 'SL', 'Công đoạn']}
+            dong={data.items.map((i) => [i.item_no, i.part_code, i.part_name, fmtNum(i.qty_required, 2), (i.steps || []).join(' → ')])}
+          />
+        </>
+      )}
+
+      {tab === 'io' && (
+        <Card className="p-3 text-xs text-slate-700">
+          {x.cho_io && (
+            <div className="mb-2">
+              <StatusChip tone="cam">Chờ IO từ {x.cho_io}</StatusChip>
+              <span className="ml-2">IO trọn gói do {x.cho_io} (nhà máy pháp nhân) đặt cho {x.plant}.</span>
+            </div>
+          )}
+          <EmptyState text="Sắp có" hint="Đơn hàng nội bộ (IO) làm ở mốc sau; hiện LSX vẫn phát hành được khi chưa có IO." />
+        </Card>
+      )}
+
+      {tab === 'nk' && (
+        <Card className="p-3">
+          {!data.log.length && <EmptyState text="Chưa có nhật ký" />}
+          <ul className="space-y-1.5">
+            {data.log.map((l, i) => (
+              <li key={i} className="text-xs border-b border-slate-100 pb-1.5">
+                <span className="text-slate-500">{fmtTime(l.at)}</span> · <b>{l.by_name}</b> · {tenViec(l.action)}
+                {l.detail && <span className="text-slate-600">: {l.detail}</span>}
+              </li>
+            ))}
+            {data.de_nghi
+              .filter((d) => d.status !== 'CHO_DUYET')
+              .map((d) => (
+                <li key={`d${d.id}`} className="text-xs text-slate-600">
+                  <StatusChip tone={DN_TT[d.status][1]}>{DN_TT[d.status][0]}</StatusChip> {DN[d.kind]} — đề nghị: {d.requested_name}, duyệt: {d.decided_name}
+                </li>
+              ))}
+          </ul>
+        </Card>
+      )}
+
+      {hop === 'TU_CHOI' && (
+        <HopLyDo
+          title={`Từ chối ${x.code}`}
+          nut="Trả về nháp"
+          nguyHiem
+          onClose={() => setHop(null)}
+          onOk={async (ly) => {
+            await rpc('lsx_duyet', { p_code: x.code, p_ok: false, p_reason: ly });
+            await reload();
+          }}
+        />
+      )}
+      {hop && hop !== 'TU_CHOI' && (
+        <HopLyDo
+          title={`Đề nghị: ${DN[hop as LoaiDn]}`}
+          nut="Gửi đề nghị"
+          nguyHiem={hop === 'HUY'}
+          moTa={
+            hop === 'HUY'
+              ? 'Hủy không xóa tiến độ đã ghi. Sau khi TP kế hoạch duyệt, LSX không quét được nữa và không mở lại được.'
+              : hop === 'DUNG'
+                ? 'Sau khi TP kế hoạch duyệt, LSX đang dừng không ghi được tiến độ.'
+                : 'Sau khi TP kế hoạch duyệt, LSX quét tiến độ lại được.'
+          }
+          onClose={() => setHop(null)}
+          onOk={async (ly) => {
+            await rpc('lsx_de_nghi', { p_code: x.code, p_kind: hop, p_reason: ly });
+            await reload();
+          }}
+        />
+      )}
+      {sua && <SuaKeHoach d={data} onClose={() => setSua(false)} onDone={reload} />}
+      {chuyen && <ChuyenL d={data} onClose={() => setChuyen(false)} onDone={(c) => router.push(`/ke-hoach/lsx/${c}`)} />}
+    </>
+  );
+}
+
+const VIEC: Record<string, string> = {
+  TAO: 'Tạo',
+  TRINH: 'Trình duyệt',
+  DUYET: 'Duyệt',
+  TU_CHOI: 'Từ chối',
+  SUA_KE_HOACH: 'Sửa kế hoạch',
+  XEP_LICH: 'Xếp lịch',
+  KEO_LICH: 'Sửa lịch',
+  CHUYEN_L: 'Chuyển thành lệnh L',
+};
+function tenViec(a: string) {
+  if (VIEC[a]) return VIEC[a];
+  for (const [p, l] of [
+    ['DE_NGHI_', 'Đề nghị '],
+    ['DUYET_', 'Duyệt '],
+    ['TU_CHOI_', 'Từ chối '],
+  ] as const)
+    if (a.startsWith(p)) return l + (DN[a.slice(p.length) as LoaiDn] || '').toLowerCase();
+  return a;
+}
+
+function Bang({ cot, dong, rong }: { cot: string[]; dong: React.ReactNode[][]; rong: string }) {
+  return (
+    <Card>
+      {!dong.length ? (
+        <EmptyState text={rong} />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px]">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50">
+                {cot.map((c) => (
+                  <th key={c} className={th}>
+                    {c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {dong.map((r, i) => (
+                <tr key={i} className="border-b border-slate-100">
+                  {r.map((v, j) => (
+                    <td key={j} className={td}>
+                      {v}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Ngày sửa tại chỗ: lưu khi rời ô và có đổi */
+function NgaySua({ v, duoc, onSave }: { v: string; duoc: boolean; onSave: (v: string) => void }) {
+  if (!duoc) return <span className="whitespace-nowrap">{fmtDate(v)}</span>;
+  return <input key={v} type="date" defaultValue={v} className={cn(inputCls, 'w-36')} onBlur={(e) => e.target.value && e.target.value !== v && onSave(e.target.value)} />;
+}
+
+function SuaKeHoach({ d, onClose, onDone }: { d: ChiTiet; onClose: () => void; onDone: () => void }) {
+  const x = d.lsx;
+  const nhap = x.duyet === 'NHAP';
+  const [qty, setQty] = useState(x.qty ? String(x.qty) : '');
+  const [bd, setBd] = useState(x.start_date || '');
+  const [han, setHan] = useState(x.due_date || '');
+  const [ten, setTen] = useState(x.order_name);
+  const [note, setNote] = useState(x.note || '');
+  const [dots, setDots] = useState(d.dots.map((t) => ({ qty: String(t.qty), start_date: t.start_date, due_date: t.due_date })));
+  const act = useAction();
+  const doi = (i: number, k: 'qty' | 'start_date' | 'due_date', v: string) => setDots((a) => a.map((t, j) => (j === i ? { ...t, [k]: v } : t)));
+  return (
+    <Modal
+      open
+      width="max-w-xl"
+      title={`Sửa kế hoạch ${x.code}`}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className={btnSecondary} onClick={onClose}>
+            Bỏ qua
+          </button>
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={act.busy}
+            onClick={() =>
+              act
+                .run(() =>
+                  rpc('lsx_ke_hoach_put', {
+                    p_code: x.code,
+                    p: { ...(nhap || !x.qty ? { qty } : {}), start_date: bd, due_date: han, order_name: ten, note, dots },
+                  })
+                )
+                .then((ok) => {
+                  if (!ok) return;
+                  onDone();
+                  onClose();
+                })
+            }
+          >
+            Lưu
+          </button>
+        </>
+      }
+    >
+      <ErrorBox message={act.error} onClose={() => act.setError(null)} />
+      <div className="grid sm:grid-cols-3 gap-2">
+        <Field label="Số lượng" hint={!nhap && x.qty ? 'Đã phát hành: không đổi' : undefined}>
+          <input className={inputCls} inputMode="decimal" disabled={!nhap && !!x.qty} value={qty} onChange={(e) => setQty(e.target.value)} />
+        </Field>
+        <Field label="Ngày bắt đầu">
+          <input type="date" className={inputCls} value={bd} onChange={(e) => setBd(e.target.value)} />
+        </Field>
+        <Field label="Hạn hoàn thành" hint={x.han_po ? `Hạn giao PO: ${fmtDate(x.han_po)}` : undefined}>
+          <input type="date" className={inputCls} value={han} onChange={(e) => setHan(e.target.value)} />
+        </Field>
+      </div>
+      <Field label="Tên đơn hàng">
+        <input className={inputCls} value={ten} onChange={(e) => setTen(e.target.value)} />
+      </Field>
+      {x.src !== 'BLD' && (
+        <Field label="Ghi chú">
+          <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+      )}
+      <div className="text-xs font-bold text-slate-800">Đợt sản xuất</div>
+      {dots.map((t, i) => (
+        <div key={i} className="grid grid-cols-[70px_1fr_1fr_auto] gap-2 items-center">
+          <input className={inputCls} inputMode="decimal" aria-label={`Số lượng đợt ${i + 1}`} value={t.qty} onChange={(e) => doi(i, 'qty', e.target.value)} />
+          <input type="date" className={inputCls} aria-label={`Bắt đầu đợt ${i + 1}`} value={t.start_date} onChange={(e) => doi(i, 'start_date', e.target.value)} />
+          <input type="date" className={inputCls} aria-label={`Hạn đợt ${i + 1}`} value={t.due_date} onChange={(e) => doi(i, 'due_date', e.target.value)} />
+          <button type="button" className="p-1.5 text-slate-500 hover:text-rose-600" title="Bỏ đợt" onClick={() => setDots((a) => a.filter((_, j) => j !== i))}>
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      ))}
+      <button type="button" className={btnSecondary} onClick={() => setDots((a) => [...a, { qty: '', start_date: bd, due_date: han }])}>
+        <Plus className="w-3.5 h-3.5" /> Thêm đợt
+      </button>
+    </Modal>
+  );
+}
+
+function ChuyenL({ d, onClose, onDone }: { d: ChiTiet; onClose: () => void; onDone: (code: string) => void }) {
+  const [qty, setQty] = useState('');
+  const [han, setHan] = useState('');
+  const [sl, setSl] = useState<Record<number, string>>({});
+  const act = useAction();
+  return (
+    <Modal
+      open
+      title={`Chuyển ${d.lsx.code} thành lệnh L`}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className={btnSecondary} onClick={onClose}>
+            Bỏ qua
+          </button>
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={act.busy || !qty || !han}
+            onClick={() =>
+              act.run(async () => {
+                const lines = Object.entries(sl)
+                  .filter(([, v]) => Number(v) > 0)
+                  .map(([id, v]) => ({ line_id: Number(id), qty: Number(v) }));
+                const r = await rpc<{ code: string }>('lsx_chuyen_l', { p_code: d.lsx.code, p: { qty, due_date: han, lines } });
+                onDone(r.code);
+              })
+            }
+          >
+            Tạo lệnh L
+          </button>
+        </>
+      }
+    >
+      <ErrorBox message={act.error} onClose={() => act.setError(null)} />
+      <div className="text-xs text-slate-600">Cấp mã mới, chép chi tiết / công đoạn, ghi liên kết về lệnh mẫu. Lệnh L vẫn phải trình duyệt.</div>
+      <div className="grid sm:grid-cols-2 gap-2">
+        <Field label="Số lượng" required>
+          <input className={inputCls} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
+        </Field>
+        <Field label="Hạn hoàn thành" required>
+          <input type="date" className={inputCls} value={han} onChange={(e) => setHan(e.target.value)} />
+        </Field>
+      </div>
+      {d.lines.map((l) => (
+        <Field key={l.line_id} label={`Phân bổ cho “${l.name}” (PO ${fmtNum(l.po_qty, 2)} ${l.unit})`}>
+          <input className={inputCls} inputMode="decimal" value={sl[l.line_id] || ''} onChange={(e) => setSl((s) => ({ ...s, [l.line_id]: e.target.value }))} />
+        </Field>
+      ))}
+    </Modal>
+  );
+}

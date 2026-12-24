@@ -6,6 +6,7 @@ import { AlertTriangle, Building2, CalendarDays, Info, Plus, Workflow } from 'lu
 import { Card, PlantBadge, ProgressBar, StatusChip } from '@/components/chung';
 import { ErrorBox, fmtDate, fmtNum } from '@/components/common/ui';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/context/AuthContext';
 import { LSX_KIND_LABEL, type PoDetailData } from '@/types';
 import { Money, NhanChoIo, mauPct, tenPhuTrach, td, th, useRpc } from '../common';
 
@@ -76,6 +77,7 @@ function ChuoiPhapNhan({ po }: { po: PoDetailData }) {
 }
 
 export function PoTongQuan({ po, onRuiRo }: { po: PoDetailData; onRuiRo: () => void }) {
+  const { can } = useAuth();
   const [sapCo, setSapCo] = useState<string | null>(null);
   const dotCho = po.batches.find((b) => !b.done);
   const them = (label: string, module: string) => (
@@ -139,12 +141,16 @@ export function PoTongQuan({ po, onRuiRo }: { po: PoDetailData; onRuiRo: () => v
           <div className="rounded-xl border border-slate-300 p-3 space-y-2">
             <div className="flex justify-between items-center gap-2">
               <span className="text-[10px] font-bold text-slate-600 uppercase">Cấp 2 · Lệnh sản xuất ({po.lsx.length})</span>
-              {them('Thêm LSX', 'phân hệ Kế hoạch')}
+              {can('lsx.tao') && (
+                <a href={`/ke-hoach/lsx?tao=1&po=${po.id}`} className="text-xs font-bold text-blue-700 hover:underline">
+                  + Thêm LSX
+                </a>
+              )}
             </div>
             {po.lsx.length === 0 && <div className="text-xs text-slate-400">Chưa phát hành LSX</div>}
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
               {po.lsx.map((x) => (
-                <a key={x.code} href={`/lenh?lsx=${encodeURIComponent(x.code)}`} className="block rounded-lg border border-slate-200 px-2 py-1.5 hover:border-blue-400">
+                <a key={x.code} href={`/ke-hoach/lsx/${encodeURIComponent(x.code)}`} className="block rounded-lg border border-slate-200 px-2 py-1.5 hover:border-blue-400">
                   <div className="font-mono text-[11px] font-bold text-blue-700 break-all">{x.code}</div>
                   <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
                     <NhaMay p={x.plant} /> {LSX_KIND_LABEL[x.kind] || x.kind}

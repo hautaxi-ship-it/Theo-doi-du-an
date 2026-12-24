@@ -42,6 +42,7 @@ import {
   Shapes,
   ShieldCheck,
   ShoppingCart,
+  Timer,
   Tags,
   TriangleAlert,
   Truck,
@@ -118,13 +119,13 @@ export const MENU: MenuModule[] = [
     stage: 'GD1',
     dash: 'LSX theo trạng thái và nhà máy đầu mối, đề xuất LSX chờ duyệt, LSX trễ / nguy cơ trễ, tải các nhà máy.',
     items: [
-      { id: 'tong-quan', group: 'Tổng quan', icon: LayoutDashboard, label: 'Tổng quan kế hoạch' },
-      { id: 'lsx', group: 'Giao dịch', icon: ClipboardList, label: 'Lệnh sản xuất (tạo LSX 3 nguồn)', desc: 'Tạo LSX từ PO khách hàng / Phiếu yêu cầu BLĐ / Chỉ đạo BLĐ (đã chốt), lệnh M / L / F.' },
-      { id: 'de-xuat', group: 'Giao dịch', icon: FileClock, label: 'Đề xuất LSX chờ duyệt', desc: 'Chỉ đạo BLĐ: CV KH lập, TP KH nhà máy đầu mối duyệt thì mới cấp số.' },
-      { id: 'dung-huy', group: 'Giao dịch', icon: CirclePause, label: 'Dừng / tiếp tục / hủy LSX', desc: 'Dừng, tiếp tục, hủy hoặc giảm số lượng giữa chừng, có nhật ký.' },
-      { id: 'gantt', group: 'Theo dõi', icon: ChartGantt, label: 'Gantt', desc: 'Biểu đồ thời gian LSX theo nhà máy và công đoạn.' },
-      { id: 'can-tai', group: 'Theo dõi', icon: Scale, label: 'Cân tải', desc: 'Tải công đoạn / nhà máy theo tuần, phát hiện quá tải.' },
-      { id: 'canh-bao', group: 'Theo dõi', icon: TriangleAlert, label: 'Cảnh báo trễ', desc: 'Trễ, nguy cơ trễ, đúng tiến độ cho PO, LSX, IO.' },
+      { id: 'tong-quan', group: 'Tổng quan', icon: LayoutDashboard, label: 'Tổng quan kế hoạch', href: '/ke-hoach', right: 'lsx.x' },
+      { id: 'lsx', group: 'Giao dịch', icon: ClipboardList, label: 'Lệnh sản xuất', href: '/ke-hoach/lsx', right: 'lsx.x' },
+      { id: 'de-xuat', group: 'Giao dịch', icon: FileClock, label: 'Đề xuất LSX chờ duyệt', href: '/ke-hoach/de-xuat', right: 'lsx.x' },
+      { id: 'dung-huy', group: 'Giao dịch', icon: CirclePause, label: 'Dừng / tiếp tục / hủy LSX', href: '/ke-hoach/dung-huy', right: 'lsx.x' },
+      { id: 'gantt', group: 'Theo dõi', icon: ChartGantt, label: 'Gantt', href: '/ke-hoach/gantt', right: 'lsx.x' },
+      { id: 'can-tai', group: 'Theo dõi', icon: Scale, label: 'Cân tải', href: '/ke-hoach/can-tai', right: 'lsx.x' },
+      { id: 'canh-bao', group: 'Theo dõi', icon: TriangleAlert, label: 'Cảnh báo trễ', href: '/ke-hoach/canh-bao', right: 'lsx.x' },
     ],
   },
   {
@@ -258,6 +259,7 @@ export const MENU: MenuModule[] = [
     stage: 'GD1',
     items: [
       { id: 'danh-muc', group: 'Danh mục', icon: Tags, label: 'Danh mục sản xuất', href: '/danh-muc', right: 'cat.x' },
+      { id: 'thoi-gian-chuan', group: 'Danh mục', icon: Timer, label: 'Thời gian chuẩn & năng lực', href: '/danh-muc/thoi-gian-chuan', right: 'danhmuc.x' },
       { id: 'nhan-su', group: 'Danh mục', icon: Users, label: 'Nhân sự', href: '/nhan-su', right: 'admin' },
       { id: 'phan-quyen', group: 'Quản trị', icon: ShieldCheck, label: 'Phân quyền', desc: 'Ba chiều: phân hệ × chức năng × phạm vi (nhà máy / công đoạn).' },
       { id: 'esign', group: 'Quản trị', icon: PenLine, label: 'E-Sign', desc: 'Ký điện tử dùng chung cho IO, BBGH, phiếu lỗi…' },
@@ -275,13 +277,19 @@ export const itemHref = (m: MenuModule, i: MenuItem) => i.href || `/sap-co/${m.i
 
 /** Tìm phân hệ / mục theo đường dẫn (cả trang thật lẫn /sap-co/...) */
 export function findMenu(pathname: string): { m: MenuModule; i: MenuItem } | null {
+  // nhiều mục khớp tiền tố (/ke-hoach và /ke-hoach/lsx) thì lấy đường dẫn dài nhất
+  let kq: { m: MenuModule; i: MenuItem } | null = null;
+  let dai = 0;
   for (const m of MENU) {
     for (const i of m.items) {
       const h = itemHref(m, i);
-      if (pathname === h || pathname.startsWith(h + '/')) return { m, i };
+      if ((pathname === h || pathname.startsWith(h + '/')) && h.length > dai) {
+        kq = { m, i };
+        dai = h.length;
+      }
     }
   }
-  return null;
+  return kq;
 }
 
 /** Mục có được hiện cho người dùng không: trang thật theo quyền, mục "Sắp có" luôn hiện */
