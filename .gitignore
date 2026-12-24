@@ -36,3 +36,6 @@ bom-mau/
 # hệ thống cũ "Tiến độ SX" (chỉ đọc, chỉ sao chép SQL ra supabase/) và ảnh chụp giao diện cũ
 BaoCaoTienDoSanXuat/
 anh-tien-do-sx/
+
+# file giao việc theo mốc (chỉ dùng trên máy)
+moc-5.txt
