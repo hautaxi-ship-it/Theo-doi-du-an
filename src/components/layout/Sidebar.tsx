@@ -116,10 +116,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
                 type="button"
                 onClick={() => go(h)}
                 aria-current={active ? 'page' : undefined}
-                className={cn('app-sm-item w-full flex items-start justify-between gap-2 px-2.5 py-2.5 lg:py-2 rounded-md text-xs leading-snug text-left', active && 'font-bold', nhan && 'app-sm-off')}
+                className={cn('app-sm-item w-full flex items-start justify-between gap-2 px-2.5 py-2.5 lg:py-2 rounded-md text-xs leading-snug text-left', active ? 'font-bold' : 'font-medium', nhan && !active && 'app-sm-off')}
               >
                 <span className="min-w-0 break-words">{i.label}</span>
-                {nhan && <span className="text-[9px] leading-4 px-1 rounded border border-current shrink-0 whitespace-nowrap">{nhan}</span>}
+                {nhan && <span className="app-sm-tag leading-4 px-1.5 rounded shrink-0 whitespace-nowrap">{nhan}</span>}
               </button>
             );
           })}
@@ -162,7 +162,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
       {moKhung && (
         <aside className="app-sm w-[220px] h-full flex flex-col border-r" aria-label={`Mục của ${xem!.label}`}>
           <div className="app-sm-head h-16 shrink-0 flex items-center justify-between gap-2 pl-4 pr-2 border-b">
-            <h2 className="text-[13px] font-black leading-snug">{xem!.label}</h2>
+            <h2 className="app-sm-title text-[13px] font-black leading-snug">{xem!.label}</h2>
             <button type="button" onClick={() => setThu(true)} className="app-sm-item p-1.5 rounded-md shrink-0" title="Thu khung mục con" aria-label="Thu khung mục con">
               <ChevronsLeft className="w-4 h-4" />
             </button>
@@ -213,7 +213,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
             <button type="button" onClick={() => setMan(null)} className="app-sm-item p-2 rounded-md shrink-0" aria-label="Quay lại danh sách phân hệ">
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <h2 className="flex-1 text-sm font-black leading-snug">{truot?.label}</h2>
+            <h2 className="app-sm-title flex-1 text-sm font-black leading-snug">{truot?.label}</h2>
             <button type="button" onClick={onCloseMobile} className="app-sm-item p-2 rounded-md shrink-0" aria-label="Đóng menu">
               <X className="w-4 h-4" />
             </button>
