@@ -73,7 +73,7 @@ export function PlantCompareTable({ rows, exportName, title = 'So sánh các nh�
                       <td
                         key={c}
                         title={muc === 'tot' ? 'Tốt nhất' : muc === 'kem' ? 'Kém nhất' : undefined}
-                        className={cn('text-right text-xs tabular-nums px-3 py-1.5', c === 'TONG' && 'font-bold', muc === 'tot' && 'bg-emerald-50 text-emerald-800 font-bold', muc === 'kem' && 'bg-rose-50 text-rose-800 font-bold')}
+                        className={cn('text-right text-xs tabular-nums whitespace-nowrap px-3 py-1.5', c === 'TONG' && 'font-bold', muc === 'tot' && 'bg-emerald-50 text-emerald-800 font-bold', muc === 'kem' && 'bg-rose-50 text-rose-800 font-bold')}
                       >
                         {v === null || v === undefined ? '—' : r.dinhDang ? r.dinhDang(v) : v.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}
                       </td>

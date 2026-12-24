@@ -52,7 +52,7 @@ function HangMuc({ r }: { r: Dot }) {
         return (
           <div key={l.line_id}>
             <div className="flex justify-between gap-2">
-              <span className="truncate">{l.name}</span>
+              <span className="truncate" title={l.name}>{l.name}</span>
               <span className="text-slate-400 whitespace-nowrap">
                 {fmtNum(l.qty, 2)} {l.unit}
               </span>
@@ -264,8 +264,8 @@ export function GiaoHangView() {
               ['CHUA', 'Chưa giao đủ'],
             ],
           },
-          { key: 'tu', label: 'Hạn từ', type: 'date' },
-          { key: 'den', label: 'đến', type: 'date' },
+          { key: 'tu', label: 'Hạn từ', type: 'date', phu: true },
+          { key: 'den', label: 'đến', type: 'date', phu: true },
         ]}
       >
         {che === 'ds' && (
@@ -310,8 +310,8 @@ export function GiaoHangView() {
                     {trong.length === 0 && <div className="text-[11px] text-slate-300">—</div>}
                     {trong.map((r) => (
                       <a key={r.id} href={`/po/${r.po_id}`} className={cn('block border rounded-md px-1.5 py-1 mb-1 text-[11px] leading-tight', MAU[tinhTrang(r)])}>
-                        <b className="block truncate">{r.po_no}</b>
-                        <span className="block truncate">{r.customer_name}</span>
+                        <b className="block truncate" title={r.po_no}>{r.po_no}</b>
+                        <span className="block truncate" title={r.customer_name}>{r.customer_name}</span>
                         <span>
                           Đợt {r.no} · {fmtNum(r.delivered, 2)}/{fmtNum(r.qty, 2)}
                         </span>

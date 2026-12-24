@@ -58,3 +58,17 @@ Quy tắc nghiệp vụ: `docs/quy-tac-nghiep-vu.md` mục 11. Mọi phân hệ 
 | Biểu đồ | Màu nhà máy `plantFill()`; lưới, nền, chữ dùng `--chart-grid`, `--chart-surface`, `--chart-ink`, `--chart-muted`. |
 
 Ẩn trên giao diện là chưa đủ: hàm SQL trả số liệu phải lọc theo `nm_duoc()` / `nm_ok()`.
+
+## 7. BẢNG TỰ SOÁT GIAO DIỆN (bắt buộc)
+
+Trước khi báo xong **bất kỳ** việc giao diện nào: tự chụp màn hình soát, đối chiếu từng mục dưới đây, **mục nào chưa đạt thì sửa rồi mới báo**, và báo kết quả từng mục (đạt / không đạt / không áp dụng, kiểm bằng cách nào). Chưa kiểm được thì ghi rõ là chưa kiểm.
+
+| Mục | Yêu cầu |
+|---|---|
+| (a) Phân cách, chia nhóm | Danh sách, menu, bảng, thẻ có đường phân cách và nhóm rõ; mục nhiều thì chia nhóm có tiêu đề. |
+| (b) Tương phản | Chữ / nền ≥ 4.5:1 ở cả 3 giao diện; không dùng chữ mờ, `opacity` hay `text-slate-300/400` cho thông tin cần đọc. |
+| (c) Thẳng hàng | Cột, khoảng cách, chiều cao dòng đều; biểu tượng thẳng hàng với chữ. |
+| (d) Không vỡ chữ | Mã, số, ngày không gãy dòng; ô lọc không rớt dòng lẻ; tên dài rút gọn thì có chú thích (`title`) và không mất phần phân biệt. |
+| (e) Trạng thái | Có rê chuột, viền khi dùng bàn phím, đang tải (khung xương), rỗng (nói vì sao), lỗi. |
+| (f) Kích thước, giao diện | 1366px, 1920px, điện thoại (~390px); Xanh nhạt / Sáng / Tối; không tràn ngang cả trang, không lỗi console. |
+| (g) Dùng chung | Thành phần ở `src/components/chung`, màu nhà máy cố định (`PlantBadge`, `--plant-*`). |

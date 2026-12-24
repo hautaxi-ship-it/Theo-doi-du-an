@@ -328,6 +328,24 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   - Bấm phân hệ chỉ mở khung, không chuyển trang.
   - Mục đã làm hiện theo quyền.
   - Mục chưa làm có nhãn "Sắp có" và mở trang chung `/sap-co/<phân hệ>/<mục>`. Trang này hiện mô tả mục và dashboard dự kiến.
+- **Nhóm mục con** (khai báo ở `group` của từng mục; mỗi mục có `icon` lucide): tiêu đề nhỏ in hoa, giữa các mục có đường mảnh, giữa các nhóm đường đậm hơn. Ô "Giai đoạn 2–3" chia theo phân hệ rồi theo nhóm.
+- **Số việc chờ** cạnh mục (theo người đăng nhập, ẩn khi bằng 0): Biên bản giao hàng = số ở tab "Việc của tôi"; Chuyển giao = số dòng chờ công đoạn của mình nhận. Phân hệ mới làm thì thêm vào `useViecCho`.
+
+| Phân hệ | Nhóm và mục |
+|---|---|
+| Trung tâm điều hành | **Tổng quan**: Dashboard lãnh đạo khối · **Thực hiện**: Bàn làm việc của tôi |
+| Quản trị đơn hàng | **Tổng quan**: Tổng quan đơn hàng · **Danh mục**: Khách hàng · **Giao dịch**: PO khách hàng, Báo giá, Biên bản giao hàng · **Theo dõi**: Theo dõi giao hàng |
+| Kế hoạch & lệnh sản xuất | **Tổng quan**: Tổng quan kế hoạch · **Giao dịch**: Lệnh sản xuất (tạo LSX 3 nguồn), Đề xuất LSX chờ duyệt, Dừng / tiếp tục / hủy LSX · **Theo dõi**: Gantt, Cân tải, Cảnh báo trễ |
+| Kỹ thuật | **Tổng quan**: Tổng quan kỹ thuật · **Danh mục**: Tên tương đương công đoạn · **Thực hiện**: Up BOM, Kiểm tra cấu trúc BOM, Phát hành BOM vào LSX, So sánh / đổi BOM, Công nghệ máy, Nesting |
+| Đơn hàng nội bộ (IO) | **Tổng quan**: Tổng quan IO · **Giao dịch**: Tạo / danh sách IO, Ký 5 cấp, Nhận / từ chối IO, Biên bản giao hàng (BBGH) · **Theo dõi**: Đối chiếu, Hóa đơn nội bộ |
+| Kho vật tư | **Tổng quan**: Tổng quan kho · **Danh mục**: Vật tư & tồn kho, Remnant (tấm dư) · **Giao dịch**: Nhập kho, Cấp phát theo định mức BOM, Cấp phôi gia công, Đề nghị mua (tạm), Kiểm kê, Nhập tồn đầu kỳ từ Excel |
+| Tiến độ sản xuất | **Tổng quan**: Tổng quan sản xuất · **Thực hiện**: Quét QR tiến độ, Nhập tiến độ từ Excel, Chuyển giao, Lệnh & In QR, Báo hủy chi tiết · **Báo cáo**: Lịch sử quét, Báo cáo tiến độ, Báo cáo đồng bộ |
+| Chất lượng | **Tổng quan**: Tổng quan chất lượng · **Danh mục**: Danh mục chất lượng · **Thực hiện**: Scan kiểm tra, Phiếu lỗi, Xử lý phiếu lỗi, Lô chờ kiểm |
+| Mua hàng & gia công ngoài | **Tổng quan**: Tổng quan mua hàng · **Giao dịch**: Đề nghị mua → đơn mua, Gia công ngoài |
+| Thiết bị & bảo trì | **Tổng quan**: Tổng quan thiết bị · **Danh mục**: Danh sách thiết bị · **Thực hiện**: Kế hoạch bảo trì |
+| Giá thành sản xuất | **Tổng quan**: Giá thành theo LSX |
+| Nền tảng dùng chung | **Danh mục**: Danh mục sản xuất, Nhân sự · **Quản trị**: Phân quyền, E-Sign, Nhật ký hệ thống, Thiết lập · **Cá nhân**: Thông báo, Đổi mật khẩu |
+
 - **Thứ tự trong menu:**
   1. Trung tâm điều hành.
   2. Các phân hệ 1 → 7.

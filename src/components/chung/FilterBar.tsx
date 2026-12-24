@@ -13,6 +13,8 @@ export interface FilterDef {
   type?: 'select' | 'date' | 'text';
   /** [giá trị, nhãn] cho type select; dòng "tất cả" tự thêm theo label */
   options?: [string, string][];
+  /** ô ít dùng: ẩn sau nút "Lọc thêm" để hàng lọc chính không rớt dòng (đang có giá trị thì luôn hiện) */
+  phu?: boolean;
 }
 
 /** Bộ lọc của một trang: nhớ theo người dùng trên máy */
@@ -48,6 +50,7 @@ export function FilterBar<T extends Filters>({
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [them, setThem] = useState(false);
   const [saved, setSaved] = useLuu<{ name: string; filters: Partial<T> }[]>(`${page}:bo-loc`, []);
   const n = defs.filter((d) => filters[d.key]).length;
   const dirty = n > 0 || (search && !!filters[search.key]);
@@ -73,14 +76,16 @@ export function FilterBar<T extends Filters>({
         {children}
       </div>
       <div className={cn('flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2', open ? 'flex' : 'hidden sm:flex')}>
-        {defs.map((d) =>
+        {defs
+          .filter((d) => !d.phu || them || open || filters[d.key])
+          .map((d) =>
           d.type === 'date' || d.type === 'text' ? (
             <label key={d.key} className="flex items-center gap-1.5 text-[11px] text-slate-500">
               <span className="whitespace-nowrap w-20 sm:w-auto">{d.label}</span>
               <input type={d.type} className={cn(inputCls, 'sm:w-36')} value={filters[d.key] || ''} onChange={(e) => set(d.key, e.target.value)} />
             </label>
           ) : (
-            <select key={d.key} aria-label={d.label} className={cn(inputCls, 'sm:w-auto sm:max-w-[220px]', filters[d.key] && 'border-blue-500')} value={filters[d.key] || ''} onChange={(e) => set(d.key, e.target.value)}>
+            <select key={d.key} aria-label={d.label} className={cn(inputCls, 'sm:w-auto sm:max-w-[190px]', filters[d.key] && 'border-blue-500')} value={filters[d.key] || ''} onChange={(e) => set(d.key, e.target.value)}>
               <option value="">{d.label}: tất cả</option>
               {d.options?.map(([v, l]) => (
                 <option key={v} value={v}>
@@ -89,6 +94,11 @@ export function FilterBar<T extends Filters>({
               ))}
             </select>
           )
+        )}
+        {defs.some((d) => d.phu) && !open && (
+          <button type="button" className={cn(btnSecondary, 'hidden sm:inline-flex')} aria-expanded={them} onClick={() => setThem(!them)}>
+            <Filter className="w-3.5 h-3.5" /> {them ? 'Ẩn lọc thêm' : 'Lọc thêm'}
+          </button>
         )}
         {dirty && (
           <>

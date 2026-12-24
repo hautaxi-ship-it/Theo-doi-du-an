@@ -8,6 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Before building or changing any screen, read `docs/chuan-giao-dien.md`** (mandatory for every module): use the shared components in `src/components/chung` (PageHeader, KpiStrip, FilterBar, DataTable, DetailDrawer, badges); do not make per-module copies.
 
+**Before reporting ANY UI work as done: run the "BẢNG TỰ SOÁT GIAO DIỆN"** (`docs/chuan-giao-dien.md` section 7): take screenshots, check items (a)–(g) at 1366px, 1920px, phone and all 3 themes, fix whatever fails, and report the result item by item (say plainly what was not checked).
+
 **Mandatory for every module: "one group, figures split by plant"** (`docs/quy-tac-nghiep-vu.md` section 11, `docs/chuan-giao-dien.md` section 6): every page with figures has `ScopeSwitcher`, KPI cards split THCK / NMK / TBCD, dashboards have `PlantCompareTable`, every report and export has a plant column, and the server (`nm_ok`) enforces which plants a user may see.
 
 **Before any business-logic work, read `docs/quy-tac-nghiep-vu.md`.** It is the single source of business rules (shared LSX code and its monthly sequence, IO creation, 5-level IO approval, F orders, stop and cancel). When it conflicts with existing code or older notes, the doc wins. Update the doc first when a rule changes.

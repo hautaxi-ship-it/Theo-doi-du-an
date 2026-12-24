@@ -169,7 +169,7 @@ export function PoPage({ id }: { id: number }) {
                     {qua && <Check className="w-3.5 h-3.5" aria-label="Đã qua" />}
                   </div>
                   <div className="text-xs font-bold leading-snug">{PO_STATUS[s][0]}</div>
-                  <div className={cn('text-[10px] mt-0.5', hienTai && !dung ? 'text-white/80' : 'text-slate-400')}>{i <= cur && po.stage_dates[s] ? fmtDate(po.stage_dates[s]) : ' '}</div>
+                  <div className={cn('text-[10px] mt-0.5', hienTai && !dung ? 'text-white' : 'text-slate-400')}>{i <= cur && po.stage_dates[s] ? fmtDate(po.stage_dates[s]) : ' '}</div>
                 </li>
               );
             })}

@@ -175,7 +175,7 @@ export function DataTable<R>({
                       )}
                     </th>
                   ))}
-                  {actions && <th className="bg-slate-50 border-b border-slate-200" />}
+                  {actions && <th className="sticky right-0 bg-slate-50 border-b border-slate-200" />}
                 </tr>
               </thead>
               <tbody>
@@ -200,7 +200,7 @@ export function DataTable<R>({
                         </td>
                       ))}
                       {actions && (
-                        <td className="px-2 py-1.5 align-top text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <td className="sticky right-0 bg-white border-l border-slate-100 px-2 py-1.5 align-top text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           {actions(r)}
                         </td>
                       )}

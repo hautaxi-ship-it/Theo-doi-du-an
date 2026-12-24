@@ -276,7 +276,7 @@ export function BbghView() {
       cell: (n) => (
         <div className="max-w-[220px]">
           {n.items.slice(0, 2).map((i) => (
-            <div key={i.name} className="truncate">
+            <div key={i.name} className="truncate" title={i.name}>
               {i.name}: {fmtNum(i.qty, 2)} {i.unit}
             </div>
           ))}
@@ -342,9 +342,9 @@ export function BbghView() {
           { key: 'node_id', label: 'Khách hàng', options: treeOptions(tree.data?.nodes || []) },
           { key: 'po', label: 'PO', options: uniq((n) => [String(n.po_id), n.po_no]) },
           { key: 'dot', label: 'Đợt', options: uniq((n) => [String(n.batch_no), String(n.batch_no)]) },
-          { key: 'nguoi', label: 'Người lập', options: uniq((n) => [n.created_name || '', n.created_name || '—']) },
-          { key: 'tu', label: 'Giao từ', type: 'date' },
-          { key: 'den', label: 'đến', type: 'date' },
+          { key: 'nguoi', label: 'Người lập', phu: true, options: uniq((n) => [n.created_name || '', n.created_name || '—']) },
+          { key: 'tu', label: 'Giao từ', type: 'date', phu: true },
+          { key: 'den', label: 'đến', type: 'date', phu: true },
         ]}
       />
       <DataTable

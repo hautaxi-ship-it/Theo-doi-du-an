@@ -237,7 +237,7 @@ function DaiGiaoHang({ dots }: { dots: DeliveryRow[] }) {
         <EmptyState text="Không có đợt giao nào trong 14 ngày tới" />
       ) : (
         <div className="overflow-x-auto p-2">
-          <div className="grid gap-1 min-w-[980px]" style={{ gridTemplateColumns: 'repeat(14, minmax(0, 1fr))' }}>
+          <div className="grid gap-x-1 gap-y-3 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7">
             {ngay.map((d) => (
               <div key={d} className="min-w-0">
                 <div className={cn('text-center text-[10px] font-bold pb-1 border-b', d === t ? 'text-blue-700 border-blue-600' : 'text-slate-500 border-slate-200')}>
@@ -254,7 +254,7 @@ function DaiGiaoHang({ dots }: { dots: DeliveryRow[] }) {
                         className="relative block rounded border border-slate-200 pl-2.5 pr-1 py-0.5 hover:bg-slate-50 overflow-hidden"
                       >
                         <span className="absolute inset-y-0 left-0 w-1" style={{ background: plantFill(x.plant) }} />
-                        <div className="text-[10px] leading-tight font-bold text-slate-800 break-all">{x.po_no}</div>
+                        <div className="text-[10px] leading-tight font-bold text-slate-800 truncate">{x.po_no}</div>
                         <div className="text-[9px] text-slate-500 truncate">{x.plant}</div>
                       </a>
                     ))}
@@ -301,8 +301,8 @@ function CanXuLy({ rows }: { rows: PoRow[] }) {
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="font-semibold truncate">{r.customer_name}</div>
-                <div className="text-[11px] text-slate-500 truncate">{r.project || r.main_line}</div>
+                <div className="font-semibold truncate" title={r.customer_name}>{r.customer_name}</div>
+                <div className="text-[11px] text-slate-500 truncate" title={r.project || r.main_line || undefined}>{r.project || r.main_line}</div>
               </div>
               <div>
                 <PlantBadge plant={r.plant} />

@@ -85,9 +85,9 @@ export function PoView() {
       value: (r) => r.po_no,
       cell: (r) => (
         <>
-          <b className="text-blue-700 text-[13px]">{r.po_no}</b>
-          <div className="text-[11px] text-slate-500">{soLuong(r.units)}</div>
-          {data?.can_gia && giaTri(r) && <div className="text-[11px] text-slate-500">{giaTri(r)}</div>}
+          <b className="text-blue-700 text-[13px] whitespace-nowrap">{r.po_no}</b>
+          <div className="text-[11px] text-slate-500 whitespace-nowrap">{soLuong(r.units)}</div>
+          {data?.can_gia && giaTri(r) && <div className="text-[11px] text-slate-500 whitespace-nowrap">{giaTri(r)}</div>}
         </>
       ),
     },
@@ -96,9 +96,9 @@ export function PoView() {
       label: 'Khách hàng & dự án',
       value: (r) => r.customer_name,
       cell: (r) => (
-        <div className="max-w-[220px]">
+        <div className="max-w-[165px]">
           <b>{r.customer_name}</b>
-          <div className="text-[11px] text-slate-500 line-clamp-2">{r.project || r.main_line}</div>
+          <div className="text-[11px] text-slate-500 line-clamp-2" title={r.project || r.main_line || undefined}>{r.project || r.main_line}</div>
         </div>
       ),
     },
@@ -122,13 +122,13 @@ export function PoView() {
       label: 'NM chính',
       value: (r) => r.plant,
       cell: (r) => (
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex flex-col items-start gap-1 max-w-[76px]">
           <PlantBadge plant={r.plant} />
           {r.chi_phap_nhan && <NhanPhapNhan />}
         </div>
       ),
     },
-    { id: 'ngay', label: 'Ngày đặt hàng', value: (r) => r.po_date, export: (r) => fmtDate(r.po_date), cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.po_date)}</span> },
+    { id: 'ngay', label: 'Ngày đặt hàng', hidden: true, value: (r) => r.po_date, export: (r) => fmtDate(r.po_date), cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.po_date)}</span> },
     {
       id: 'han',
       label: 'Hạn giao',
@@ -138,6 +138,7 @@ export function PoView() {
         r.due ? (
           <>
             <span className="whitespace-nowrap">{fmtDate(r.due)}</span>
+            <div className="text-[11px] text-slate-500 whitespace-nowrap">Đặt {fmtDate(r.po_date)}</div>
             <div>{dangMo(r) && soNgay(r.due, td) <= 7 && <Countdown due={r.due} today={td} />}</div>
           </>
         ) : (
@@ -150,7 +151,7 @@ export function PoView() {
       value: (r) => r.pct,
       export: (r) => r.pct,
       cell: (r) => (
-        <div className="min-w-[110px]">
+        <div className="min-w-[96px]">
           <b className={mauPct(r.pct).chu}>{r.pct}%</b>
           <ProgressBar parts={[{ label: '', value: r.pct, className: mauPct(r.pct).nen }]} title={`${r.pct}%`} className="mt-1" />
           <div className="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">{lsxText(r)}</div>
@@ -174,7 +175,7 @@ export function PoView() {
       value: (r) => r.sales?.name || '',
       export: (r) => `${tenPhuTrach(r.sales)} / ${tenPhuTrach(r.planner)}`,
       cell: (r) => (
-        <div className="max-w-[150px] text-[11px]">
+        <div className="max-w-[140px] text-[11px]">
           <div className="truncate" title={`NV kinh doanh: ${tenPhuTrach(r.sales)}`}>
             <span className="text-slate-400">KD </span>
             {tenPhuTrach(r.sales)}
@@ -256,10 +257,10 @@ export function PoView() {
             options: [['_mo', 'Đang mở'], ['_khong_huy', 'Trừ PO hủy'], ...Object.entries(PO_STATUS).map(([k, v]) => [k, v[0]] as [string, string])],
           },
           { key: 'delay', label: 'Cảnh báo', options: [['TRE', 'Trễ hạn'], ['NGUY_CO', 'Nguy cơ trễ']] },
-          { key: 'nvkd', label: 'NV kinh doanh', options: dsNguoi(all || [], (r) => r.sales) },
-          { key: 'cvkh', label: 'CV kế hoạch', options: dsNguoi(all || [], (r) => r.planner) },
-          { key: 'tu', label: 'Đặt hàng từ', type: 'date' },
-          { key: 'den', label: 'Đặt hàng đến', type: 'date' },
+          { key: 'nvkd', label: 'NV kinh doanh', phu: true, options: dsNguoi(all || [], (r) => r.sales) },
+          { key: 'cvkh', label: 'CV kế hoạch', phu: true, options: dsNguoi(all || [], (r) => r.planner) },
+          { key: 'tu', label: 'Đặt hàng từ', type: 'date', phu: true },
+          { key: 'den', label: 'Đặt hàng đến', type: 'date', phu: true },
         ]}
       />
       <DataTable
@@ -271,13 +272,15 @@ export function PoView() {
         actions={(r) => (
           <button
             type="button"
-            className={cn(btnSecondary, '!px-2 !py-1 whitespace-nowrap')}
+            className={cn(btnSecondary, '!px-2 !py-1')}
+            title="Chi tiết"
+            aria-label={`Chi tiết ${r.po_no}`}
             onClick={(e) => {
               e.stopPropagation();
               mo(r.id);
             }}
           >
-            <Eye className="w-3.5 h-3.5" /> Chi tiết
+            <Eye className="w-3.5 h-3.5" /> <span className="md:hidden">Chi tiết</span>
           </button>
         )}
         loading={loading}

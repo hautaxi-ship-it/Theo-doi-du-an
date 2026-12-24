@@ -30,6 +30,7 @@ import { useAuth } from '@/context/AuthContext';
 import { MENU, findMenu, itemHref, itemVisible, type MenuModule } from '@/lib/menu';
 import { cn } from '@/lib/utils';
 import { ThacoLogo } from './ThacoLogo';
+import { useViecCho } from './viec-cho';
 
 interface SidebarProps {
   isMobileOpen?: boolean;
@@ -64,6 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
   const pathname = usePathname();
   const { isAdmin, can } = useAuth();
   const sub = useSubModules();
+  const viec = useViecCho();
 
   const hienMuc = (m: MenuModule) => m.items.filter((i) => itemVisible(i, can, isAdmin));
   const gd1 = [...MENU.filter((m) => m.stage === 'GD1' && m.id !== 'nen-tang'), ...MENU.filter((m) => m.id === 'nen-tang')];
@@ -101,30 +103,52 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
   };
 
   const cacMuc = (x: Muc) => (
-    <div className="px-2 py-2 space-y-0.5">
-      {x.mods.map((m) => (
-        <React.Fragment key={m.id}>
-          {x.mods.length > 1 && <div className="px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider">{m.label}</div>}
-          {hienMuc(m).map((i) => {
-            const h = itemHref(m, i);
-            const active = pathname === h || pathname.startsWith(h + '/');
-            const tat = !!i.sub && sub !== null && !sub[i.sub];
-            const nhan = tat ? 'Tạm chưa dùng' : !i.href ? 'Sắp có' : null;
-            return (
-              <button
-                key={i.id}
-                type="button"
-                onClick={() => go(h)}
-                aria-current={active ? 'page' : undefined}
-                className={cn('app-sm-item w-full flex items-start justify-between gap-2 px-2.5 py-2.5 lg:py-2 rounded-md text-xs leading-snug text-left', active ? 'font-bold' : 'font-medium', nhan && !active && 'app-sm-off')}
-              >
-                <span className="min-w-0 break-words">{i.label}</span>
-                {nhan && <span className="app-sm-tag leading-4 px-1.5 rounded shrink-0 whitespace-nowrap">{nhan}</span>}
-              </button>
-            );
-          })}
-        </React.Fragment>
-      ))}
+    <div className="pb-2">
+      {x.mods.map((m) => {
+        const items = hienMuc(m);
+        return (
+          <React.Fragment key={m.id}>
+            {x.mods.length > 1 && <div className="app-sm-mod px-3 pt-3 pb-1 text-xs font-black">{m.label}</div>}
+            {Array.from(new Set(items.map((i) => i.group))).map((g) => (
+              <section key={g} className="app-sm-group" aria-label={g}>
+                <h3 className="app-sm-gtitle px-3 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wider">{g}</h3>
+                <ul>
+                  {items
+                    .filter((i) => i.group === g)
+                    .map((i) => {
+                      const h = itemHref(m, i);
+                      const active = pathname === h || pathname.startsWith(h + '/');
+                      const tat = !!i.sub && sub !== null && !sub[i.sub];
+                      const nhan = tat ? 'Tạm chưa dùng' : !i.href ? 'Sắp có' : null;
+                      const so = viec[`${m.id}/${i.id}`] || 0;
+                      const Icon = i.icon;
+                      return (
+                        <li key={i.id} className="app-sm-li px-2 py-px">
+                          <button
+                            type="button"
+                            onClick={() => go(h)}
+                            title={i.label}
+                            aria-current={active ? 'page' : undefined}
+                            className={cn('app-sm-item relative w-full h-10 flex items-center gap-2 pl-2.5 pr-1.5 rounded-md text-xs leading-4 text-left', active ? 'font-bold' : 'font-medium', nhan && !active && 'app-sm-off')}
+                          >
+                            <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span className="flex-1 min-w-0 line-clamp-2">{i.label}</span>
+                            {nhan && <span className="app-sm-tag leading-4 px-1.5 rounded shrink-0 whitespace-nowrap">{nhan}</span>}
+                            {so > 0 && (
+                              <span className="app-sm-so shrink-0 min-w-[20px] px-1 rounded-full text-center text-[11px] leading-5 font-bold" aria-label={`${so} việc đang chờ`}>
+                                {so > 99 ? '99+' : so}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </section>
+            ))}
+          </React.Fragment>
+        );
+      })}
     </div>
   );
 
@@ -160,7 +184,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
         </nav>
       </aside>
       {moKhung && (
-        <aside className="app-sm w-[220px] h-full flex flex-col border-r" aria-label={`Mục của ${xem!.label}`}>
+        <aside className="app-sm w-[230px] h-full flex flex-col border-r" aria-label={`Mục của ${xem!.label}`}>
           <div className="app-sm-head h-16 shrink-0 flex items-center justify-between gap-2 pl-4 pr-2 border-b">
             <h2 className="app-sm-title text-[13px] font-black leading-snug">{xem!.label}</h2>
             <button type="button" onClick={() => setThu(true)} className="app-sm-item p-1.5 rounded-md shrink-0" title="Thu khung mục con" aria-label="Thu khung mục con">

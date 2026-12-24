@@ -66,6 +66,8 @@ html.theme-xanh-nhat {
   --sm-active: #00529c;
   --sm-active-fg: #ffffff;
   --sm-hover: #d3e5f6;
+  --sm-sep: #cfe0f2;
+  --sm-group: #4a6a8c;
   --sm-off: #3f5f80;
   --sm-title: #00529c;
   --sm-tag-bg: #fff4d6;
@@ -153,6 +155,8 @@ html.theme-sang {
   --sm-active: #00529c;
   --sm-active-fg: #ffffff;
   --sm-hover: #d3e5f6;
+  --sm-sep: #cfe0f2;
+  --sm-group: #4a6a8c;
   --sm-off: #3f5f80;
   --sm-title: #00529c;
   --sm-tag-bg: #fff4d6;
@@ -230,6 +234,8 @@ html.theme-toi {
   --sm-active: #1664b6;
   --sm-active-fg: #ffffff;
   --sm-hover: #1a2c4a;
+  --sm-sep: #1c2d4b;
+  --sm-group: #8fa9c9;
   --sm-off: #93aed0;
   --sm-title: #8cc4ff;
   --sm-tag-bg: #3a2c0a;
@@ -322,6 +328,41 @@ header.thaco-header {
 .app-sm-item[aria-current='page'] {
   background-color: var(--sm-active);
   color: var(--sm-active-fg);
+}
+
+.app-sm-group + .app-sm-group,
+.app-sm-mod {
+  border-top: 1px solid var(--sm-line);
+}
+.app-sm-li + .app-sm-li {
+  border-top: 1px solid var(--sm-sep);
+}
+.app-sm-gtitle {
+  color: var(--sm-group);
+}
+.app-sm-item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 2px;
+  background-color: #7fd0ff;
+}
+.app-sm-so {
+  background-color: #c8102e;
+  color: #ffffff;
+}
+
+/* Viền nổi khi dùng bàn phím (mọi nút, liên kết, ô nhập) */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid rgb(var(--acc-500));
+  outline-offset: 1px;
+}
+.app-sb :focus-visible {
+  outline-color: #ffffff;
+  outline-offset: -3px;
 }
 
 .app-sb-overlay {
@@ -442,4 +483,29 @@ html.theme-toi .bg-blue-100 {
   .no-print {
     display: none !important;
   }
+}
+
+/* ---------- Tương phản chữ tối thiểu 4.5:1 (docs/chuan-giao-dien.md mục 7) ---------- */
+html:not(.theme-toi) .text-slate-400 {
+  color: rgb(var(--neu-500));
+}
+html:not(.theme-toi) .bg-slate-200.text-slate-500 {
+  color: rgb(var(--neu-600));
+}
+html:not(.theme-toi) .text-amber-600 {
+  color: #a34a06;
+}
+html:not(.theme-toi) .text-emerald-600 {
+  color: #047857;
+}
+html.theme-toi .text-rose-600:not([class*='bg-rose']) {
+  color: #fb7185;
+}
+html.theme-toi .text-amber-700:not([class*='bg-amber']),
+html.theme-toi .bg-amber-50.text-amber-800,
+html.theme-toi .bg-amber-50 .text-amber-800 {
+  color: #fcd34d;
+}
+html.theme-toi .bg-slate-200.text-slate-500 {
+  color: #cbd5e1 !important;
 }

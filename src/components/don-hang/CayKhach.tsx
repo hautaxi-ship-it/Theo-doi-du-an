@@ -60,7 +60,7 @@ export function CayKhach(p: CayProps) {
       <button type="button" className={cn(btnSecondary, 'lg:hidden w-full')} aria-expanded={moCay} onClick={() => setMoCay(!moCay)}>
         Cây khách hàng{p.sel !== null && `: ${byId.get(p.sel)?.name}`} {moCay ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
       </button>
-      <Card className={cn('p-2 lg:block', !moCay && 'hidden')}>
+      <Card className={cn('p-2 lg:block lg:max-h-[380px] lg:overflow-y-auto', !moCay && 'hidden')}>
         <div className="flex items-center justify-between px-2 py-1">
           <button type="button" className={cn('text-xs font-bold', p.sel === null ? 'text-blue-700' : 'text-slate-600')} onClick={() => p.onSel(null)}>
             Tất cả nhóm
@@ -132,11 +132,12 @@ export function CayKhach(p: CayProps) {
                 </div>
                 {mo &&
                   khach.map((c) => (
-                    <div key={`k${c.id}`} className={cn('group relative flex items-center rounded-lg text-xs hover:bg-slate-50', !c.active && 'opacity-50')} style={{ paddingLeft: (n.depth + 1) * 14 + 24 }}>
+                    <div key={`k${c.id}`} className={cn('group relative flex items-center rounded-lg text-xs hover:bg-slate-50', !c.active && 'italic')} style={{ paddingLeft: (n.depth + 1) * 14 + 24 }}>
                       <button type="button" className="flex-1 min-w-0 flex items-center gap-1.5 text-left py-1 text-slate-600" onClick={() => p.onOpen(c.id)} title={c.name}>
                         <Building2 className="w-3.5 h-3.5 shrink-0 text-blue-600" aria-label="Khách hàng" />
                         <span className="truncate">{c.name}</span>
                         {c.is_demo && <span className="text-[9px] px-1 rounded border border-slate-300 text-slate-400">demo</span>}
+                        {!c.active && <span className="text-[9px] px-1 rounded border border-slate-300 text-slate-500">ngừng</span>}
                       </button>
                       {canSua && (
                         <Noi chon={false}>

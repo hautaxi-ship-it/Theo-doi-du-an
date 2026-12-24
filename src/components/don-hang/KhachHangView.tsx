@@ -106,11 +106,6 @@ export function KhachHangView() {
     </option>
   ));
   const icon = 'p-1 text-slate-400 hover:text-blue-700';
-  const duongDan = (p: string) => {
-    const a = p.split(' › ');
-    return a.length > 2 ? `… › ${a.slice(-2).join(' › ')}` : p;
-  };
-
   const columns: Col<Row>[] = [
     { id: 'ma', label: 'Mã', value: (c) => c.code, cell: (c) => <b className="text-blue-700 whitespace-nowrap">{c.code}</b> },
     {
@@ -118,8 +113,9 @@ export function KhachHangView() {
       label: 'Tên khách hàng',
       value: (c) => c.name,
       cell: (c) => (
-        <div className={cn(!c.active && 'opacity-50')}>
+        <div className={cn(!c.active && 'italic')}>
           <b>{c.name}</b>
+          {!c.active && <span className="ml-1 text-[9px] px-1 rounded border border-slate-300 text-slate-500">ngừng</span>}
           {c.is_demo && <span className="ml-1 text-[9px] px-1 rounded border border-slate-300 text-slate-400">demo</span>}
           <div className="text-[11px] text-slate-400">{c.po_moi ? `PO gần nhất ${c.po_moi.split('-').reverse().join('/')}` : 'Chưa có PO'}</div>
         </div>
@@ -129,11 +125,23 @@ export function KhachHangView() {
       id: 'nhom',
       label: 'Nhóm',
       value: (c) => c.attrs.path,
-      cell: (c) => (
-        <span title={c.attrs.path}>
-          <StatusChip>{duongDan(c.attrs.path)}</StatusChip>
-        </span>
-      ),
+      // đủ mọi cấp: cấp đầu ở dòng trên, các cấp dưới ở dòng dưới, chỉ xuống dòng giữa hai cấp
+      cell: (c) => {
+        const [dau, ...sau] = c.attrs.path.split(' › ');
+        return (
+          <div className="text-[11px] leading-4">
+            <div className="font-semibold text-slate-700">{dau}</div>
+            <div className="text-slate-500">
+              {sau.map((s, i) => (
+                <span key={i} className="inline-block whitespace-nowrap">
+                  {i > 0 && <span className="px-1">›</span>}
+                  {s}
+                </span>
+              ))}
+            </div>
+          </div>
+        );
+      },
     },
     { id: 'mo', label: 'PO đang mở', value: (c) => c.mo, align: 'right' },
     ...(data?.can_gia
@@ -181,8 +189,10 @@ export function KhachHangView() {
       value: (c) => c.contact,
       cell: (c) => (
         <>
-          {c.contact || '—'}
-          <div className="text-[11px] text-slate-400">{c.phone}</div>
+          <div className="truncate max-w-[150px]" title={c.contact || undefined}>
+            {c.contact || '—'}
+          </div>
+          <div className="text-[11px] text-slate-400 whitespace-nowrap">{c.phone}</div>
         </>
       ),
     },
@@ -239,7 +249,7 @@ export function KhachHangView() {
       />
       {loading && !data && <Skeleton />}
       {data && (
-        <div className="grid lg:grid-cols-[250px_minmax(0,1fr)] gap-3 items-start">
+        <div className="grid lg:grid-cols-[300px_minmax(0,1fr)] gap-3 items-stretch">
           <CayKhach
             nodes={data.nodes}
             customers={data.customers}
@@ -254,8 +264,10 @@ export function KhachHangView() {
             onXoaNhom={(n) => window.confirm(`Xóa nhóm “${n.name}”?`) && run('kh_node_delete', { p_id: n.id }, () => setSel(null))}
             onXoaKhach={(c) => window.confirm(`Xóa khách hàng “${c.name}”?`) && run('kh_delete', { p_id: c.id })}
           />
-          <div className="space-y-3 min-w-0">
+          <div className="min-w-0 flex flex-col [&>*]:flex-1">
             <MaTran nodes={data.nodes} customers={data.customers} pos={pos} sel={sel} metric={metric} chon={data.can_gia && <ChiSoChon value={metric} onChange={setChiSo} />} />
+          </div>
+          <div className="lg:col-span-2 min-w-0">
             <FilterBar
               page="khach-hang"
               filters={f}
