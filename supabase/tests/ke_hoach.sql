@@ -76,7 +76,7 @@ do $$ begin
 end $$;
 reset role;
 
--- 2. Tạo LSX: mã nối tiếp, kế hoạch, đợt, lịch lùi; chặn phân bổ vượt
+-- 2. Tạo LSX: mã nối tiếp, kế hoạch, đợt, lịch lùi; vượt phải có lý do
 do $$ declare a jsonb; b jsonb; l1 bigint; l3 bigint; l2 bigint; base jsonb; r jsonb; s jsonb; begin
   select l.id into l1 from public.po_line l join public.po o on o.id = l.po_id where o.po_no = 'TEST-M5-THCK';
   select l.id into l2 from public.po_line l join public.po o on o.id = l.po_id where o.po_no = 'TEST-M5-TBCD';
@@ -92,7 +92,7 @@ do $$ declare a jsonb; b jsonb; l1 bigint; l3 bigint; l2 bigint; base jsonb; r j
                               jsonb_build_object('qty', 3, 'start_date', pg_temp.d(21), 'due_date', pg_temp.d(40))),
     'stages', '["Hàn THCK","Sơn THCK"]'::jsonb));
   perform pg_temp.phai_loi(format('select public.lsx_tao(%L)', base || jsonb_build_object('qty', 5, 'lines', jsonb_build_array(jsonb_build_object('line_id', l1, 'qty', 5)))),
-    'vượt số lượng còn lại', 'phân bổ vượt');
+    'lý do và ghi chú', 'vượt SL ĐH mà không có lý do');
   b := public.lsx_tao(base || jsonb_build_object('qty', 4, 'lines', jsonb_build_array(jsonb_build_object('line_id', l1, 'qty', 4))));
   assert (b ->> 'seq')::int = (a ->> 'seq')::int + 1, 'số nối tiếp';
   assert a ->> 'code' ~ '^THCK-SMRM-\d{6}-\d{4}-L$', 'định dạng mã';
@@ -337,6 +337,66 @@ do $$ declare c text; r jsonb; x jsonb; cus bigint; po_ bigint; a bigint; b bigi
   r := public.lsx_chi_tiet(l ->> 'code');
   assert jsonb_array_length(r -> 'items') = 1 and (r -> 'items' -> 0 ->> 'qty_required')::numeric = 21 and (r -> 'lsx' ->> 'qty')::numeric = 7, 'L chép đúng BOM: ' || (r -> 'items')::text;
   raise notice 'ĐẠT 9: hạng mục có SL / hạn / BOM / đợt riêng; %% theo giờ công; trễ theo hạng mục; kéo Gantt theo hạng mục; M → L';
+end $$;
+
+-- 10. (0042) Vượt SL đơn hàng: không chặn, bắt lý do, TP kế hoạch duyệt; chỉ lệnh L trừ
+do $$ declare c1 text; c2 text; cm text; cus bigint; po_ bigint; a bigint; b bigint; base jsonb; x jsonb; r jsonb; ch jsonb; l jsonb; begin
+  perform pg_temp.vai('QTV');
+  perform public.qtv_duyet_put(false);
+  select id into cus from public.customer where code = 'TEST-KH-M5';
+  insert into public.po (customer_id, po_no, po_date, plant, value_usd) values (cus, 'TEST-M5-VUOT', current_date, 'THCK', 1) returning id into po_;
+  insert into public.po_line (po_id, seq, name, qty, unit, due, price_usd) values (po_, 1, 'HM A', 10, 'cái', current_date + 60, 1) returning id into a;
+  insert into public.po_line (po_id, seq, name, qty, unit, due, price_usd) values (po_, 2, 'HM B', 10, 'cái', current_date + 60, 1) returning id into b;
+  perform pg_temp.vai('99990041');
+  base := jsonb_build_object('src', 'PO', 'plant', 'THCK', 'line', 'SMRM', 'kind', 'L', 'start_date', pg_temp.d(1));
+  c1 := public.lsx_tao(base || jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', a, 'qty', 5), jsonb_build_object('line_id', b, 'qty', 8)))) ->> 'code';
+  -- lệnh mẫu không trừ vào đơn hàng
+  cm := public.lsx_tao(base || jsonb_build_object('kind', 'M', 'lines', jsonb_build_array(jsonb_build_object('line_id', b, 'qty', 9)))) ->> 'code';
+  l := jsonb_build_array(jsonb_build_object('line_id', a, 'qty', 5), jsonb_build_object('line_id', b, 'qty', 4));
+  perform pg_temp.phai_loi(format('select public.lsx_tao(%L)', base || jsonb_build_object('lines', l)), 'lý do và ghi chú', 'thiếu lý do');
+  perform pg_temp.phai_loi(format('select public.lsx_tao(%L)', base || jsonb_build_object('lines', l, 'vuot_ly_do', 'DU_PHONG')), 'lý do và ghi chú', 'thiếu ghi chú');
+  c2 := public.lsx_tao(base || jsonb_build_object('lines', l, 'vuot_ly_do', 'HAO_HUT', 'vuot_ghi_chu', 'bù phế phẩm')) ->> 'code';
+  x := pg_temp.row(c2);
+  assert (x -> 'hm' -> 0 ->> 'vuot')::numeric = 0 and (x -> 'hm' -> 1 ->> 'vuot')::numeric = 2 and (x -> 'hm' -> 1 ->> 'tong_l')::numeric = 12, 'LSX sau vượt 2: ' || (x -> 'hm')::text;
+  assert (pg_temp.row(c1) -> 'hm' -> 1 ->> 'vuot')::numeric = 0, 'LSX trước không bị gắn cờ';
+  ch := (select e -> 'lines' -> 1 -> 'sl' from jsonb_array_elements(public.lsx_po_chon('THCK')) e where e ->> 'po_no' = 'TEST-M5-VUOT');
+  assert (ch ->> 'da')::numeric = 12 and (ch ->> 'mau')::numeric = 9 and jsonb_array_length(ch -> 'ds') = 3, 'đã lập / mẫu: ' || ch::text;
+  perform public.lsx_trinh(c1);
+  perform public.lsx_trinh(c2);
+  perform pg_temp.phai_loi(format('select public.lsx_duyet(%L, true)', c2), 'Chỉ TP kế hoạch', 'người lập không tự duyệt phần vượt');
+  perform pg_temp.vai('99990042');
+  perform public.lsx_duyet(c1, true);
+  perform public.lsx_duyet(c2, true);
+  assert pg_temp.row(c2) ->> 'duyet' = 'PHAT_HANH', 'TP kế hoạch duyệt thì phát hành';
+
+  -- LSX đã phát hành: tăng làm vượt → chờ duyệt lại; không duyệt → trả SL cũ
+  perform pg_temp.vai('QTV');
+  perform pg_temp.phai_loi(format('select public.lsx_lines_set(%L, %L)', c1, jsonb_build_array(jsonb_build_object('line_id', a, 'qty', 9), jsonb_build_object('line_id', b, 'qty', 8))),
+    'phải làm ở trang LSX', 'trang PO không tăng vượt LSX đã phát hành');
+  perform pg_temp.phai_loi(format('select public.lsx_ke_hoach_put(%L, %L)', c1, jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', a, 'qty', 4)))),
+    'giảm số lượng', 'giảm SL LSX đã phát hành');
+  perform pg_temp.phai_loi(format('select public.lsx_ke_hoach_put(%L, %L)', c1, jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', a, 'qty', 9)))),
+    'lý do và ghi chú', 'tăng vượt thiếu lý do');
+  r := public.lsx_ke_hoach_put(c1, jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', a, 'qty', 9)), 'vuot_ly_do', 'CHO_PO', 'vuot_ghi_chu', 'khách báo tăng'));
+  x := pg_temp.row(c1);
+  assert (r ->> 'cho_duyet')::boolean and x ->> 'duyet' = 'CHO_DUYET' and (x -> 'hm' -> 0 ->> 'vuot')::numeric = 4 and (x ->> 'duyet_lai')::boolean, 'về chờ duyệt: ' || x::text;
+  assert (x -> 'hm' -> 1 ->> 'vuot')::numeric = 0 and (pg_temp.row(c2) -> 'hm' -> 1 ->> 'vuot')::numeric = 2, 'tăng hạng mục 1 không chuyển cờ vượt của hạng mục 2';
+  perform public.qtv_duyet_put(true);
+  perform public.lsx_duyet(c1, false, 'chưa có PO bổ sung');
+  x := pg_temp.row(c1);
+  assert x ->> 'duyet' = 'PHAT_HANH' and (x -> 'hm' -> 0 ->> 'qty')::numeric = 5 and (x -> 'hm' -> 0 ->> 'vuot')::numeric = 0 and x -> 'vuot_ly_do' = 'null'::jsonb, 'khôi phục SL cũ: ' || x::text;
+  -- tăng trong phạm vi đơn hàng thì vẫn phát hành
+  r := public.lsx_ke_hoach_put(c1, jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', a, 'qty', 5))));
+  assert not (r ->> 'cho_duyet')::boolean, 'không vượt thì không phải duyệt lại';
+  -- chốt ở máy chủ: không phát hành LSX vượt khi thiếu lý do
+  update public.lsx_plan set duyet = 'NHAP', vuot_ly_do = null where code = c2;
+  perform pg_temp.phai_loi(format($q$update public.lsx_plan set duyet = 'PHAT_HANH' where code = %L$q$, c2), 'lý do và ghi chú', 'trigger chặn phát hành');
+  -- LSX dừng vẫn tính, LSX hủy trả lại SL
+  update public.lsx_plan set status = 'TAM_DUNG' where code = c1;
+  assert (public.lsx_line_sl(b) ->> 'da')::numeric = 12, 'đang dừng vẫn tính';
+  update public.lsx_plan set status = 'HUY' where code = c1;
+  assert (public.lsx_line_sl(b) ->> 'da')::numeric = 4 and (pg_temp.row(c2) -> 'hm' -> 1 ->> 'vuot')::numeric = 0, 'hủy thì trả lại SL';
+  raise notice 'ĐẠT 10: vượt SL ĐH phải có lý do và TP kế hoạch duyệt; chỉ L trừ; dừng vẫn tính, hủy trả lại; không duyệt thì khôi phục';
 end $$;
 
 rollback;

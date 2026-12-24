@@ -21,8 +21,28 @@ export interface HangMuc {
   pct: number;
   co_bom: boolean;
   delay: string | null;
+  /** phần lệnh này vượt SL đơn hàng, và tổng các lệnh L của hạng mục */
+  vuot: number;
+  tong_l: number | null;
 }
+/** SL đã lập của một hạng mục PO (không kể LSX đang sửa): chỉ lệnh L trừ vào đơn hàng */
+export interface SlDong {
+  da: number;
+  mau: number;
+  lai: number;
+  ds: { code: string; kind: string; plant: string; status: string; duyet: string; qty: number }[];
+}
+export const LY_DO_VUOT: Record<string, string> = {
+  HAO_HUT: 'Bù hao hụt / phế phẩm',
+  DU_PHONG: 'Làm dư dự phòng',
+  CHO_PO: 'Khách tăng SL, chờ PO bổ sung',
+  KHAC: 'Khác',
+};
 export interface Lsx {
+  vuot_ly_do: string | null;
+  vuot_ghi_chu: string | null;
+  /** đã phát hành, đang chờ duyệt lại vì tăng SL */
+  duyet_lai: boolean;
   hm: HangMuc[];
   n_tre: number;
   code: string;
@@ -154,6 +174,13 @@ export function OLsx({ x }: { x: Lsx }) {
 /** SL hiển thị của LSX: nhiều hạng mục thì không cộng, chỉ đếm */
 export const slLsx = (x: Lsx) => (x.hm.length > 1 ? `${x.hm.length} hạng mục` : fmtNum(x.qty, 2));
 
+/** "Vượt SL ĐH +n"; nhiều hạng mục vượt thì chỉ đếm (không cộng SL khác hạng mục) */
+export const chuVuot = (x: Lsx) => {
+  const v = x.hm.filter((h) => h.vuot > 0);
+  return !v.length ? null : v.length === 1 ? `Vượt SL ĐH +${fmtNum(v[0].vuot, 2)}` : `Vượt SL ĐH: ${v.length} hạng mục`;
+};
+export const lyDoVuot = (x: Lsx) => (x.vuot_ly_do ? `${LY_DO_VUOT[x.vuot_ly_do]}: ${x.vuot_ghi_chu || ''}` : 'Chưa ghi lý do');
+export const NhanVuot = ({ x }: { x: Lsx }) => (chuVuot(x) ? <StatusChip tone="cam">{chuVuot(x)!}</StatusChip> : null);
 export const NhanNm = ({ x }: { x: { plant: string } }) => <PlantBadge plant={x.plant} />;
 export const CanhBao = ({ x }: { x: Lsx }) => {
   if (!canhBao(x)) return null;

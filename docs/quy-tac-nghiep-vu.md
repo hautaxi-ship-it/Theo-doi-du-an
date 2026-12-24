@@ -367,7 +367,7 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
   - Một LSX gồm nhiều hạng mục của **cùng 1 PO** (không trộn PO khác).
   - Một hạng mục có thể thuộc nhiều LSX (M / L / F).
 - Có **bảng nối** LSX ↔ hạng mục (`po_line`), kèm số lượng.
-- **Cảnh báo** khi tổng số lượng của các LSX **L** cho một hạng mục vượt số lượng PO.
+- Tổng số lượng các LSX **L** của một hạng mục **được phép vượt** số lượng PO, nhưng phải có lý do và TP kế hoạch duyệt (mục 12.11).
 
 ### 10.4. Tiền tệ
 - PO và hạng mục có **2 trường giá trị riêng: USD và VNĐ**. Không bắt buộc điền cả hai.
@@ -526,7 +526,7 @@ Tự xác định từ dữ liệu thật, xét từ dưới lên (điều kiệ
 
 ### 12.2. Phân bổ hạng mục PO
 - LSX ↔ hạng mục PO là nhiều – nhiều; một LSX chỉ gồm hạng mục của một PO.
-- Tổng phân bổ của một hạng mục (mọi LSX chưa hủy, trừ lệnh F) **không được vượt** số lượng hạng mục — máy chủ chặn (trước 0039 chỉ cảnh báo).
+- ~~Tổng phân bổ không được vượt số lượng hạng mục~~ → **thay bằng 12.11** (0042): được vượt khi có lý do và được duyệt.
 - **PO "chỉ đứng pháp nhân":** người lập LSX của nhà máy sản xuất chính (THCK / NMK) thấy số PO, khách hàng, hạng mục (tên, số lượng, hạn giao), **không thấy giá tiền** — hàm `lsx_po_chon` không trả giá, bảng không cấp quyền đọc thẳng.
 
 ### 12.3. Kế hoạch, đợt, lịch công đoạn
@@ -579,3 +579,11 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - **Cân tải:** giờ công = SL hạng mục × giờ chuẩn, theo lịch của hạng mục.
 - **M → L:** nhập SL theo từng hạng mục; BOM chép theo hạng mục được chọn.
 - **Form Tạo LSX:** cảnh báo (không chặn) khi hạn giao các hạng mục chọn cách nhau quá 30 ngày (ngưỡng chỉnh ở Thiết lập) hoặc có hạng mục đã quá hạn giao. Tên đơn hàng tự điền theo hạng mục, sửa được.
+
+### 12.11. Lập LSX vượt số lượng đơn hàng (0042, chốt 24/12/2026)
+- Bảng chọn hạng mục (Tạo LSX, Sửa kế hoạch): **SL ĐH · Đã lập LSX · Lập LSX này** (mặc định = còn lại) **· Còn lại** = SL ĐH − Đã lập − Lập LSX này (âm thì tô đỏ). Hạng mục đã lập đủ vẫn chọn được. Bấm số "Đã lập LSX" thấy từng lệnh và SL.
+- **Chỉ lệnh L trừ** vào SL đơn hàng; lệnh M và F hiện riêng "Mẫu: x · Làm lại: y". LSX đã hủy trả lại SL; LSX đang dừng vẫn tính.
+- Tổng LSX L **được vượt** SL ĐH: cảnh báo, **bắt buộc lý do** (Bù hao hụt / phế phẩm · Làm dư dự phòng · Khách tăng SL chờ PO bổ sung · Khác) **và ghi chú**; chỉ phát hành khi TP kế hoạch duyệt (hoặc quản trị viên theo công tắc duyệt thay). Máy chủ chặn trình và phát hành khi thiếu lý do.
+- Phần vượt của mỗi hạng mục thuộc về **lệnh nhận số lượng sau cùng** (cờ "Vượt SL ĐH +n"); hàng đợi duyệt tô nổi và hiện lý do.
+- LSX **đã phát hành**: số lượng chỉ được tăng (giảm phải qua Dừng / hủy). Tăng làm vượt thì **về Chờ duyệt** (trong lúc chờ xưởng không quét được, trừ khi cho phép sản xuất trước). Không duyệt thì trở về số lượng cũ và LSX chạy tiếp. Trang PO không tăng vượt được LSX đã phát hành.
+- **BBGH giao khách** vẫn không được vượt số lượng PO.

@@ -141,7 +141,7 @@ do $$ declare p1 bigint := current_setting('test.p1')::bigint; l1 bigint; l2 big
   assert jsonb_array_length(r -> 'warnings') = 0 and (select po_id from public.lsx_plan where code = c) = p1, 'LSX nối PO';
   perform pg_temp.phai_loi(format('select public.lsx_lines_set(%L, %L)', c, jsonb_build_array(jsonb_build_object('line_id', other, 'qty', 1))), 'thuộc PO khác', 'LSX không nhận hạng mục PO khác');
   perform pg_temp.phai_loi(format('insert into public.lsx_po_line values (%L, %s, 1)', c, other), 'cùng một PO', 'trigger chặn ghi thẳng');
-  perform pg_temp.phai_loi(format('select public.lsx_create(%L)', jsonb_build_object('plant', 'TBCD', 'line', 'SMRM', 'kind', 'L', 'lines', jsonb_build_array(jsonb_build_object('line_id', l1, 'qty', 5)))), 'vượt số lượng còn lại', 'chặn phân bổ vượt (0039)');
+  -- (0042) phân bổ vượt không còn bị chặn cứng: kiểm ở tests/ke_hoach.sql nhóm 10
   r2 := public.lsx_create(jsonb_build_object('plant', 'TBCD', 'line', 'SMRM', 'kind', 'L', 'lines', jsonb_build_array(jsonb_build_object('line_id', l1, 'qty', 4))));
   assert public.po_get(p1) ->> 'status' = 'CHUAN_BI', 'có LSX chưa quét → chuẩn bị';
   j := public.po_get(p1);
@@ -153,7 +153,7 @@ do $$ declare p1 bigint := current_setting('test.p1')::bigint; l1 bigint; l2 big
      'lines', (select jsonb_agg(case when l ->> 'seq' = '1' then l || jsonb_build_object('due', pg_temp.d(45)) else l end) from jsonb_array_elements(j -> 'lines') l)));
   assert jsonb_array_length(public.dh_notices()) >= 1, 'người phụ trách LSX nhận thông báo đổi hạn';
   assert exists (select 1 from public.dh_log where ent = 'po' and ent_id = p1 and action = 'Sửa PO' and detail like '%Hạn %'), 'nhật ký đổi hạn';
-  raise notice 'ĐẠT 3: LSX chỉ nối hạng mục của một PO; chặn phân bổ vượt; giảm SL / hủy phải qua LSX; đổi hạn có thông báo';
+  raise notice 'ĐẠT 3: LSX chỉ nối hạng mục của một PO; giảm SL / hủy phải qua LSX; đổi hạn có thông báo';
 end $$;
 
 -- 4. BBGH giao khách

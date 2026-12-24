@@ -9,7 +9,8 @@ import { NhanPhapNhan, useAction } from '@/components/don-hang/common';
 import { taiTepLsx } from '@/lib/dh-files';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
-import { DONG_SP, LOAI, NGUON } from './common';
+import { DONG_SP, LOAI, NGUON, SlDong } from './common';
+import { BangPhanBo, DongPb, HopVuot, LyDo, dongVuot } from './PhanBo';
 import { DotNhap, DotSua, dotGui, soHopLe } from './DotSua';
 
 interface PoChon {
@@ -19,14 +20,13 @@ interface PoChon {
   project: string | null;
   chi_phap_nhan: boolean;
   customer: string;
-  lines: { id: number; name: string; code: string | null; qty: number; unit: string; due: string; allocated: number }[] | null;
+  lines: { id: number; name: string; code: string | null; qty: number; unit: string; due: string; sl: SlDong }[] | null;
 }
 export interface KqTao {
   code?: string;
   de_xuat?: boolean;
 }
 
-const conLai = (l: { qty: number; allocated: number }) => Math.max(0, Number(l.qty) - Number(l.allocated));
 const TRINH_TU = ['cắt', 'chấn', 'tiện', 'phay', 'gia công', 'mài', 'hàn', 'mạ', 'sơn', 'lắp', 'đóng kiện'];
 const hangCd = (ten: string) => {
   const i = TRINH_TU.findIndex((k) => ten.toLowerCase().startsWith(k));
@@ -48,6 +48,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
   const [dsPo, setDsPo] = useState<PoChon[] | null>(null);
   const [po, setPo] = useState<number | ''>(poId || '');
   const [chon, setChon] = useState<Record<number, { qty: string; due: string }>>({});
+  const [lyDo, setLyDo] = useState<LyDo>({ vuot_ly_do: '', vuot_ghi_chu: '' });
   const [tenSua, setTenSua] = useState(false); // đã tự gõ tên thì không điền đè
   const [lech, setLech] = useState(30);
   const [qty, setQty] = useState('');
@@ -114,6 +115,8 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
     </div>
   );
 
+  const dsPb: DongPb[] = (poDang?.lines || []).map((l) => ({ line_id: l.id, name: l.name, unit: l.unit, po_qty: l.qty, po_due: l.due, sl: l.sl }));
+  const vuot = src === 'PO' ? dongVuot(dsPb, chon, kind) : [];
   // tên đơn hàng tự điền theo hạng mục
   const tenGoiY = dongPo.length > 3 ? `${dongPo.slice(0, 3).map((l) => l.name).join(', ')} và ${dongPo.length - 3} hạng mục khác` : dongPo.map((l) => l.name).join(', ');
   useEffect(() => {
@@ -133,7 +136,9 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
               ? 'Số lượng hạng mục phải lớn hơn 0'
               : dongPo.some((l) => !chon[l.id].due)
                 ? 'Nhập hạn của từng hạng mục'
-                : null
+                : vuot.length > 0 && (!lyDo.vuot_ly_do || !lyDo.vuot_ghi_chu.trim())
+                  ? 'Chọn lý do vượt SL đơn hàng và ghi chú'
+                  : null
         : src === 'PHIEU'
           ? !phieu.req_no || !phieu.req_approver || !phieu.req_date
             ? 'Nhập số phiếu, người duyệt bên BLĐ và ngày duyệt'
@@ -157,6 +162,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
           ...(src === 'PHIEU' ? phieu : {}),
           ...(src === 'BLD' ? { purpose } : {}),
           ...(theoHm ? { lines: hm.map((h) => ({ line_id: h.line_id, qty: h.qty, due: chon[h.line_id].due })) } : {}),
+          ...(vuot.length ? lyDo : {}),
           ...(src === 'BLD'
             ? {}
             : {
@@ -310,47 +316,9 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
                   <NhanPhapNhan /> LSX mang mã {plant}, hiện nhãn <StatusChip tone="cam">Chờ IO từ {poDang.plant}</StatusChip>
                 </div>
               )}
-              {poDang?.lines?.map((l) => {
-                const co = chon[l.id] !== undefined;
-                const con = conLai(l);
-                const doi = (v: Partial<{ qty: string; due: string }>) => setChon((c) => ({ ...c, [l.id]: { ...c[l.id], ...v } }));
-                return (
-                  <div key={l.id} className={cn('border rounded-lg px-3 py-2 space-y-2', co ? 'border-blue-500' : 'border-slate-200', !con && 'bg-slate-50')}>
-                    <label className="flex items-start gap-2">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5"
-                        checked={co}
-                        disabled={!con && !co}
-                        onChange={(e) =>
-                          setChon((c) => {
-                            const n = { ...c };
-                            if (e.target.checked) n[l.id] = { qty: String(con), due: l.due };
-                            else delete n[l.id];
-                            return n;
-                          })
-                        }
-                      />
-                      <span className="flex-1 min-w-0 text-xs">
-                        <b className="text-slate-800">{l.name}</b>
-                        <span className="block text-[11px] text-slate-600">
-                          PO {fmtNum(l.qty, 2)} {l.unit} · còn phân bổ {fmtNum(con, 2)} · giao {fmtDate(l.due)}
-                        </span>
-                      </span>
-                    </label>
-                    {co && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <Field label={`Số lượng (${l.unit})`}>
-                          <input className={inputCls} inputMode="decimal" aria-label={`Số lượng ${l.name}`} value={chon[l.id].qty} onChange={(e) => doi({ qty: e.target.value })} />
-                        </Field>
-                        <Field label="Hạn hoàn thành">
-                          <input type="date" className={inputCls} aria-label={`Hạn ${l.name}`} value={chon[l.id].due} onChange={(e) => doi({ due: e.target.value })} />
-                        </Field>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+              {poDang && <BangPhanBo ds={dsPb} chon={chon} set={setChon} kind={kind} chonDuoc />}
+              {poDang && kind !== 'L' && <div className="text-[11px] text-slate-600">Lệnh mẫu không trừ vào SL đơn hàng.</div>}
+              <HopVuot ds={vuot} lyDo={lyDo} set={setLyDo} canLyDo />
               {canhBaoHan}
             </>
           )}

@@ -498,6 +498,7 @@ html:not(.theme-toi) .text-amber-600 {
 html:not(.theme-toi) .text-emerald-600 {
   color: #047857;
 }
+html.theme-toi .text-rose-700:not([class*='bg-rose']),
 html.theme-toi .text-rose-600:not([class*='bg-rose']) {
   color: #fb7185;
 }
@@ -508,4 +509,8 @@ html.theme-toi .bg-amber-50 .text-amber-800 {
 }
 html.theme-toi .bg-slate-200.text-slate-500 {
   color: #cbd5e1 !important;
+}
+/* nhãn cam nằm trong dòng tô cam: giữ chữ đậm trên nền nhãn */
+html.theme-toi .bg-amber-50 .bg-amber-100.text-amber-800 {
+  color: #92400e;
 }

@@ -8,7 +8,7 @@ import { Col, DataTable, DetailDrawer, FilterBar, KpiStrip, PageHeader, Progress
 import { ErrorBox, SuccessBox, btnPrimary, fmtDate, fmtNum } from '@/components/common/ui';
 import { useRpc } from '@/components/don-hang/common';
 import { useAuth } from '@/context/AuthContext';
-import { BangHm, CanhBao, LOAI, Lsx, LsxBang, NGUON, NhanNm, OLsx, TT, Tt, TtChip, canhBao, dangChay, slLsx, trangLsx } from './common';
+import { BangHm, CanhBao, LOAI, Lsx, LsxBang, NGUON, NhanNm, OLsx, TT, Tt, TtChip, NhanVuot, canhBao, dangChay, slLsx, trangLsx } from './common';
 import { LsxForm } from './LsxForm';
 
 const MAC_DINH = { q: '', tt: '', loai: '', nguon: '', dong: '', cb: '', tu: '', den: '' };
@@ -117,6 +117,7 @@ export function LsxView() {
         <div className="flex flex-col items-start gap-1">
           <TtChip tt={x.tt} />
           <CanhBao x={x} />
+          <NhanVuot x={x} />
         </div>
       ),
     },
@@ -196,6 +197,7 @@ export function LsxView() {
             <NhanNm x={chon} />
             <TtChip tt={chon.tt} />
             <CanhBao x={chon} />
+            <NhanVuot x={chon} />
           </div>
           <ProgressBar value={chon.pct} />
           <dl className="grid grid-cols-[120px_1fr] gap-y-1.5 text-xs">

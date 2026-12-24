@@ -28,6 +28,7 @@ export function DataTable<R>({
   columns,
   rowKey,
   onRowClick,
+  rowClass,
   exportName,
   groupBy,
   initialSort,
@@ -52,6 +53,8 @@ export function DataTable<R>({
   empty?: string;
   /** nút phụ ở mỗi dòng */
   actions?: (r: R) => React.ReactNode;
+  /** tô nổi dòng cần chú ý */
+  rowClass?: (r: R) => string;
   /** nhà máy của dòng: file Excel luôn có cột Nhà máy và tách được mỗi nhà máy một sheet */
   plantOf?: (r: R) => string | string[];
 }) {
@@ -189,7 +192,7 @@ export function DataTable<R>({
                       </tr>
                     )}
                     <tr
-                      className={cn('border-b border-slate-100', onRowClick && 'cursor-pointer hover:bg-slate-50')}
+                      className={cn('border-b border-slate-100', onRowClick && 'cursor-pointer hover:bg-slate-50', rowClass?.(r))}
                       onClick={() => onRowClick?.(r)}
                       tabIndex={onRowClick ? 0 : undefined}
                       onKeyDown={(e) => e.key === 'Enter' && onRowClick?.(r)}
@@ -215,7 +218,7 @@ export function DataTable<R>({
             {shown.map((r, i) => (
               <React.Fragment key={rowKey(r)}>
                 {nhom(r, i) !== null && <div className="px-3 py-1.5 bg-blue-50 text-[11px] font-bold text-slate-700">{nhom(r, i)}</div>}
-                <div className={cn('p-3 space-y-1', onRowClick && 'cursor-pointer')} onClick={() => onRowClick?.(r)}>
+                <div className={cn('p-3 space-y-1', onRowClick && 'cursor-pointer', rowClass?.(r))} onClick={() => onRowClick?.(r)}>
                   <div className="text-xs text-slate-800">{show(cols[0], r)}</div>
                   {cols.slice(1).map((c) => (
                     <div key={c.id} className="flex gap-2 text-xs">

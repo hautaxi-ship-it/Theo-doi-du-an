@@ -6,7 +6,7 @@ import { Col, DataTable, PageHeader, PlantBadge, ScopeSwitcher, StatusChip, Tabs
 import { ErrorBox, SuccessBox, btnPrimary, btnSecondary, fmtDate, fmtNum } from '@/components/common/ui';
 import { fmtTime, useAction, useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
-import { DN_TT, HopLyDo, LOAI, LsxBang, NGUON, slLsx, trangLsx } from './common';
+import { DN_TT, HopLyDo, LOAI, LsxBang, NGUON, slLsx, trangLsx, chuVuot, lyDoVuot } from './common';
 
 interface Viec {
   key: string;
@@ -23,6 +23,7 @@ interface Viec {
   duoc: boolean;
   tt: string;
   ghiChu: string;
+  vuot?: { nhan: string; lyDo: string };
 }
 
 export function DeXuatView() {
@@ -52,6 +53,7 @@ export function DeXuatView() {
         duoc: x.can_duyet,
         tt: 'CHO_DUYET',
         ghiChu: '',
+        vuot: chuVuot(x) ? { nhan: chuVuot(x)!, lyDo: lyDoVuot(x) } : undefined,
       })),
     ...(data?.de_xuat || []).map((d) => ({
       key: d.id,
@@ -137,6 +139,12 @@ export function DeXuatView() {
               {v.ten}
             </div>
           )}
+          {v.vuot && (
+            <div className="mt-1 space-y-0.5">
+              <StatusChip tone="cam">{v.vuot.nhan}</StatusChip>
+              <div className="text-[11px] font-semibold text-slate-800">{v.vuot.lyDo}</div>
+            </div>
+          )}
         </div>
       ),
     },
@@ -208,7 +216,7 @@ export function DeXuatView() {
           </button>
         </div>
       )}
-      <DataTable id={`de-xuat-${tab}`} rows={data ? rows : null} loading={loading} columns={cols} rowKey={(v) => v.key} plantOf={(v) => v.plant} exportName="De-xuat-LSX" empty="Không có mục nào" />
+      <DataTable id={`de-xuat-${tab}`} rows={data ? rows : null} loading={loading} columns={cols} rowKey={(v) => v.key} plantOf={(v) => v.plant} rowClass={(v) => (v.vuot ? 'bg-amber-50' : '')} exportName="De-xuat-LSX" empty="Không có mục nào" />
       {tuChoi && <HopLyDo title={`Từ chối ${daChon.length} mục`} nut="Từ chối" nguyHiem onClose={() => setTuChoi(false)} onOk={(ly) => xuLy(daChon, false, ly)} />}
     </>
   );
