@@ -12,7 +12,7 @@ import { buildTemplate, downloadBytes } from '@/lib/dh-excel';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import type { DhLists, KhTree, PoNguoi, PoRow } from '@/types';
-import { DELAY, PO_STATUS, StatusBadge, fmtUsd, fmtVnd, mauPct, nodeSet, phanCap, soLuong, tenPhuTrach, treeOptions, useAction, useRpc } from './common';
+import { DELAY, NhanPhapNhan, PO_STATUS, StatusBadge, fmtUsd, fmtVnd, mauPct, nodeSet, phanCap, soLuong, tenPhuTrach, treeOptions, useAction, useRpc } from './common';
 import { PoForm, today } from './PoForm';
 import { PoImport } from './PoImport';
 
@@ -117,7 +117,17 @@ export function PoView() {
         );
       },
     },
-    { id: 'nm', label: 'NM chính', value: (r) => r.plant, cell: (r) => <PlantBadge plant={r.plant} /> },
+    {
+      id: 'nm',
+      label: 'NM chính',
+      value: (r) => r.plant,
+      cell: (r) => (
+        <div className="flex flex-col items-start gap-1">
+          <PlantBadge plant={r.plant} />
+          {r.chi_phap_nhan && <NhanPhapNhan />}
+        </div>
+      ),
+    },
     { id: 'ngay', label: 'Ngày đặt hàng', value: (r) => r.po_date, export: (r) => fmtDate(r.po_date), cell: (r) => <span className="whitespace-nowrap">{fmtDate(r.po_date)}</span> },
     {
       id: 'han',
@@ -176,6 +186,7 @@ export function PoView() {
         </div>
       ),
     },
+    { id: 'pn', label: 'Chỉ đứng pháp nhân', value: (r) => (r.chi_phap_nhan ? 'x' : ''), hidden: true },
     { id: 'sl', label: 'Số lượng', value: (r) => r.qty, hidden: true, align: 'right' },
     { id: 'giao', label: 'Đã giao', value: (r) => r.delivered, hidden: true, align: 'right' },
     { id: 'lsx', label: 'Số LSX', value: (r) => r.lsx_n.n, hidden: true, align: 'right' },

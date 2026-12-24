@@ -23,10 +23,11 @@ export const IMPORT_COLS = [
   ['sales', 'NV kinh doanh (MSNV hoặc tên)'],
   ['planner', 'CV kế hoạch (MSNV)'],
   ['directive', 'Chỉ đạo / lưu ý'],
+  ['legal_only', 'NM chỉ đứng pháp nhân (x)'],
 ] as const;
 
-/** Các cột thêm ở 0035: file mẫu cũ không có vẫn nhập được */
-const TUY_CHON = new Set(['received_date', 'contract_due', 'sales', 'planner', 'directive']);
+/** Các cột thêm ở 0035, 0037: file mẫu cũ không có vẫn nhập được */
+const TUY_CHON = new Set(['received_date', 'contract_due', 'sales', 'planner', 'directive', 'legal_only']);
 const TEN_CU: Record<string, string> = { po_date: 'Ngày PO *' };
 
 export type ImportRow = Record<(typeof IMPORT_COLS)[number][0], string> & { r: number };
@@ -44,11 +45,12 @@ export function buildTemplate(lists: { units: string[]; customers: { code: strin
     ['5. Một hạng mục giao nhiều đợt: lặp lại dòng với cùng STT hạng mục, ghi Đợt giao (1, 2…), Hạn giao và Số lượng đợt; tổng số lượng đợt = Số lượng.'],
     ['6. Bỏ trống Đợt giao: các hạng mục cùng hạn giao được gộp thành một đợt.'],
     ['7. Ngày nhận PO bỏ trống = hôm nhập. NV kinh doanh ghi MSNV (có trong Nhân sự) hoặc họ tên. CV kế hoạch ghi MSNV, bỏ trống = người nhập.'],
+    ['8. NM chỉ đứng pháp nhân: ghi x khi nhà máy đầu mối đứng tên nhưng không sản xuất; bỏ trống = đầu mối có sản xuất.'],
     [],
     ['Ví dụ (không nhập ở sheet này):'],
     IMPORT_COLS.map((c) => c[1]),
-    ['PO-2027-001', 'KH001', '05/01/2027', 'TBCD', 'Rơ moóc xuất khẩu', 1, 'Sơ mi rơ moóc 40ft', 'SMRM-40', 10, 'xe', 18500, '', 1, '15/03/2027', 4, '08/01/2027', '15/04/2027', 'Nguyễn Văn A', '', 'Ưu tiên đợt 1'],
-    ['PO-2027-001', 'KH001', '05/01/2027', 'TBCD', 'Rơ moóc xuất khẩu', 1, 'Sơ mi rơ moóc 40ft', 'SMRM-40', 10, 'xe', 18500, '', 2, '15/04/2027', 6, '08/01/2027', '15/04/2027', 'Nguyễn Văn A', '', 'Ưu tiên đợt 1'],
+    ['PO-2027-001', 'KH001', '05/01/2027', 'TBCD', 'Rơ moóc xuất khẩu', 1, 'Sơ mi rơ moóc 40ft', 'SMRM-40', 10, 'xe', 18500, '', 1, '15/03/2027', 4, '08/01/2027', '15/04/2027', 'Nguyễn Văn A', '', 'Ưu tiên đợt 1', ''],
+    ['PO-2027-001', 'KH001', '05/01/2027', 'TBCD', 'Rơ moóc xuất khẩu', 1, 'Sơ mi rơ moóc 40ft', 'SMRM-40', 10, 'xe', 18500, '', 2, '15/04/2027', 6, '08/01/2027', '15/04/2027', 'Nguyễn Văn A', '', 'Ưu tiên đợt 1', ''],
   ]);
   hd['!cols'] = [{ wch: 16 }, { wch: 18 }, { wch: 12 }, { wch: 18 }, { wch: 22 }, { wch: 14 }, { wch: 26 }];
   const dl = XLSX.utils.aoa_to_sheet([IMPORT_COLS.map((c) => c[1])]);
@@ -74,6 +76,7 @@ export function buildTemplate(lists: { units: string[]; customers: { code: strin
     dv('customer_code', `DanhMuc!$A$2:$A$${Math.max(lists.customers.length, 1) + 1}`),
     dv('unit', `DanhMuc!$C$2:$C$${Math.max(lists.units.length, 1) + 1}`),
     dv('plant', 'DanhMuc!$D$2:$D$4'),
+    dv('legal_only', '"x"'),
   ];
   const xml = new TextDecoder().decode(new Uint8Array(entry.content as ArrayLike<number>));
   const moi = xml.replace('</sheetData>', `</sheetData><dataValidations count="${rules.length}">${rules.join('')}</dataValidations>`);

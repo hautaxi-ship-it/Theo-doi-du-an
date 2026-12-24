@@ -142,6 +142,8 @@ Chưa làm trong Mốc 4: thẻ BOM / vật tư / đề nghị mua trên chi ti�
 
 **Làm lại PO khách hàng** (23/12/2026, migration 0035, chờ duyệt): theo bố cục phần mềm cũ (`OrderList`, `OrderDetailView`) với dữ liệu thật. Danh sách thêm phân cấp khách, tiến độ kèm số LSX, người phụ trách, lọc theo NV kinh doanh / CV kế hoạch / giai đoạn / ngày đặt hàng. Chi tiết là trang riêng `/po/[id]` có vòng đời 6 giai đoạn, bản đồ PO → LSX → IO, bất cập & rủi ro. Chờ phân hệ khác: Hồ sơ KT & BOM, Vật tư & Tồn kho, Đề nghị mua, IO, nút thêm LSX / IO.
 
-**Khối chung, số liệu tách theo nhà máy + làm lại Tổng quan đơn hàng** (23/12/2026, migration 0036, chờ duyệt): thanh phạm vi và thẻ tách 3 nhà máy ở các trang đơn hàng và Tổng quan sản xuất; máy chủ kiểm phạm vi; Tổng quan đơn hàng mới (kỳ, so kỳ trước, bảng so sánh, 3 biểu đồ, ma trận khách × nhà máy, cần xử lý ngay, đợt giao 14 ngày); dung lượng file chuyển sang Nền tảng › Thiết lập.
+**Khối chung, số liệu tách theo nhà máy + làm lại Tổng quan đơn hàng** (23/12/2026, migration 0036, đã duyệt 24/12/2026): thanh phạm vi và thẻ tách 3 nhà máy ở các trang đơn hàng và Tổng quan sản xuất; máy chủ kiểm phạm vi; Tổng quan đơn hàng mới (kỳ, so kỳ trước, bảng so sánh, 3 biểu đồ, ma trận khách × nhà máy, cần xử lý ngay, đợt giao 14 ngày); dung lượng file chuyển sang Nền tảng › Thiết lập.
+
+**PO "chỉ đứng pháp nhân"** (24/12/2026, migration 0037, chờ duyệt): trường mới ở form PO, nhập Excel và file mẫu; nhãn ở danh sách và chi tiết; "PO có tham gia" tính cả PO chủ trì chưa có LSX, trừ PO chỉ đứng pháp nhân.
 
 Chưa áp (làm dần): Báo cáo tiến độ, Quét, Chuyển giao, Lịch sử mới chỉ lọc theo công đoạn như cũ (Báo cáo tiến độ đã chặn nhà máy ngoài phạm vi ở máy chủ nhưng chưa có thanh phạm vi và chưa tách sheet).

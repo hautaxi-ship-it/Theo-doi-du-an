@@ -88,6 +88,7 @@ export function PoForm({
     planner_user: s(po?.planner?.id),
     directive: s(po?.directive),
   });
+  const [phapNhan, setPhapNhan] = useState(!!po?.chi_phap_nhan);
   const setX = (k: keyof typeof extra, v: string) => setExtra((x) => ({ ...x, [k]: v }));
   // PO mới: CV kế hoạch mặc định là người nhập
   const planner = extra.planner_user || (po ? '' : me?.id || '');
@@ -123,6 +124,7 @@ export function PoForm({
         p.sales_name = extra.sales === 'TEN' ? extra.sales_name : '';
         p.planner_user = planner;
         p.directive = extra.directive;
+        p.chi_phap_nhan = phapNhan;
         p.batches = chiaDot
           ? batches.map((b) => ({ id: b.id, due: b.due, note: b.note, lines: lines.map((l, idx) => ({ idx, qty: b.qty[l.key] || '' })).filter((x) => x.qty !== '') }))
           : null;
@@ -189,6 +191,12 @@ export function PoForm({
             ))}
           </select>
         </Field>
+        {isPo && (
+          <label className="flex items-center gap-2 text-xs text-slate-700 self-end pb-2">
+            <input type="checkbox" checked={phapNhan} onChange={(e) => setPhapNhan(e.target.checked)} />
+            NM đầu mối chỉ đứng pháp nhân, không sản xuất
+          </label>
+        )}
         <Field label="Dự án / nội dung">
           <input className={inputCls} value={head.project} onChange={(e) => set('project', e.target.value)} />
         </Field>

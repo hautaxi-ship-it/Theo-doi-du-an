@@ -415,7 +415,7 @@ export function TongQuanDonHangView() {
   });
   const soSanh: SoSanhHang[] = [
     hang('open', 'PO đang mở', (c) => c?.open),
-    hang('join', 'PO có tham gia', (c) => c?.join, { ghiChu: 'Có công đoạn trong LSX của PO; không cộng thành tổng khối' }),
+    hang('join', 'PO có tham gia', (c) => c?.join, { ghiChu: 'PO chủ trì (trừ PO chỉ đứng pháp nhân) và PO có công đoạn của nhà máy; không cộng thành tổng khối' }),
     ...(t?.can_gia ? [hang('usd', 'Giá trị USD', (c) => c?.usd, { dinhDang: soGon }), hang('vnd', 'Giá trị VNĐ', (c) => c?.vnd, { dinhDang: soGon })] : []),
     hang('late', 'PO trễ', (c) => c?.late, { tot: 'thap' }),
     hang('risk', 'PO nguy cơ trễ', (c) => c?.risk, { tot: 'thap' }),

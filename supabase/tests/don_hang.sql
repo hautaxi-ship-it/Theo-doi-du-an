@@ -484,6 +484,74 @@ begin
   raise notice 'ĐẠT 12b: phạm vi nhà máy do máy chủ kiểm (xem, ghi, gọi thẳng hàm SQL); quản trị cấp thêm được';
 end $$;
 
+-- 12c. "PO có tham gia": chủ trì (kể cả chưa có LSX) trừ PO "chỉ đứng pháp nhân", cộng PO có công đoạn của nhà máy (0037)
+do $$
+declare ca bigint := current_setting('test.k1')::bigint; e uuid; q jsonb := '{"ky":"tuy","tu":"2020-03-01","den":"2020-03-31"}';
+        r0 jsonb; r jsonb; pid bigint; l bigint; c text; p text; j jsonb; n int; row_ jsonb;
+begin
+  perform pg_temp.vai('99990017');
+  r0 := public.dh_tong_quan(q) -> 'cur';
+  -- chủ trì, chưa có LSX vẫn tính tham gia (PO B của THCK, C của TBCD ở nhóm 12a chưa có LSX)
+  assert (r0 #>> '{THCK,join}')::int >= (r0 #>> '{THCK,open}')::int and (r0 #>> '{THCK,open}')::int >= 1 and (r0 #>> '{TBCD,join}')::int >= (r0 #>> '{TBCD,open}')::int,
+    'PO chủ trì chưa có LSX vẫn tính tham gia: ' || r0::text;
+
+  perform pg_temp.vai('QTV');
+  pid := (public.po_save(jsonb_build_object('customer_id', ca, 'po_no', 'TEST-PN', 'po_date', '2020-03-07', 'received_date', '2020-03-07', 'plant', 'TBCD', 'chi_phap_nhan', true,
+           'lines', jsonb_build_array(jsonb_build_object('name', 'PN', 'qty', 3, 'unit', 'cái', 'price_usd', 10, 'due', '2030-01-01')))) ->> 'id')::bigint;
+  perform pg_temp.vai('99990017');
+  r := public.dh_tong_quan(q) -> 'cur';
+  assert (r #>> '{TBCD,open}')::int = (r0 #>> '{TBCD,open}')::int + 1 and (r #>> '{TBCD,join}')::int = (r0 #>> '{TBCD,join}')::int,
+    'chỉ đứng pháp nhân: vẫn tính số PO cho đầu mối, không tính tham gia';
+  assert (r #>> '{TBCD,usd}')::numeric = (r0 #>> '{TBCD,usd}')::numeric + 30, 'giá trị vẫn tính cho đầu mối';
+
+  perform pg_temp.vai('QTV');
+  select id into l from public.po_line where po_id = pid;
+  c := public.lsx_create(jsonb_build_object('plant', 'TBCD', 'line', 'SMRM', 'kind', 'L', 'lines', jsonb_build_array(jsonb_build_object('line_id', l, 'qty', 3)))) ->> 'code';
+  insert into public.items (lsx, po, item_no, part_code, part_name, qty_required, qty_per_product, steps, order_name)
+    values (c, 'TEST-PN', '1', 'TEST-PN-CT', 'Chi tiết', 3, 1, '["Cắt Laser THCK","Kho NMK"]', 'thử');
+  perform pg_temp.vai('99990017');
+  r := public.dh_tong_quan(q) -> 'cur';
+  assert (r #>> '{TBCD,join}')::int = (r0 #>> '{TBCD,join}')::int
+     and (r #>> '{THCK,join}')::int = (r0 #>> '{THCK,join}')::int + 1 and (r #>> '{NMK,join}')::int = (r0 #>> '{NMK,join}')::int + 1,
+    'tính tham gia cho nhà máy có công đoạn, không cho đầu mối đứng pháp nhân: ' || r::text;
+  assert r #>> '{TONG,join}' is null, 'không cộng thành tổng khối';
+  -- tham gia >= PO chủ trì trừ số PO chỉ đứng pháp nhân (đang mở tại ngày mốc)
+  foreach p in array array['THCK', 'NMK', 'TBCD'] loop
+    select count(*) into n from jsonb_array_elements(public.po_list(jsonb_build_object('plant', p)) -> 'rows') z
+      where (z ->> 'chi_phap_nhan')::boolean and z ->> 'status' not in ('HOAN_THANH', 'HUY') and (z ->> 'received_date')::date <= '2020-03-31';
+    assert (r #>> array[p, 'join'])::int >= (r #>> array[p, 'open'])::int - n, 'tham gia ≥ chủ trì − chỉ đứng pháp nhân: ' || p;
+  end loop;
+  j := public.dh_tong_quan('{}') -> 'cur';
+  foreach p in array array['THCK', 'NMK', 'TBCD'] loop
+    select count(*) into n from jsonb_array_elements(public.po_list(jsonb_build_object('plant', p)) -> 'rows') z
+      where (z ->> 'chi_phap_nhan')::boolean and z ->> 'status' not in ('HOAN_THANH', 'HUY');
+    assert (j #>> array[p, 'join'])::int >= (j #>> array[p, 'open'])::int - n, 'tháng này: ' || p;
+  end loop;
+
+  -- sửa PO không gửi trường thì giữ nguyên; bỏ đánh dấu có nhật ký và tính lại
+  row_ := public.po_get(pid);
+  assert (row_ ->> 'chi_phap_nhan')::boolean and row_ -> 'co_plants' = '["NMK","THCK"]'::jsonb, 'chi tiết PO có cờ, NM phối hợp';
+  perform pg_temp.vai('QTV');
+  j := jsonb_build_object('id', pid, 'customer_id', ca, 'po_no', 'TEST-PN', 'po_date', '2020-03-07', 'plant', 'TBCD', 'value_usd', '',
+         'lines', jsonb_build_array(jsonb_build_object('id', l, 'name', 'PN', 'qty', 3, 'unit', 'cái', 'price_usd', 10, 'due', '2030-01-01')));
+  perform public.po_save(j);
+  assert (public.po_get(pid) ->> 'chi_phap_nhan')::boolean, 'không gửi trường thì giữ nguyên';
+  perform public.po_save(j || '{"chi_phap_nhan": false}');
+  assert not (public.po_get(pid) ->> 'chi_phap_nhan')::boolean
+     and exists (select 1 from public.dh_log where ent = 'po' and ent_id = pid and detail like '%đứng pháp nhân%'), 'bỏ đánh dấu, có nhật ký';
+  perform pg_temp.vai('99990017');
+  assert (public.dh_tong_quan(q) #>> '{cur,TBCD,join}')::int = (r0 #>> '{TBCD,join}')::int + 1, 'bỏ đánh dấu thì đầu mối được tính tham gia';
+
+  -- nhập Excel: x = đánh dấu, trống = không, chữ khác báo lỗi
+  perform pg_temp.vai('99990011');
+  j := jsonb_build_object('customer_code', 'TEST-K1', 'po_date', '01/12/2026', 'plant', 'TBCD', 'unit', 'cái', 'line_no', '1', 'name', 'A', 'qty', '1', 'due', '15/02/2027');
+  r := public.po_import(jsonb_build_array(j || '{"r":2,"po_no":"TEST-PN-X","legal_only":"x"}', j || '{"r":3,"po_no":"TEST-PN-0","legal_only":""}',
+                                          j || '{"r":4,"po_no":"TEST-PN-L","legal_only":"abc"}'), false, true);
+  assert (r ->> 'saved_po')::int = 2 and r -> 'errors' ? '4', 'nhập Excel: ' || r::text;
+  assert (select chi_phap_nhan from public.po where po_no = 'TEST-PN-X') and not (select chi_phap_nhan from public.po where po_no = 'TEST-PN-0'), 'cờ theo file';
+  raise notice 'ĐẠT 12c: PO có tham gia = chủ trì (kể cả chưa LSX) trừ chỉ đứng pháp nhân, cộng PO có công đoạn; trường mới ở sửa PO và Excel';
+end $$;
+
 -- 10. Mã tự đặt, nhiều người liên hệ khi thêm khách, cờ demo, xóa dữ liệu demo
 do $$ declare a bigint := current_setting('test.a')::bigint; k jsonb; k2 jsonb; pid bigint; r jsonb; real_po int; begin
   perform pg_temp.vai('99990011');

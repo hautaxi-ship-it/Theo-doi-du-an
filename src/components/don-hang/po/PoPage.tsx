@@ -9,7 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import type { PoDetailData, PoStage } from '@/types';
-import { BB_STATUS, DELAY, FilePanel, LogList, PO_STAGES, PO_STATUS, StatusBadge, fmtTime, fmtUsd, fmtVnd, soLuong, useAction, useRpc } from '../common';
+import { BB_STATUS, DELAY, FilePanel, LogList, NhanPhapNhan, PO_STAGES, PO_STATUS, StatusBadge, fmtTime, fmtUsd, fmtVnd, soLuong, useAction, useRpc } from '../common';
 import { PoForm, today } from '../PoForm';
 import { PoLsx } from './PoLsx';
 import { PoRuiRo } from './PoRuiRo';
@@ -84,6 +84,7 @@ export function PoPage({ id }: { id: number }) {
               <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-600">
                 NM chủ trì: <PlantBadge plant={po.plant} />
               </span>
+              {po.chi_phap_nhan && <NhanPhapNhan />}
               <WarningChip level={po.delay} />
             </div>
             <h1 className="text-base sm:text-lg font-bold text-blue-700">{po.project || po.main_line}</h1>

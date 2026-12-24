@@ -474,6 +474,11 @@ Tự xác định từ dữ liệu thật, xét từ dưới lên (điều kiệ
 - Mỗi vấn đề: nội dung, mức độ (Thấp / Trung bình / Cao), người xử lý (chọn từ Nhân sự hoặc gõ tên), hạn xử lý, trạng thái (Mở / Đang xử lý / Đã xong), ghi chú.
 - Người có quyền lập hoặc sửa PO (`po.t`, `po.s`) ghi và cập nhật; không xóa, đóng bằng trạng thái "Đã xong". Mọi lần ghi có nhật ký.
 
+### 10.18. NM đầu mối chỉ đứng pháp nhân, không sản xuất (chốt 24/12/2026, migration 0037)
+- PO có trường đánh dấu **"NM đầu mối chỉ đứng pháp nhân, không sản xuất"**, mặc định **không** đánh dấu. Nhập ở form tạo / sửa PO và khi nhập Excel (cột `NM chỉ đứng pháp nhân (x)`).
+- PO được đánh dấu hiện nhãn "Chỉ đứng pháp nhân" ở danh sách và chi tiết PO; thẻ "Chuỗi 3 nhà máy tham gia" ghi rõ, ví dụ "TBCD: chỉ đứng pháp nhân, không sản xuất".
+- Ảnh hưởng tới số đếm: xem mục 11.2.
+
 ## 11. Khối chung, số liệu tách theo nhà máy (bắt buộc cho mọi phân hệ; chốt 23/12/2026, migration 0036)
 
 ### 11.1. Phạm vi xem
@@ -486,7 +491,8 @@ Tự xác định từ dữ liệu thật, xét từ dưới lên (điều kiệ
 
 ### 11.2. Cách tính
 - Số PO, giá trị PO, giao đúng hạn, BBGH, bất cập, số lượng còn phải giao tính cho **nhà máy chủ trì**, nên 3 nhà máy cộng đúng bằng Toàn khối. Không tính PO hủy. Không cộng lẫn USD và VNĐ.
-- **PO có tham gia**: PO đang mở có ít nhất một công đoạn của nhà máy trong các LSX của PO (kể cả PO do nhà máy đó chủ trì). **Không cộng thành tổng khối.**
+- **PO có tham gia** (PO đang mở, sửa 24/12/2026, migration 0037) = PO nhà máy đó **chủ trì** (kể cả PO chưa có LSX), **trừ** PO đánh dấu "chỉ đứng pháp nhân", **cộng** PO có ít nhất một công đoạn của nhà máy đó trong LSX của PO; không đếm trùng. Luôn ≥ số PO chủ trì trừ số PO "chỉ đứng pháp nhân". **Không cộng thành tổng khối.**
+- PO "chỉ đứng pháp nhân" (mục 10.18) **vẫn tính** số PO, giá trị PO, giao đúng hạn, BBGH cho nhà máy chủ trì.
 - Sau này khi có IO: thêm **Giá trị gia công nội bộ** theo nhà máy thực hiện.
 - Sản xuất: đơn vị đếm là chi tiết; một chi tiết qua 2 nhà máy tính ở cả 2, nên 3 nhà máy không cộng thành Toàn khối.
 

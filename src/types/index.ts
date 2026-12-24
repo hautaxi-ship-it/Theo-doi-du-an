@@ -554,6 +554,8 @@ export interface PoRow {
   sales: PoNguoi | null;
   planner: PoNguoi | null;
   directive: string | null;
+  /** NM đầu mối chỉ đứng pháp nhân, không sản xuất (0037) */
+  chi_phap_nhan: boolean;
   units: { unit: string; qty: number }[];
   main_line: string | null;
   lsx_n: { n: number; l: number; m: number; f: number };

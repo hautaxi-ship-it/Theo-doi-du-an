@@ -286,3 +286,11 @@ export function LogList({ logs }: { logs: DhLog[] }) {
     </ul>
   );
 }
+
+export const CAU_PHAP_NHAN = 'NM chỉ đứng pháp nhân, không sản xuất';
+/** Nhãn nhỏ cạnh PO mà nhà máy đầu mối không sản xuất */
+export const NhanPhapNhan = () => (
+  <span title={CAU_PHAP_NHAN} className="inline-block px-1.5 py-0.5 rounded border border-slate-300 bg-slate-50 text-[9px] font-bold text-slate-500 whitespace-nowrap">
+    Chỉ đứng pháp nhân
+  </span>
+);

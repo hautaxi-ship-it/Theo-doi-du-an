@@ -45,6 +45,7 @@ export function PoTongQuan({ po, onRuiRo }: { po: PoDetailData; onRuiRo: () => v
           <Dong label="NM chủ trì">
             <NhaMay p={po.plant} />
           </Dong>
+          {po.chi_phap_nhan && <p className="text-[11px] font-semibold text-amber-700 text-right">{po.plant}: chỉ đứng pháp nhân, không sản xuất</p>}
           <Dong label="NM phối hợp">
             {po.co_plants.length ? (
               <span className="inline-flex flex-wrap justify-end gap-1">

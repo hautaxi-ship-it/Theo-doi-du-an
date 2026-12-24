@@ -87,7 +87,7 @@ export function PoImport({ onClose, onSaved }: { onClose: () => void; onSaved: (
             <table className="w-full">
               <thead>
                 <tr className="border-b border-slate-200">
-                  {['Dòng', 'Khách', 'Số PO', 'Ngày đặt', 'STT', 'Hạng mục', 'SL', 'ĐVT', 'Đợt', 'Hạn giao', 'NV kinh doanh', 'CV kế hoạch', 'Kết quả'].map((h) => (
+                  {['Dòng', 'Khách', 'Số PO', 'Ngày đặt', 'STT', 'Hạng mục', 'SL', 'ĐVT', 'Đợt', 'Hạn giao', 'NV kinh doanh', 'CV kế hoạch', 'Chỉ pháp nhân', 'Kết quả'].map((h) => (
                     <th key={h} className={th}>
                       {h}
                     </th>
@@ -109,6 +109,7 @@ export function PoImport({ onClose, onSaved }: { onClose: () => void; onSaved: (
                     <td className={td}>{date(r.due)}</td>
                     <td className={td}>{r.sales}</td>
                     <td className={td}>{r.planner}</td>
+                    <td className={td}>{r.legal_only}</td>
                     <td className={`${td} ${res.errors[r.r] ? 'text-rose-700 font-semibold' : 'text-emerald-600'}`}>{res.errors[r.r] || 'Đúng'}</td>
                   </tr>
                 ))}

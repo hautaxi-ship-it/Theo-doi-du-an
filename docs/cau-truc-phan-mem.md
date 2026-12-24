@@ -210,6 +210,9 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   - Số đã giao lấy từ chuyển giao và BBGH (phân hệ 6 và 4).
   - Giá thành (phân hệ 10) đọc đơn giá IO.
 
+- **Câu hỏi chờ chốt:**
+  - PO "chỉ đứng pháp nhân, không sản xuất" (quy tắc mục 10.18): nhà máy sản xuất có thể cần lập **IO gia công trọn gói** cho nhà máy đầu mối để xuất hóa đơn nội bộ. Chưa chốt: có bắt buộc không, ai lập, giá lấy theo đâu.
+
 ### 5. Kho vật tư
 
 - **Mục:**
