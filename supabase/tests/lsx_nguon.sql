@@ -8,6 +8,9 @@
 -- =====================================================================
 begin;
 
+-- quy tắc gốc (chỉ TP kế hoạch duyệt): tắt "Quản trị viên được duyệt thay" trong giao dịch thử
+update public.app_settings set value = '{"on": false}' where key = 'qtv_duyet';
+
 -- LSX nguồn PO (từ 0032) phải chọn hạng mục của PO đã nhập: tạo PO thử cho số PO rồi gọi lsx_create
 create function pg_temp.lsx(p jsonb) returns jsonb language plpgsql as $$
 declare no_ text := btrim(coalesce(p ->> 'po', '')); pid bigint; lid bigint; cus bigint;

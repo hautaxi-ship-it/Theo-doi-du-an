@@ -8,11 +8,17 @@
 -- =====================================================================
 begin;
 
+-- từ 0040 LSX chưa phát hành không quét được: phát hành luôn LSX thử
+create function pg_temp.phat_hanh(r jsonb) returns jsonb language plpgsql as $$
+begin
+  update public.lsx_plan set duyet = 'PHAT_HANH' where code = r ->> 'code';
+  return r;
+end $$;
 -- LSX nguồn PO (từ 0032) phải chọn hạng mục của PO đã nhập: tạo PO thử cho số PO rồi gọi lsx_create
 create function pg_temp.lsx(p jsonb) returns jsonb language plpgsql as $$
 declare no_ text := btrim(coalesce(p ->> 'po', '')); pid bigint; lid bigint; cus bigint;
 begin
-  if upper(coalesce(p ->> 'src', 'PO')) <> 'PO' or upper(coalesce(p ->> 'kind', '')) = 'F' or no_ = '' then return public.lsx_create(p); end if;
+  if upper(coalesce(p ->> 'src', 'PO')) <> 'PO' or upper(coalesce(p ->> 'kind', '')) = 'F' or no_ = '' then return pg_temp.phat_hanh(public.lsx_create(p)); end if;
   select l.id into lid from public.po x join public.po_line l on l.po_id = x.id where x.po_no = no_ limit 1;
   if lid is null then
     insert into public.customer (node_id, code, name) select min(id), 'TEST-KH-LSX', 'Khách thử LSX' from public.customer_node on conflict do nothing;
@@ -20,7 +26,7 @@ begin
     insert into public.po (customer_id, po_no, po_date, plant) values (cus, no_, current_date, 'TBCD') returning id into pid;
     insert into public.po_line (po_id, seq, name, qty, unit, due) values (pid, 1, 'Hạng mục thử', 1000000, 'cái', current_date + 90) returning id into lid;
   end if;
-  return public.lsx_create(p || jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', lid, 'qty', 1))));
+  return pg_temp.phat_hanh(public.lsx_create(p || jsonb_build_object('lines', jsonb_build_array(jsonb_build_object('line_id', lid, 'qty', 1)))));
 end $$;
 
 

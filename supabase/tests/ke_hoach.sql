@@ -5,6 +5,9 @@
 -- =====================================================================
 begin;
 
+-- quy tắc gốc (chỉ TP kế hoạch duyệt): tắt "Quản trị viên được duyệt thay" trong giao dịch thử
+update public.app_settings set value = '{"on": false}' where key = 'qtv_duyet';
+
 create function pg_temp.vai(p_msnv text) returns void language plpgsql as $$
 declare u uuid;
 begin
@@ -205,6 +208,64 @@ do $$ declare r jsonb; n int; h numeric; begin
   perform pg_temp.vai('99990042');
   assert (public.lsx_cho() ->> 'de_xuat')::int >= 0 and (public.lsx_cho() ->> 'dung_huy')::int >= 0, 'số việc chờ';
   raise notice 'ĐẠT 7: phạm vi nhà máy ở máy chủ; cân tải đúng giờ công';
+end $$;
+
+-- 8. (0040) Chặn quét Nháp / Chờ duyệt, cho phép sản xuất trước, Quản trị viên duyệt thay, tệp phiếu
+do $$ declare c text; it uuid; r jsonb; qt text; pth text; rid bigint; begin
+  perform pg_temp.vai('99990041');
+  c := public.lsx_tao(jsonb_build_object('plant', 'THCK', 'line', 'SMRM', 'kind', 'M', 'src', 'PHIEU', 'req_no', 'PYC-8', 'req_approver', 'BLĐ',
+        'req_date', pg_temp.d(0), 'qty', 2, 'due_date', pg_temp.d(20))) ->> 'code';
+  pth := 'lsx/' || c || '/thu-tep-0001.pdf';
+  assert public.lsx_obj_ok(pth, true) and public.dh_obj_read(pth), 'người lập tải / đọc được';
+  insert into storage.objects (bucket_id, name, metadata) values ('dh', pth, '{"size": 1000, "mimetype": "application/pdf"}');
+  perform public.lsx_file_add(jsonb_build_object('code', c, 'path', pth, 'name', 'phieu.pdf'));
+  assert jsonb_array_length(public.lsx_chi_tiet(c) -> 'files') = 1 and not public.dh_obj_del(pth), 'tệp đã ghi nhận, không xóa thẳng';
+  perform pg_temp.vai('99990043');
+  assert not public.lsx_obj_ok(pth, false) and not public.dh_obj_read(pth), 'nhà máy khác không đọc được';
+  perform pg_temp.vai('99990044');
+  assert not public.lsx_obj_ok(pth, true) and not public.dh_obj_read(pth), 'không quyền thì không';
+  perform pg_temp.vai('QTV');
+  insert into public.items (lsx, po, item_no, part_code, part_name, qty_required, qty_per_product, steps)
+  values (c, '', '1', 'CT-8', 'Chi tiết', 5, 1, '["Hàn THCK"]') returning id into it;
+  perform set_config('test.q', format('select public.save_scans(''[{"item_id":"%s","stage":"Hàn THCK","visit":1,"qty":1}]'')', it), true);
+  perform pg_temp.phai_loi(current_setting('test.q'), 'đang ở Nháp', 'quét khi nháp');
+  perform pg_temp.vai('99990041');
+  perform public.lsx_trinh(c);
+  perform pg_temp.phai_loi(format('select public.lsx_sx_truoc(%L, true)', c), 'Chỉ TP kế hoạch', 'người lập không tự cho phép');
+  perform pg_temp.vai('QTV');
+  perform pg_temp.phai_loi(current_setting('test.q'), 'chờ duyệt', 'quét khi chờ duyệt');
+  perform pg_temp.phai_loi(format('select public.lsx_duyet(%L, true)', c), 'Chỉ TP kế hoạch', 'công tắc tắt: quản trị viên không duyệt');
+  perform pg_temp.vai('99990042');
+  perform public.lsx_sx_truoc(c, true, 'Gấp');
+  perform pg_temp.vai('QTV');
+  execute current_setting('test.q');
+  perform pg_temp.vai('99990042');
+  perform public.lsx_sx_truoc(c, false);
+  perform pg_temp.vai('QTV');
+  perform pg_temp.phai_loi(current_setting('test.q'), 'chưa phát hành', 'bỏ cho phép thì chặn lại');
+  assert (select count(*) from public.lsx_log where lsx_code = c and action in ('SX_TRUOC', 'BO_SX_TRUOC')) = 2, 'ghi nhật ký';
+
+  perform public.qtv_duyet_put(true);
+  qt := 'Quản trị viên – ' || public.cfg_me();
+  perform public.lsx_duyet(c, true);
+  assert pg_temp.row(c) ->> 'approved_name' = qt, 'thanh duyệt ghi Quản trị viên';
+  assert exists (select 1 from public.lsx_log where lsx_code = c and action = 'DUYET' and detail like '%Duyệt bởi ' || qt || '%'), 'nhật ký ghi Quản trị viên';
+  -- tự lập rồi tự duyệt
+  rid := (public.lsx_de_nghi(c, 'DUNG', 'Thử') ->> 'id')::bigint;
+  perform public.lsx_de_nghi_duyet(rid, true);
+  assert (select decided_name from public.lsx_request where id = rid) = qt and pg_temp.row(c) ->> 'tt' = 'DUNG', 'tự duyệt đề nghị của mình';
+  c := public.lsx_tao(jsonb_build_object('plant', 'NMK', 'line', 'SMRM', 'kind', 'M', 'src', 'PHIEU', 'req_no', 'PYC-9', 'req_approver', 'BLĐ',
+        'req_date', pg_temp.d(0), 'qty', 1, 'due_date', pg_temp.d(20))) ->> 'code';
+  perform public.lsx_trinh(c);
+  assert (pg_temp.row(c) ->> 'can_duyet')::boolean, 'quản trị viên có nút duyệt mục của mình';
+  perform public.lsx_duyet(c, false, 'Thử từ chối');
+  r := public.lsx_tao(jsonb_build_object('plant', 'NMK', 'line', 'SMRM', 'kind', 'L', 'src', 'BLD', 'purpose', 'Thử'));
+  r := public.lsx_proposal_approve((r ->> 'id')::uuid);
+  assert pg_temp.row(r ->> 'code') ->> 'approved_name' = qt, 'duyệt đề xuất của chính mình';
+  perform public.qtv_duyet_put(false);
+  perform pg_temp.vai('99990042');
+  perform pg_temp.phai_loi('select public.qtv_duyet_put(true)', 'quản trị', 'người thường không bật công tắc');
+  raise notice 'ĐẠT 8: chặn quét nháp / chờ duyệt; cho phép sản xuất trước; quản trị viên duyệt thay (công tắc) và ghi tên; tệp phiếu theo quyền';
 end $$;
 
 rollback;

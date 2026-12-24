@@ -67,6 +67,7 @@ async function main() {
     [JSON.stringify({ msnv: MS, full_name: 'Người quét thử', plant: 'THCK', cv: 'nv' })])).r.id;
   await pool.query("update public.profiles set must_change_pw = false, stages = array['Kho THCK', 'Cắt Laser THCK'] where id = $1", [u2]);
   lsx = (await as(admin, 'select public.lsx_issue($1::jsonb, null, auth.uid(), public.cfg_me()) as r', [JSON.stringify({ plant: 'THCK', line: 'CKXD', kind: 'L', po: PO })])).r.code;
+  await pool.query("update public.lsx_plan set duyet = 'PHAT_HANH' where code = $1", [lsx]); // từ 0040 LSX nháp không quét được
   const mk = async (no) => (await pool.query(
     `insert into public.items (lsx, po, item_no, part_code, part_name, qty_required, steps, delivery_date)
      values ($1, $2, $3, $4, 'Chi tiết quét đồng thời', 10, '["Kho THCK","Cắt Laser THCK","Chấn THCK"]'::jsonb, current_date + 7) returning id`,

@@ -5,6 +5,9 @@
 -- =====================================================================
 begin;
 
+-- quy tắc gốc (chỉ TP kế hoạch duyệt): tắt "Quản trị viên được duyệt thay" trong giao dịch thử
+update public.app_settings set value = '{"on": false}' where key = 'qtv_duyet';
+
 create function pg_temp.vai(p_msnv text) returns void language plpgsql as $$
 declare u uuid;
 begin
@@ -335,6 +338,7 @@ begin
   select id into l from public.po_line where po_id = p;
   perform pg_temp.vai('QTV');
   c := public.lsx_create(jsonb_build_object('plant', 'TBCD', 'line', 'SMRM', 'kind', 'L', 'lines', jsonb_build_array(jsonb_build_object('line_id', l, 'qty', 4)))) ->> 'code';
+  update public.lsx_plan set duyet = 'PHAT_HANH' where code = c; -- từ 0040 LSX nháp không quét được
   assert public.po_get(p) ->> 'status' = 'CHUAN_BI', 'LSX chưa có chi tiết → chuẩn bị';
   insert into public.items (lsx, po, item_no, part_code, part_name, qty_required, qty_per_product, steps, order_name)
   values (c, 'TEST-VD', '1', 'TEST-CT', 'Chi tiết thử', 4, 1, steps, 'thử') returning id into it;
