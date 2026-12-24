@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, ChevronDown, KeyRound, LogOut, Menu, Moon, Palette, Sun, UserCircle2 } from 'lucide-react';
+import { PlantBadge } from '@/components/chung';
 import { useAuth } from '@/context/AuthContext';
 import { APP_THEMES, THEME_ORDER, useTheme } from '@/context/ThemeContext';
 import { tenNguoiDung } from '@/lib/msnv';
@@ -33,6 +34,20 @@ export const Header: React.FC<{ onToggleMobileSidebar?: () => void }> = ({ onTog
         <button type="button" onClick={() => router.push('/')} className="inline-flex lg:hidden items-center min-w-0 overflow-hidden" title="Về trang đầu">
           <ThacoLogo gonTrenDienThoai />
         </button>
+        {/* Máy tính: tên đơn vị và 3 nhà máy (thanh phân hệ chỉ còn biểu tượng) */}
+        <div className="hidden lg:flex items-center gap-3 min-w-0">
+          <span className="flex items-baseline gap-1 whitespace-nowrap">
+            <span className="font-black text-sm tracking-wide text-brand">THACO</span>
+            <span className="font-extrabold text-[11px] tracking-wide text-brand-accent">ID TECH &amp; AUTO</span>
+          </span>
+          <span className="flex gap-1" aria-label="3 nhà máy">
+            {[['THCK', 'Cơ khí'], ['TBCD', 'Chuyên dụng'], ['NMK', 'Khuôn gá']].map(([p, t]) => (
+              <span key={p} title={t}>
+                <PlantBadge plant={p} />
+              </span>
+            ))}
+          </span>
+        </div>
       </div>
 
       <div className="flex items-center gap-2 shrink-0">

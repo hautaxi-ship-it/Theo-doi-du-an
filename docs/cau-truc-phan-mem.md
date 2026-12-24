@@ -322,8 +322,10 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
 
 ## 4. Menu trong phần mềm
 
-- Cấu hình ở `src/lib/menu.ts` (`MENU`). Sidebar hiện 2 cấp:
-  - Bấm vào phân hệ để mở hoặc thu gọn. Phân hệ đang mở trang thì tự mở.
+- Cấu hình ở `src/lib/menu.ts` (`MENU`). Menu **2 tầng** (chốt 24/12/2026):
+  - **Thanh phân hệ** (cột trái 88px, nền #00529C): biểu tượng + tên ngắn (`short`). Phân hệ Giai đoạn 2–3 gộp vào một ô "Giai đoạn 2–3".
+  - **Khung mục con** (220px) ngay bên phải: tiêu đề là tên đầy đủ của phân hệ; luôn hiện khi đang ở trong phân hệ; nút « thu khung, bấm phân hệ thì mở lại; nhớ theo người dùng. Màu ở biến `--sm-*` (`globals.css`).
+  - Bấm phân hệ chỉ mở khung, không chuyển trang.
   - Mục đã làm hiện theo quyền.
   - Mục chưa làm có nhãn "Sắp có" và mở trang chung `/sap-co/<phân hệ>/<mục>`. Trang này hiện mô tả mục và dashboard dự kiến.
 - **Thứ tự trong menu:**
@@ -332,7 +334,8 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   3. Nền tảng dùng chung.
   4. "Giai đoạn 2 – 3".
 - **Giữ nguyên đường dẫn của các trang đã có:** `/tong-quan`, `/quet`, `/chuyen-giao`, `/lenh`, `/lich-su`, `/bao-cao`, `/danh-muc`, `/nhan-su`, `/doi-mat-khau`.
-- **Trên điện thoại:** menu là ngăn kéo trượt từ trái (nút ☰ ở Header); chỉ mở phân hệ đang dùng để danh sách ngắn.
+- **Trên điện thoại:** ngăn kéo (nút ☰ ở Header) hiện danh sách phân hệ; bấm phân hệ thì trượt sang màn mục con có nút quay lại; Esc hoặc bấm ngoài để đóng.
+- Tên đơn vị và 3 nhà máy ở thanh trên cùng (máy tính); tài khoản, đổi mật khẩu, đăng xuất ở ô tài khoản góc phải.
 
 ## 5. Dữ liệu và mã
 

@@ -1,30 +1,33 @@
 'use client';
 
+// Menu 2 tầng (src/lib/menu.ts, docs/cau-truc-phan-mem.md mục 4):
+//  - Thanh phân hệ (cột trái hẹp, biến --sb-*): biểu tượng + tên ngắn.
+//  - Khung mục con ngay bên phải (biến --sm-*): tên đầy đủ của phân hệ và các mục; thu / mở nhớ theo người dùng.
+//  - Điện thoại: ngăn kéo, danh sách phân hệ trượt sang màn mục con.
+// Mục đã làm hiện theo quyền; mục chưa làm có nhãn "Sắp có".
 import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  ArrowLeft,
   ArrowLeftRight,
   BarChart3,
-  ChevronDown,
+  ChevronRight,
+  ChevronsLeft,
   ClipboardList,
   Cog,
   Compass,
-  DollarSign,
   Factory,
   FileText,
-  LogOut,
+  Layers,
   ShieldCheck,
-  ShoppingCart,
   Warehouse,
-  Wrench,
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { useLuu } from '@/components/chung';
 import { useSubModules } from '@/components/don-hang/common';
 import { useAuth } from '@/context/AuthContext';
-import { tenNguoiDung } from '@/lib/msnv';
 import { MENU, findMenu, itemHref, itemVisible, type MenuModule } from '@/lib/menu';
-import { plantLabel } from '@/types';
 import { cn } from '@/lib/utils';
 import { ThacoLogo } from './ThacoLogo';
 
@@ -33,8 +36,6 @@ interface SidebarProps {
   onCloseMobile?: () => void;
 }
 
-// Menu 2 cấp theo phân hệ (src/lib/menu.ts, docs/cau-truc-phan-mem.md). Cấp 1 = phân hệ (bấm để mở / thu), cấp 2 = mục.
-// Màu lấy từ biến --sb-* (src/app/globals.css). Mục đã làm hiện theo quyền (ovw.x, scan.x, his.x, rep.x, data.x, cat.x; Nhân sự chỉ quản trị). Mục chưa làm có nhãn "Sắp có".
 const ICON: Record<string, LucideIcon> = {
   'dieu-hanh': Compass,
   'don-hang': FileText,
@@ -44,184 +45,189 @@ const ICON: Record<string, LucideIcon> = {
   kho: Warehouse,
   'tien-do': BarChart3,
   'chat-luong': ShieldCheck,
-  'mua-hang': ShoppingCart,
-  'thiet-bi': Wrench,
-  'gia-thanh': DollarSign,
   'nen-tang': Factory,
 };
+
+/** Một ô trên thanh phân hệ; ô "Giai đoạn 2–3" gộp nhiều phân hệ */
+interface Muc {
+  id: string;
+  short: string;
+  label: string;
+  icon: LucideIcon;
+  mods: MenuModule[];
+}
+
+const SAU = 'gd23';
 
 export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseMobile }) => {
   const router = useRouter();
   const pathname = usePathname();
-  const { profile, isAdmin, can, logout } = useAuth();
-  const cur = findMenu(pathname);
+  const { isAdmin, can } = useAuth();
   const sub = useSubModules();
-  const [open, setOpen] = useState<Set<string>>(() => new Set(['tien-do']));
-  useEffect(() => {
-    if (cur) setOpen((o) => (o.has(cur.m.id) ? o : new Set(o).add(cur.m.id)));
-  }, [cur?.m.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Ngăn kéo điện thoại: Esc để đóng
+  const hienMuc = (m: MenuModule) => m.items.filter((i) => itemVisible(i, can, isAdmin));
+  const gd1 = [...MENU.filter((m) => m.stage === 'GD1' && m.id !== 'nen-tang'), ...MENU.filter((m) => m.id === 'nen-tang')];
+  const danhSach: Muc[] = [
+    ...gd1.map((m) => ({ id: m.id, short: m.short, label: m.label, icon: ICON[m.id] || Factory, mods: [m] })),
+    { id: SAU, short: 'Giai đoạn 2–3', label: 'Giai đoạn 2–3', icon: Layers, mods: MENU.filter((m) => m.stage !== 'GD1') },
+  ].filter((x) => x.mods.some((m) => hienMuc(m).length));
+
+  const cur = findMenu(pathname);
+  const dangO = cur ? (cur.m.stage === 'GD1' ? cur.m.id : SAU) : null;
+
+  // Khung mục con: theo trang đang mở, trừ khi vừa bấm xem phân hệ khác
+  const [chon, setChon] = useState<string | null>(null);
+  const [thu, setThu] = useLuu<boolean>('menu:thu', false);
+  useEffect(() => setChon(null), [pathname]);
+  const xem = danhSach.find((x) => x.id === (chon || dangO)) || null;
+  const moKhung = !thu && !!xem;
+
+  // Điện thoại: null = danh sách phân hệ
+  const [man, setMan] = useState<string | null>(null);
+  const [truot, setTruot] = useState<Muc | null>(null); // giữ nội dung khi đang trượt về
+  useEffect(() => {
+    if (isMobileOpen) setMan(null);
+  }, [isMobileOpen]);
   useEffect(() => {
     if (!isMobileOpen || !onCloseMobile) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseMobile();
-    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCloseMobile();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [isMobileOpen, onCloseMobile]);
-
-  const toggle = (id: string) =>
-    setOpen((o) => {
-      const n = new Set(o);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
 
   const go = (href: string) => {
     router.push(href);
     onCloseMobile?.();
   };
 
-  const renderModule = (m: MenuModule) => {
-    const Icon = ICON[m.id] || Factory;
-    const items = m.items.filter((i) => itemVisible(i, can, isAdmin));
-    if (!items.length) return null;
-    const isOpen = open.has(m.id);
-    const here = cur?.m.id === m.id;
-    const nReady = items.filter((i) => i.href).length;
-    return (
-      <div key={m.id} className="border-t border-sb-line first:border-t-0 py-1">
-        <div className={cn('relative rounded-lg', isOpen && 'bg-sb-open')}>
-          {here && <span className="absolute left-0 top-1 bottom-1 w-[3px] rounded-full bg-sb-mark" aria-hidden="true" />}
-          <button
-            type="button"
-            onClick={() => toggle(m.id)}
-            aria-expanded={isOpen}
-            className="w-full flex items-start gap-2.5 pl-3.5 pr-2 py-2.5 lg:py-2 rounded-lg text-[13px] font-semibold leading-snug transition text-left text-sb-fg hover:bg-sb-hover"
-          >
-            <Icon className="w-4 h-4 shrink-0 mt-px" />
-            <span className="flex-1 min-w-0 break-words">{m.label}</span>
-            {nReady === 0 && (
-              <span className="mt-px text-[9px] leading-4 px-1 rounded border border-white/40 text-sb-fg shrink-0 whitespace-nowrap" title="Phân hệ đang chờ làm theo kế hoạch các mốc">
-                Sắp có
-              </span>
-            )}
-            <ChevronDown className={cn('w-3.5 h-3.5 shrink-0 mt-0.5 opacity-80 transition-transform', isOpen && 'rotate-180')} />
-          </button>
-          {isOpen && (
-            <div className="ml-5 pl-2 mr-1 border-l border-sb-line space-y-0.5 pb-1.5">
-              {items.map((i) => {
-                const h = itemHref(m, i);
-                const active = pathname === h || pathname.startsWith(h + '/');
-                const tat = !!i.sub && sub !== null && !sub[i.sub];
-                return (
-                  <button
-                    key={i.id}
-                    type="button"
-                    onClick={() => go(h)}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'w-full flex items-start justify-between gap-2 px-2.5 py-2 lg:py-1.5 rounded-md text-xs leading-snug transition text-left',
-                      active ? 'bg-sb-active text-sb-active-fg font-bold shadow-sm' : 'text-sb-muted hover:bg-sb-hover hover:text-sb-fg',
-                      tat && !active && 'opacity-50'
-                    )}
-                  >
-                    <span className="min-w-0 break-words">{i.label}</span>
-                    {tat && <span className="text-[9px] leading-4 px-1 rounded border border-current shrink-0 whitespace-nowrap">Tạm chưa dùng</span>}
-                    {!i.href && !active && (
-                      <span className="text-[9px] leading-4 px-1 rounded border border-white/30 text-sb-fg/90 shrink-0 whitespace-nowrap" title="Chức năng đang chờ làm">
-                        Sắp có
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  /** Nhóm menu: Giai đoạn 1 / Nền tảng dùng chung / Giai đoạn 2 – 3, ngăn bằng đường kẻ */
-  const group = (title: string | null, mods: MenuModule[], first = false) => (
-    <div className={cn('pb-1', !first && 'mt-2 pt-2 border-t-2 border-sb-line')}>
-      {title && <div className="text-[10px] font-bold text-sb-muted px-3 pt-1 pb-1 tracking-wider uppercase">{title}</div>}
-      {mods.map(renderModule)}
+  const cacMuc = (x: Muc) => (
+    <div className="px-2 py-2 space-y-0.5">
+      {x.mods.map((m) => (
+        <React.Fragment key={m.id}>
+          {x.mods.length > 1 && <div className="px-2.5 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider">{m.label}</div>}
+          {hienMuc(m).map((i) => {
+            const h = itemHref(m, i);
+            const active = pathname === h || pathname.startsWith(h + '/');
+            const tat = !!i.sub && sub !== null && !sub[i.sub];
+            const nhan = tat ? 'Tạm chưa dùng' : !i.href ? 'Sắp có' : null;
+            return (
+              <button
+                key={i.id}
+                type="button"
+                onClick={() => go(h)}
+                aria-current={active ? 'page' : undefined}
+                className={cn('app-sm-item w-full flex items-start justify-between gap-2 px-2.5 py-2.5 lg:py-2 rounded-md text-xs leading-snug text-left', active && 'font-bold', nhan && 'app-sm-off')}
+              >
+                <span className="min-w-0 break-words">{i.label}</span>
+                {nhan && <span className="text-[9px] leading-4 px-1 rounded border border-current shrink-0 whitespace-nowrap">{nhan}</span>}
+              </button>
+            );
+          })}
+        </React.Fragment>
+      ))}
     </div>
   );
 
-  // THCK / TBCD / NMK: nền trắng mờ, chữ trắng; vạch màu nhà máy ở trên
-  const PLANTS: [string, string, string][] = [
-    ['THCK', 'border-t-amber-300', 'Cơ khí'],
-    ['TBCD', 'border-t-cyan-300', 'Chuyên dụng'],
-    ['NMK', 'border-t-purple-300', 'Khuôn gá'],
-  ];
-
-  const content = (
-    <aside className="app-sb w-64 max-w-[85vw] bg-sb text-sb-fg flex flex-col h-screen border-r border-sb-line select-none shrink-0 sticky top-0">
-      <div className="p-4 border-b border-sb-line">
-        <div className="flex items-center justify-between gap-2">
-          <ThacoLogo variant="light" />
-          {onCloseMobile && (
-            <button type="button" onClick={onCloseMobile} className="lg:hidden p-1.5 rounded-lg text-sb-fg hover:bg-sb-hover" aria-label="Đóng menu">
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-        <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
-          {PLANTS.map(([c, cls, t]) => (
-            <div key={c} className={cn('bg-sb-card p-1 rounded border border-sb-line border-t-2 text-sb-fg', cls)}>
-              <div className="text-[10px] font-bold">{c}</div>
-              <div className="text-[9px] text-sb-muted">{t}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <nav className="flex-1 px-2 py-2 overflow-y-auto" aria-label="Menu phân hệ">
-        {group('Giai đoạn 1', MENU.filter((m) => m.stage === 'GD1' && m.id !== 'nen-tang'), true)}
-        {group(null, MENU.filter((m) => m.id === 'nen-tang'))}
-        {group('Giai đoạn 2 – 3', MENU.filter((m) => m.stage !== 'GD1'))}
-      </nav>
-
-      {profile && (
-        <div className="p-3 border-t border-sb-line">
-          <div className="flex items-center justify-between px-2 py-2 bg-sb-card rounded-lg border border-sb-line">
-            <div className="min-w-0 pr-2">
-              <div className="text-xs font-semibold text-sb-fg truncate">{tenNguoiDung(profile.msnv, profile.full_name)}</div>
-              <div className="text-[10px] text-sb-muted truncate">
-                {isAdmin ? 'Quản trị viên' : 'Người dùng'} · {plantLabel(profile.plant)}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await logout();
-                router.replace('/login');
-              }}
-              className="p-1.5 text-sb-fg hover:bg-sb-hover rounded-md transition shrink-0"
-              title="Đăng xuất"
-            >
-              <LogOut className="w-3.5 h-3.5" />
+  const may = (
+    <div className="hidden lg:flex h-screen shrink-0 select-none">
+      <aside className="app-sb w-[88px] h-full flex flex-col border-r border-sb-line">
+        <button type="button" onClick={() => router.push('/')} className="h-16 shrink-0 flex items-center justify-center border-b border-sb-line" title="THACO ID TECH & AUTO · Về trang đầu">
+          <ThacoLogo variant="light" compact />
+        </button>
+        <nav className="flex-1 overflow-y-auto overflow-x-hidden" aria-label="Phân hệ">
+          {danhSach.map((x) => {
+            const Icon = x.icon;
+            const sang = x.id === (moKhung ? xem!.id : dangO);
+            return (
+              <button
+                key={x.id}
+                type="button"
+                title={x.label}
+                aria-current={x.id === dangO ? 'true' : undefined}
+                aria-expanded={moKhung && xem!.id === x.id}
+                onClick={() => {
+                  setChon(x.id);
+                  setThu(false);
+                }}
+                className={cn('relative w-full flex flex-col items-center gap-1 px-1 py-2.5 border-b border-sb-line text-center', sang ? 'bg-sb-card' : 'hover:bg-sb-hover')}
+              >
+                {sang && <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-sb-mark" aria-hidden="true" />}
+                <Icon className="w-5 h-5 shrink-0" />
+                <span className={cn('text-[10px] leading-tight', sang ? 'font-bold' : 'font-semibold')}>{x.short}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+      {moKhung && (
+        <aside className="app-sm w-[220px] h-full flex flex-col border-r" aria-label={`Mục của ${xem!.label}`}>
+          <div className="app-sm-head h-16 shrink-0 flex items-center justify-between gap-2 pl-4 pr-2 border-b">
+            <h2 className="text-[13px] font-black leading-snug">{xem!.label}</h2>
+            <button type="button" onClick={() => setThu(true)} className="app-sm-item p-1.5 rounded-md shrink-0" title="Thu khung mục con" aria-label="Thu khung mục con">
+              <ChevronsLeft className="w-4 h-4" />
             </button>
           </div>
-        </div>
+          <nav className="flex-1 overflow-y-auto">{cacMuc(xem!)}</nav>
+        </aside>
       )}
-    </aside>
+    </div>
+  );
+
+  const dienThoai = isMobileOpen && (
+    <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Menu">
+      <div className="app-sb-overlay fixed inset-0" onClick={onCloseMobile} aria-hidden="true" />
+      <div className="relative z-10 w-72 max-w-[85vw] h-full overflow-hidden shadow-2xl select-none">
+        {/* màn 1: phân hệ */}
+        <aside className={cn('app-sb absolute inset-0 flex flex-col transition-[transform,visibility] duration-200', man && '-translate-x-full invisible')}>
+          <div className="flex items-center justify-between gap-2 p-4 border-b border-sb-line">
+            <ThacoLogo variant="light" />
+            <button type="button" onClick={onCloseMobile} className="p-1.5 rounded-lg hover:bg-sb-hover" aria-label="Đóng menu">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <nav className="flex-1 overflow-y-auto" aria-label="Phân hệ">
+            {danhSach.map((x) => {
+              const Icon = x.icon;
+              return (
+                <button
+                  key={x.id}
+                  type="button"
+                  onClick={() => {
+                    setTruot(x);
+                    setMan(x.id);
+                  }}
+                  className={cn('relative w-full flex items-center gap-3 px-4 py-3.5 border-b border-sb-line text-left text-[13px] font-semibold', x.id === dangO ? 'bg-sb-card' : 'hover:bg-sb-hover')}
+                >
+                  {x.id === dangO && <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-sb-mark" aria-hidden="true" />}
+                  <Icon className="w-5 h-5 shrink-0" />
+                  <span className="flex-1">{x.label}</span>
+                  <ChevronRight className="w-4 h-4 opacity-80" />
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+        {/* màn 2: mục con */}
+        <aside className={cn('app-sm absolute inset-0 flex flex-col transition-[transform,visibility] duration-200', !man && 'translate-x-full invisible')}>
+          <div className="app-sm-head flex items-center gap-2 p-3 border-b">
+            <button type="button" onClick={() => setMan(null)} className="app-sm-item p-2 rounded-md shrink-0" aria-label="Quay lại danh sách phân hệ">
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <h2 className="flex-1 text-sm font-black leading-snug">{truot?.label}</h2>
+            <button type="button" onClick={onCloseMobile} className="app-sm-item p-2 rounded-md shrink-0" aria-label="Đóng menu">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <nav className="flex-1 overflow-y-auto">{truot && cacMuc(truot)}</nav>
+        </aside>
+      </div>
+    </div>
   );
 
   return (
     <>
-      <div className="hidden lg:block shrink-0">{content}</div>
-      {isMobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Menu">
-          <div className="app-sb-overlay fixed inset-0" onClick={onCloseMobile} aria-hidden="true" />
-          <div className="relative z-10 shadow-2xl">{content}</div>
-        </div>
-      )}
+      {may}
+      {dienThoai}
     </>
   );
 };

@@ -62,7 +62,7 @@ export const MENU: MenuModule[] = [
     id: 'ke-hoach',
     no: '2',
     label: 'Kế hoạch & lệnh sản xuất',
-    short: 'Kế hoạch',
+    short: 'Kế hoạch & LSX',
     stage: 'GD1',
     dash: 'LSX theo trạng thái và nhà máy đầu mối, đề xuất LSX chờ duyệt, LSX trễ / nguy cơ trễ, tải các nhà máy.',
     items: [
@@ -114,7 +114,7 @@ export const MENU: MenuModule[] = [
     id: 'kho',
     no: '5',
     label: 'Kho vật tư',
-    short: 'Kho',
+    short: 'Kho vật tư',
     stage: 'GD1',
     dash: 'Tồn kho theo loại / nhà máy, vật tư dưới ngưỡng, remnant có thể dùng, cấp phát theo LSX, đề nghị mua đang chờ.',
     items: [
@@ -133,7 +133,7 @@ export const MENU: MenuModule[] = [
     id: 'tien-do',
     no: '6',
     label: 'Tiến độ sản xuất',
-    short: 'Tiến độ',
+    short: 'Tiến độ SX',
     stage: 'GD1',
     dash: 'Tổng quan sản xuất đã có: đang làm / trễ / xong theo nhà máy, hàng chờ nhận, sản lượng 14 ngày, công đoạn chậm nhất.',
     items: [
