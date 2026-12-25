@@ -7,8 +7,9 @@ import { Plus } from 'lucide-react';
 import { Col, DataTable, DetailDrawer, FilterBar, KpiStrip, PageHeader, ProgressBar, ScopeSwitcher, tachNhaMay, useFilters, usePhamVi } from '@/components/chung';
 import { ErrorBox, SuccessBox, btnPrimary, fmtDate, fmtNum } from '@/components/common/ui';
 import { useRpc } from '@/components/don-hang/common';
+import { rpc } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
-import { BangHm, CanhBao, LOAI, Lsx, LsxBang, NGUON, NhanNm, OLsx, TT, Tt, TtChip, NhanVuot, canhBao, dangChay, slLsx, trangLsx } from './common';
+import { BangHm, CanhBao, LOAI, Lsx, LsxDs, NGUON, NhanNm, OLsx, TT, Tt, TtChip, NhanVuot, slLsx, trangLsx, useCham } from './common';
 import { LsxForm } from './LsxForm';
 
 const MAC_DINH = { q: '', tt: '', loai: '', nguon: '', dong: '', cb: '', tu: '', den: '' };
@@ -17,8 +18,20 @@ export function LsxView() {
   const { can } = useAuth();
   const router = useRouter();
   const pv = usePhamVi();
-  const { data, error, loading, reload, setError } = useRpc<LsxBang>('lsx_bang');
   const { filters: f, set, replace, reset } = useFilters('lsx', MAC_DINH);
+  // lọc, sắp xếp, phân trang, đếm thẻ KPI đều ở máy chủ
+  const [sort, setSort] = useState<{ id: string; desc?: boolean } | null>(null);
+  const [trang, setTrang] = useState(0);
+  const q = useCham(f.q.trim());
+  const loc = { ...f, q, nm: pv.nm, sort: sort?.id || '', desc: !!sort?.desc };
+  const khoa = JSON.stringify(loc);
+  const [khoaCu, setKhoaCu] = useState(khoa);
+  if (khoa !== khoaCu) {
+    // đổi bộ lọc thì về trang 1 ngay trong lần vẽ này, không gọi thừa trang cũ
+    setKhoaCu(khoa);
+    setTrang(0);
+  }
+  const { data, error, loading, reload, setError } = useRpc<LsxDs>('lsx_ds', { p: { ...loc, trang: khoa !== khoaCu ? 0 : trang } });
   const [chon, setChon] = useState<Lsx | null>(null);
   const [tao, setTao] = useState<{ po?: number } | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -31,30 +44,18 @@ export function LsxView() {
     if (q.get('tao') || q.get('tt')) window.history.replaceState(null, '', window.location.pathname);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const trongPv = (data?.lsx || []).filter((x) => pv.trongPv(x.plant));
-  const q = f.q.trim().toLowerCase();
-  const rows = trongPv.filter(
-    (x) =>
-      (!q || `${x.code} ${x.order_name} ${x.po} ${x.customer || ''} ${x.req_no || ''}`.toLowerCase().includes(q)) &&
-      (!f.tt || (f.tt === 'CHAY' ? dangChay(x) : x.tt === f.tt)) &&
-      (!f.loai || x.kind === f.loai) &&
-      (!f.nguon || x.src === f.nguon) &&
-      (!f.dong || x.line === f.dong) &&
-      (!f.cb || canhBao(x)) &&
-      (!f.tu || (x.due_date || '') >= f.tu) &&
-      (!f.den || (x.due_date !== null && x.due_date <= f.den))
-  );
+  const dem = (p: string, k: 'chay' | 'cho' | 'tre' | 'dung') => data?.dem[p]?.[k] || 0;
 
-  const the = (id: string, label: string, loc: (x: Lsx) => boolean, ap: Partial<typeof MAC_DINH>, tone?: 'do' | 'cam') => {
+  const the = (id: 'chay' | 'cho' | 'tre' | 'dung', label: string, ap: Partial<typeof MAC_DINH>, tone?: 'do' | 'cam') => {
     const active = Object.entries(ap).every(([k, v]) => f[k as keyof typeof f] === v);
     return {
       id,
       label,
       tone,
-      value: trongPv.filter(loc).length,
+      value: pv.duoc.filter((p) => pv.trongPv(p)).reduce((s, p) => s + dem(p, id), 0),
       active,
       onClick: () => (active ? reset() : replace(ap)),
-      tach: tachNhaMay(pv, (p) => trongPv.filter((x) => x.plant === p && loc(x)).length),
+      tach: tachNhaMay(pv, (p) => dem(p, id)),
     };
   };
 
@@ -146,10 +147,10 @@ export function LsxView() {
       <KpiStrip
         loading={!data && loading}
         items={[
-          the('chay', 'Đang chạy', dangChay, { tt: 'CHAY' }),
-          the('cho', 'Chờ duyệt', (x) => x.tt === 'CHO_DUYET', { tt: 'CHO_DUYET' }, 'cam'),
-          the('tre', 'Trễ / nguy cơ', canhBao, { cb: '1' }, 'do'),
-          the('dung', 'Đang dừng', (x) => x.tt === 'DUNG', { tt: 'DUNG' }, 'do'),
+          the('chay', 'Đang chạy', { tt: 'CHAY' }),
+          the('cho', 'Chờ duyệt', { tt: 'CHO_DUYET' }, 'cam'),
+          the('tre', 'Trễ / nguy cơ', { cb: '1' }, 'do'),
+          the('dung', 'Đang dừng', { tt: 'DUNG' }, 'do'),
         ]}
       />
       <FilterBar
@@ -164,14 +165,22 @@ export function LsxView() {
           { key: 'loai', label: 'Loại', options: Object.entries(LOAI) },
           { key: 'nguon', label: 'Nguồn', options: Object.entries(NGUON) },
           { key: 'cb', label: 'Cảnh báo', options: [['1', 'Trễ / nguy cơ']] },
-          { key: 'dong', label: 'Dòng SP', options: Array.from(new Set(trongPv.map((x) => x.line))).sort().map((v) => [v, v]), phu: true },
+          { key: 'dong', label: 'Dòng SP', options: (data?.dong || []).map((v) => [v, v]), phu: true },
           { key: 'tu', label: 'Hạn từ', type: 'date', phu: true },
           { key: 'den', label: 'Hạn đến', type: 'date', phu: true },
         ]}
       />
       <DataTable
         id="lsx"
-        rows={data ? rows : null}
+        rows={data ? data.lsx : null}
+        may={{
+          tong: data?.tong || 0,
+          trang,
+          setTrang,
+          sort,
+          setSort,
+          tatCa: async () => (await rpc<LsxDs>('lsx_ds', { p: { ...loc, tat_ca: true } })).lsx,
+        }}
         loading={loading}
         columns={cols}
         rowKey={(x) => x.code}

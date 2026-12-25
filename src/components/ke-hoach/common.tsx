@@ -1,7 +1,7 @@
 'use client';
 
 // Kiểu dữ liệu và phần dùng chung của phân hệ Kế hoạch & LSX (hàm SQL 0039, 0041).
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PlantBadge, ProgressBar, StatusChip, WarningChip, type Tone } from '@/components/chung';
 import { ErrorBox, Field, Modal, btnDanger, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { useAction } from '@/components/don-hang/common';
@@ -129,6 +129,31 @@ export interface LsxBang {
   lsx: Lsx[];
   de_xuat: DeXuat[];
   de_nghi: DeNghi[];
+}
+
+/** lsx_ds: một trang của danh sách LSX */
+export interface LsxDs {
+  today: string;
+  allowed: string[];
+  tong: number;
+  co: number;
+  lsx: Lsx[];
+  dem: Record<string, { chay: number; cho: number; tre: number; dung: number }>;
+  dong: string[];
+}
+/** lsx_tq: số đếm theo nhà máy cho Tổng quan kế hoạch */
+export interface LsxTq {
+  today: string;
+  plants: Record<string, Record<'chay' | 'cho' | 'tre' | 'dung' | 'xong' | 'cho_toi' | 'de_nghi' | 'nhap' | 'khong_lich', number> & { thang: Record<string, number> }>;
+}
+/** Ô tìm kiếm: chờ ngừng gõ rồi mới gọi máy chủ */
+export function useCham<T>(v: T, ms = 300) {
+  const [r, setR] = useState(v);
+  useEffect(() => {
+    const h = setTimeout(() => setR(v), ms);
+    return () => clearTimeout(h);
+  }, [v, ms]);
+  return r;
 }
 
 export const TT: Record<Tt, [string, Tone]> = {

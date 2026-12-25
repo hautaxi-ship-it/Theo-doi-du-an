@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { rpc } from '@/lib/supabase';
-import type { BbRow, CgListIn } from '@/types';
+import type { BbRow } from '@/types';
 
 export function useViecCho() {
   const { can, profile } = useAuth();
@@ -22,8 +22,9 @@ export function useViecCho() {
         .then((ds) => dat('don-hang/bbgh', ds.filter((n) => n.can_check || n.can_approve || (n.mine && (n.status === 'TRA_LAI' || n.status === 'NHAP'))).length))
         .catch(() => {});
     if (quet)
-      rpc<CgListIn>('cg_list', { p_view: 'in', p_limit: 1 })
-        .then((r) => dat('tien-do/chuyen-giao', r.total_rows || 0))
+      // chỉ cần con số: cg_list dựng cả lô (chậm và nặng khi nhiều phiếu chờ)
+      rpc<{ in: number }>('ho_counts')
+        .then((r) => dat('tien-do/chuyen-giao', r.in || 0))
         .catch(() => {});
     if (lsx)
       rpc<{ de_xuat: number; dung_huy: number }>('lsx_cho')

@@ -37,6 +37,7 @@ export function DataTable<R>({
   empty = 'Không có dữ liệu',
   actions,
   plantOf,
+  may,
 }: {
   /** khóa để nhớ cột hiển thị */
   id: string;
@@ -57,10 +58,23 @@ export function DataTable<R>({
   rowClass?: (r: R) => string;
   /** nhà máy của dòng: file Excel luôn có cột Nhà máy và tách được mỗi nhà máy một sheet */
   plantOf?: (r: R) => string | string[];
+  /** phân trang ở máy chủ: rows là đúng một trang đã lọc + sắp xếp; tatCa lấy mọi dòng đang lọc để xuất Excel */
+  may?: {
+    tong: number;
+    trang: number;
+    setTrang: (p: number) => void;
+    sort: { id: string; desc?: boolean } | null;
+    setSort: React.Dispatch<React.SetStateAction<{ id: string; desc?: boolean } | null>>;
+    tatCa: () => Promise<R[]>;
+  };
 }) {
   const [an, setAn] = useLuu<Record<string, boolean>>(`${id}:cot`, {});
-  const [sort, setSort] = useState<{ id: string; desc?: boolean } | null>(initialSort || null);
-  const [page, setPage] = useState(0);
+  const [sortTai, setSortTai] = useState<{ id: string; desc?: boolean } | null>(initialSort || null);
+  const [pageTai, setPageTai] = useState(0);
+  const sort = may ? may.sort : sortTai;
+  const setSort = may ? may.setSort : setSortTai;
+  const page = may ? may.trang : pageTai;
+  const setPage = may ? may.setTrang : setPageTai;
   const [chon, setChon] = useState(false);
   const [kieuXuat, setKieuXuat] = useState(false);
   const pv = usePhamVi();
@@ -68,7 +82,7 @@ export function DataTable<R>({
 
   const sorted = useMemo(() => {
     const out = [...(rows || [])];
-    const c = columns.find((x) => x.id === sort?.id);
+    const c = may ? undefined : columns.find((x) => x.id === sort?.id);
     if (c?.value) {
       const d = sort!.desc ? -1 : 1;
       out.sort((a, b) => {
@@ -84,12 +98,13 @@ export function DataTable<R>({
     return out;
   }, [rows, columns, sort, groupBy]);
 
-  const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const tong = may ? may.tong : sorted.length;
+  const pages = Math.max(1, Math.ceil(tong / pageSize));
   useEffect(() => {
-    setPage(0);
-  }, [rows?.length]);
+    if (!may) setPageTai(0);
+  }, [rows?.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const p = Math.min(page, pages - 1);
-  const shown = sorted.slice(p * pageSize, (p + 1) * pageSize);
+  const shown = may ? sorted : sorted.slice(p * pageSize, (p + 1) * pageSize);
 
   const tachSheet = !!plantOf && !pv.nm && pv.duoc.length > 1;
   const xuat = async (moiNm = false) => {
@@ -102,9 +117,10 @@ export function DataTable<R>({
       if (plantOf && !ex.some((c) => c.label === 'Nhà máy')) o['Nhà máy'] = nmCua(r).join(', ');
       return o;
     };
+    const het = may ? await may.tatCa() : sorted;
     const ten = `${exportName}${plantOf && pv.nm ? `-${pv.nm}` : ''}-${new Date().toLocaleDateString('en-CA')}.xlsx`;
-    if (moiNm) xl.exportSheets(pv.duoc.map((p) => [p, sorted.filter((r) => nmCua(r).includes(p)).map(dong)]), ten);
-    else xl.exportSheet(sorted.map(dong), 'Du lieu', ten);
+    if (moiNm) xl.exportSheets(pv.duoc.map((p) => [p, het.filter((r) => nmCua(r).includes(p)).map(dong)]), ten);
+    else xl.exportSheet(het.map(dong), 'Du lieu', ten);
   };
   const show = (c: Col<R>, r: R) => (c.cell ? c.cell(r) : c.value?.(r));
   const nhom = (r: R, i: number) => (groupBy && (i === 0 || groupBy(shown[i - 1]) !== groupBy(r)) ? groupBy(r) : null);
@@ -112,7 +128,7 @@ export function DataTable<R>({
   return (
     <div className="bg-white border border-slate-200 rounded-xl shadow-2xs">
       <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-100">
-        <span className="text-[11px] text-slate-500">{loading && !rows ? 'Đang tải…' : `${sorted.length} dòng`}</span>
+        <span className="text-[11px] text-slate-500">{loading && !rows ? 'Đang tải…' : `${tong} dòng`}</span>
         <span className="flex gap-2 items-center">
           <span className="relative hidden md:block">
             <button type="button" className={btnSecondary} onClick={() => setChon(!chon)} aria-expanded={chon}>

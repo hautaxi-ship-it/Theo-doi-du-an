@@ -399,4 +399,44 @@ do $$ declare c1 text; c2 text; cm text; cus bigint; po_ bigint; a bigint; b big
   raise notice 'ĐẠT 10: vượt SL ĐH phải có lý do và TP kế hoạch duyệt; chỉ L trừ; dừng vẫn tính, hủy trả lại; không duyệt thì khôi phục';
 end $$;
 
+-- 11. Danh sách theo trang, tổng quan, Gantt (0044) và bảng tính sẵn tiến độ
+do $$ declare ds jsonb; tq jsonb; g jsonb; x record; c text; it uuid; n int; t1 numeric; t2 numeric; t3 numeric; begin
+  perform pg_temp.vai('QTV');
+  ds := public.lsx_ds('{"co": 2}');
+  select count(*) into n from public.lsx_plan where plant = any(public.nm_duoc());
+  assert (ds ->> 'tong')::int = n and jsonb_array_length(ds -> 'lsx') = 2, 'trang 2 dòng, tổng đủ: ' || (ds ->> 'tong');
+  assert public.lsx_ds('{"co": 2, "trang": 1}') -> 'lsx' -> 0 ->> 'code' <> ds -> 'lsx' -> 0 ->> 'code', 'trang 2 khác trang 1';
+  -- dòng của lsx_ds đúng bằng lsx_row; thẻ đếm khớp lọc
+  c := ds -> 'lsx' -> 0 ->> 'code';
+  assert ds -> 'lsx' -> 0 = (select public.lsx_row(z) from public.lsx_plan z where z.code = c), 'dòng danh sách = lsx_row';
+  tq := public.lsx_tq();
+  for x in select key, value from jsonb_each(ds -> 'dem') loop
+    assert (x.value ->> 'chay')::int = (public.lsx_ds(jsonb_build_object('nm', x.key, 'tt', 'CHAY')) ->> 'tong')::int, 'thẻ đang chạy ' || x.key;
+    assert (x.value ->> 'tre')::int = (public.lsx_ds(jsonb_build_object('nm', x.key, 'cb', '1')) ->> 'tong')::int, 'thẻ trễ ' || x.key;
+    assert (tq -> 'plants' -> x.key ->> 'chay') = (x.value ->> 'chay') and (tq -> 'plants' -> x.key ->> 'tre') = (x.value ->> 'tre'), 'tổng quan khớp danh sách ' || x.key;
+  end loop;
+  assert (public.lsx_ds(jsonb_build_object('q', lower(c))) ->> 'tong')::int >= 1 and (public.lsx_ds('{"q": "khongcogi_%"}') ->> 'tong')::int = 0, 'tìm kiếm';
+  g := public.lsx_gantt('{"co": 1}');
+  assert jsonb_array_length(g -> 'lsx') = 1 and (g ->> 'tong')::int > 1, 'Gantt theo trang';
+
+  -- bảng tính sẵn: đổi tiến độ thì % đổi ngay cả trước khi làm mới, làm mới xong vẫn thế
+  select k.lsx_code into c from public.lsx_po_line k join public.lsx_plan z on z.code = k.lsx_code where z.duyet = 'PHAT_HANH' and z.status = 'DANG_CHAY' limit 1;
+  insert into public.items (lsx, po_line_id, item_no, part_code, part_name, qty_required, qty_per_product, steps)
+  select c, k.line_id, '99.1', 'THU-TINH-SAN', 'Chi tiết thử', 5, 1, '["Cắt Laser THCK","Chấn THCK"]'::jsonb
+    from public.lsx_po_line k where k.lsx_code = c limit 1 returning id into it;
+  perform public.lsx_cd_lam_moi();
+  select coalesce(sum(q), 0) into t1 from public.lsx_cd_nhieu(array[c]);
+  insert into public.item_stage_summary (item_id, stage, visit, k, qty)
+  select it, s.stage, s.visit, s.k, 1 from public.items i cross join lateral public.v8_steps(i.steps) s where i.id = it and s.k = 0
+  on conflict (item_id, stage, visit) do update set qty = item_stage_summary.qty + 1;
+  assert exists (select 1 from public.lsx_cd_ban where lsx = c), 'đổi tiến độ phải đánh dấu LSX';
+  select coalesce(sum(q), 0) into t2 from public.lsx_cd_nhieu(array[c]);
+  perform public.lsx_cd_lam_moi();
+  select coalesce(sum(q), 0) into t3 from public.lsx_cd_dem where lsx_code = c;
+  assert t2 = t3 and t2 = (select coalesce(sum(q), 0) from public.lsx_cd_song(array[c]))
+     and not exists (select 1 from public.lsx_cd_ban where lsx = c), format('tính sẵn khớp tính trực tiếp: %s / %s', t2, t3);
+  assert t2 = t1 + 1, format('SL đã làm phải tăng 1: %s → %s', t1, t2);
+  raise notice 'ĐẠT 11: danh sách / tổng quan / Gantt theo trang khớp nhau; bảng tính sẵn không hiện số cũ';
+end $$;
+
 rollback;

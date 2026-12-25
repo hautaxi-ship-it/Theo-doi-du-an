@@ -6,15 +6,16 @@ import Link from 'next/link';
 import { Card, EmptyState, KpiStrip, PageHeader, PlantCompareTable, ScopeSwitcher, Skeleton, SoSanhHang, plantFill, tachNhaMay, usePhamVi } from '@/components/chung';
 import { ErrorBox, fmtNum } from '@/components/common/ui';
 import { useRpc } from '@/components/don-hang/common';
-import { Lsx, LsxBang, canhBao, dangChay } from './common';
+import { LsxTq } from './common';
 import { CanTai, tyLe } from './can-tai-tinh';
 
 export function TongQuanKhView() {
   const pv = usePhamVi();
-  const { data, error, loading, setError } = useRpc<LsxBang>('lsx_bang');
+  const { data, error, loading, setError } = useRpc<LsxTq>('lsx_tq');
   const tai = useRpc<CanTai>('lsx_can_tai', { p_tuan: 1 });
-  const lsx = data?.lsx || [];
-  const trongPv = lsx.filter((x) => pv.trongPv(x.plant));
+  type Dem = 'chay' | 'cho' | 'tre' | 'dung' | 'xong' | 'cho_toi' | 'de_nghi' | 'nhap' | 'khong_lich';
+  const dem = (p: string, k: Dem) => data?.plants[p]?.[k] || 0;
+  const tongPv = (k: Dem) => pv.duoc.filter((p) => pv.trongPv(p)).reduce((s, p) => s + dem(p, k), 0);
 
   // tải cao nhất tuần này (theo nhà máy của công đoạn)
   const taiMax = (p: string) => {
@@ -28,22 +29,22 @@ export function TongQuanKhView() {
   };
   const max = taiMax(pv.nm);
 
-  const the = (id: string, label: string, loc: (x: Lsx) => boolean, href: string, tone?: 'do' | 'cam') => ({
+  const the = (id: Dem, label: string, href: string, tone?: 'do' | 'cam') => ({
     id,
     label,
     tone,
     href,
-    value: trongPv.filter(loc).length,
-    tach: tachNhaMay(pv, (p) => lsx.filter((x) => x.plant === p && loc(x)).length),
+    value: tongPv(id),
+    tach: tachNhaMay(pv, (p) => dem(p, id)),
   });
 
-  const so = (loc: (x: Lsx) => boolean) => ({ ...Object.fromEntries(pv.duoc.map((p) => [p, lsx.filter((x) => x.plant === p && loc(x)).length])), TONG: lsx.filter(loc).length });
+  const so = (k: Dem) => ({ ...Object.fromEntries(pv.duoc.map((p) => [p, dem(p, k)])), TONG: pv.duoc.reduce((s, p) => s + dem(p, k), 0) });
   const soSanh: SoSanhHang[] = [
-    { id: 'chay', label: 'LSX đang chạy', values: so(dangChay) },
-    { id: 'cho', label: 'Chờ duyệt', values: so((x) => x.tt === 'CHO_DUYET') },
-    { id: 'tre', label: 'Trễ / nguy cơ', values: so(canhBao), tot: 'thap' },
-    { id: 'dung', label: 'Đang dừng', values: so((x) => x.tt === 'DUNG'), tot: 'thap' },
-    { id: 'xong', label: 'Hoàn thành', values: so((x) => x.tt === 'HOAN_THANH') },
+    { id: 'chay', label: 'LSX đang chạy', values: so('chay') },
+    { id: 'cho', label: 'Chờ duyệt', values: so('cho') },
+    { id: 'tre', label: 'Trễ / nguy cơ', values: so('tre'), tot: 'thap' },
+    { id: 'dung', label: 'Đang dừng', values: so('dung'), tot: 'thap' },
+    { id: 'xong', label: 'Hoàn thành', values: so('xong') },
     { id: 'tai', label: 'Tải cao nhất tuần này (%)', values: { ...Object.fromEntries(pv.duoc.map((p) => [p, taiMax(p)?.pct ?? null])), TONG: taiMax('')?.pct ?? null }, tot: 'thap' },
   ];
 
@@ -53,15 +54,15 @@ export function TongQuanKhView() {
     const d = new Date(Number(nay.slice(0, 4)), Number(nay.slice(5, 7)) - 12 + i, 1);
     return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
-  const cot = thang.map((ym) => ({ ym, so: pv.hien.map((p) => ({ p, n: lsx.filter((x) => x.plant === p && x.code.split('-')[2] === ym && x.status !== 'HUY').length })) }));
+  const cot = thang.map((ym) => ({ ym, so: pv.hien.map((p) => ({ p, n: data?.plants[p]?.thang[ym] || 0 })) }));
   const dinh = Math.max(1, ...cot.map((c) => c.so.reduce((s, v) => s + v.n, 0)));
 
   const viec: [string, number, string][] = [
-    ['LSX chờ bạn duyệt', trongPv.filter((x) => x.can_duyet).length + (data?.de_xuat || []).filter((d) => d.can_duyet && pv.trongPv(d.plant)).length, '/ke-hoach/de-xuat'],
-    ['Đề nghị dừng / hủy / đổi hạn chờ bạn duyệt', (data?.de_nghi || []).filter((d) => d.can_duyet && pv.trongPv(d.plant)).length, '/ke-hoach/dung-huy'],
-    ['LSX nháp chưa trình', trongPv.filter((x) => x.tt === 'NHAP' && x.mine).length, '/ke-hoach/lsx?tt=NHAP'],
-    ['LSX đang chạy chưa có lịch (thiếu hạn)', trongPv.filter((x) => dangChay(x) && !x.due_date).length, '/ke-hoach/lsx?tt=CHAY'],
-    ['LSX trễ / nguy cơ cần xử lý', trongPv.filter(canhBao).length, '/ke-hoach/canh-bao'],
+    ['LSX chờ bạn duyệt', tongPv('cho_toi'), '/ke-hoach/de-xuat'],
+    ['Đề nghị dừng / hủy / đổi hạn chờ bạn duyệt', tongPv('de_nghi'), '/ke-hoach/dung-huy'],
+    ['LSX nháp chưa trình', tongPv('nhap'), '/ke-hoach/lsx?tt=NHAP'],
+    ['LSX đang chạy chưa có lịch (thiếu hạn)', tongPv('khong_lich'), '/ke-hoach/lsx?tt=CHAY'],
+    ['LSX trễ / nguy cơ cần xử lý', tongPv('tre'), '/ke-hoach/canh-bao'],
   ];
 
   return (
@@ -72,10 +73,10 @@ export function TongQuanKhView() {
       <KpiStrip
         loading={!data && loading}
         items={[
-          the('chay', 'LSX đang chạy', dangChay, '/ke-hoach/lsx?tt=CHAY'),
-          the('cho', 'Chờ duyệt', (x) => x.tt === 'CHO_DUYET', '/ke-hoach/de-xuat', 'cam'),
-          the('tre', 'Trễ / nguy cơ', canhBao, '/ke-hoach/canh-bao', 'do'),
-          the('dung', 'Đang dừng', (x) => x.tt === 'DUNG', '/ke-hoach/dung-huy', 'do'),
+          the('chay', 'LSX đang chạy', '/ke-hoach/lsx?tt=CHAY'),
+          the('cho', 'Chờ duyệt', '/ke-hoach/de-xuat', 'cam'),
+          the('tre', 'Trễ / nguy cơ', '/ke-hoach/canh-bao', 'do'),
+          the('dung', 'Đang dừng', '/ke-hoach/dung-huy', 'do'),
           {
             id: 'tai',
             label: 'Tải cao nhất tuần này',

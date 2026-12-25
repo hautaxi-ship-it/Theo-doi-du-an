@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink, FileText, Link2, Trash2, Upload } from 'lucide-react';
 import { StatusChip, type Step, type Tone } from '@/components/chung/badges';
 import { Empty, ErrorBox, btnSecondary, fmtNum, inputCls } from '@/components/common/ui';
@@ -144,16 +144,20 @@ export function useRpc<T>(fn: string | null, args?: Record<string, unknown>) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const key = JSON.stringify(args ?? {});
+  const lan = useRef(0);
   const reload = useCallback(async () => {
     if (!fn) return;
+    const so = ++lan.current; // đổi bộ lọc liên tiếp: bỏ kết quả của lần gọi cũ về sau
     setLoading(true);
     try {
-      setData(await rpc<T>(fn, JSON.parse(key)));
+      const r = await rpc<T>(fn, JSON.parse(key));
+      if (so !== lan.current) return;
+      setData(r);
       setError(null);
     } catch (e) {
-      setError((e as Error).message);
+      if (so === lan.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (so === lan.current) setLoading(false);
     }
   }, [fn, key]);
   useEffect(() => {

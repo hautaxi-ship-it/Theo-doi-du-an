@@ -3,13 +3,13 @@
 // Gantt: theo PO → LSX → đợt · theo LSX → hạng mục → công đoạn · theo nhà máy → công đoạn. Kéo thanh (hoặc mép phải) để đổi ngày:
 // không trễ hạn giao PO thì lưu luôn; trễ thì thành đề nghị đổi hạn, thanh đề nghị hiện nét đứt.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card, EmptyState, PageHeader, ScopeSwitcher, Skeleton, usePhamVi } from '@/components/chung';
 import { ErrorBox, SuccessBox, btnSecondary, fmtDate, inputCls } from '@/components/common/ui';
 import { useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
-import { Lsx, trangLsx } from './common';
+import { Lsx, trangLsx, useCham } from './common';
 
 interface GLsx extends Lsx {
   dots: { no: number; qty: number | null; start_date: string; due_date: string; lines: { line_id: number; qty: number }[] }[];
@@ -19,6 +19,8 @@ interface GLsx extends Lsx {
 interface GData {
   today: string;
   can_keo: boolean;
+  tong: number;
+  co: number;
   lsx: GLsx[];
 }
 interface Thanh {
@@ -155,24 +157,28 @@ function dungDong(ds: GLsx[], che: Che, dong: Set<string>, keo: boolean, pvNm: s
 
 export function GanttView() {
   const pv = usePhamVi();
-  const { data, error, reload, setError } = useRpc<GData>('lsx_gantt');
   const [che, setChe] = useState<Che>('po');
   const [zoom, setZoom] = useState<Zoom>('tuan');
   const [q, setQ] = useState('');
+  const [trang, setTrang] = useState(0);
+  const tim = useCham(q.trim());
+  // mỗi trang 50 LSX; lọc ở máy chủ. Xem theo nhà máy thì lọc công đoạn, không lọc LSX đầu mối
+  const loc = { che, q: tim, nm: che === 'xuong' ? '' : pv.nm };
+  const khoa = JSON.stringify(loc);
+  const [khoaCu, setKhoaCu] = useState(khoa);
+  if (khoa !== khoaCu) {
+    setKhoaCu(khoa);
+    setTrang(0);
+  }
+  const { data, error, reload, setError, loading } = useRpc<GData>('lsx_gantt', { p: { ...loc, trang: khoa !== khoaCu ? 0 : trang } });
   const [dong, setDong] = useState<Set<string>>(new Set());
   const [keo, setKeo] = useState<{ key: string; d: number; mep: boolean } | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const goc = useRef(0);
   const px = PX[zoom];
 
-  const tim = q.trim().toLowerCase();
-  const ds = useMemo(
-    () =>
-      (data?.lsx || []).filter(
-        (x) => (che === 'xuong' || pv.trongPv(x.plant)) && (!tim || `${x.code} ${x.order_name} ${x.po}`.toLowerCase().includes(tim))
-      ),
-    [data, che, pv.nm, tim] // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  const ds = useMemo(() => data?.lsx || [], [data]);
+  const soTrang = data ? Math.max(1, Math.ceil(data.tong / data.co)) : 1;
   const rows = useMemo(() => dungDong(ds, che, dong, !!data?.can_keo, pv.nm), [ds, che, dong, data?.can_keo, pv.nm]);
 
   const today = data ? so(data.today) : 0;
@@ -194,7 +200,7 @@ export function GanttView() {
   const coDong = rows.length > 0;
   useEffect(() => {
     if (khung.current && today) khung.current.scrollLeft = Math.max(0, (today - dau - (zoom === 'ngay' ? 5 : zoom === 'tuan' ? 14 : 45)) * px);
-  }, [zoom, che, coDong]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [zoom, che, coDong, trang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const gui = async (t: Thanh, d: number, mep: boolean) => {
     if (!d) return;
@@ -252,6 +258,19 @@ export function GanttView() {
           <button type="button" className={btnSecondary} onClick={() => setDong(new Set())}>
             Mở tất cả
           </button>
+        )}
+        {data && data.tong > data.co && (
+          <div className="flex items-center gap-1.5 ml-auto text-[11px] text-slate-600">
+            <span className="tabular-nums whitespace-nowrap">
+              LSX {trang * data.co + 1}–{Math.min(data.tong, (trang + 1) * data.co)} / {data.tong}
+            </span>
+            <button type="button" className={btnSecondary} disabled={trang === 0 || loading} onClick={() => setTrang(trang - 1)} aria-label="Trang trước">
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button type="button" className={btnSecondary} disabled={trang >= soTrang - 1 || loading} onClick={() => setTrang(trang + 1)} aria-label="Trang sau">
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         )}
       </div>
       <div className="flex flex-wrap gap-3 mb-2 text-[11px] text-slate-700">

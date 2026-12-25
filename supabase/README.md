@@ -25,6 +25,8 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 5j | `migrations/0040_duyet_sx_truoc_phieu.sql` | Quản trị viên duyệt thay, cho phép sản xuất trước, chặn quét LSX chưa phát hành, tệp phiếu |
 | 5k | `migrations/0041_lsx_hang_muc.sql` | LSX nhiều hạng mục PO: SL / hạn / BOM / lịch / đợt / % riêng từng hạng mục |
 | 5l | `migrations/0042_lsx_vuot_sl.sql` | Cho phép LSX vượt SL đơn hàng: lý do, TP kế hoạch duyệt |
+| 5m | `migrations/0043_lsx_khoa_dong.sql` | Khóa dòng hạng mục PO khi lập / sửa / duyệt LSX đồng thời |
+| 5n | `migrations/0044_lsx_tinh_nhanh.sql` | Tính tiến độ theo tập, bảng tính sẵn, phân trang màn Kế hoạch |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
 | 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` → `seed/05_don_hang_demo_them.sql` → `seed/06_demo_po_vong_doi.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 
@@ -64,6 +66,8 @@ Thứ tự này dựa trên dòng "Chạy SAU …" ghi trong từng file: v7_1 c
 | `0040_duyet_sx_truoc_phieu` | `qtv_duyet()` và công tắc; cột `lsx_plan.sx_truoc`; bảng `lsx_file` + chính sách Storage; `lsx_dung_chan` chặn Nháp / Chờ duyệt. |
 | `0041_lsx_hang_muc` | `lsx_po_line.due`, `items.po_line_id`, `lsx_lich.line_id`, bảng `lsx_dot_line`; `lsx_hm_tinh` / `lsx_pct`; thiết lập `lsx_form.lech_ngay`. Seed demo: `seed/09`. |
 | `0042_lsx_vuot_sl` | `lsx_plan.vuot_ly_do` / `vuot_ghi_chu` / `vuot_truoc`, `lsx_po_line.xep_at`; `lsx_vuot`, `lsx_line_sl`; bỏ chặn cứng phân bổ vượt. Seed demo: `seed/10`. |
+| `0043_lsx_khoa_dong` | `lsx_khoa_dong` / `lsx_khoa_lsx`; thứ tự khóa: `po_line` → `lsx_plan` → `lsx_seq`. |
+| `0044_lsx_tinh_nhanh` | `lsx_cd_dem` / `lsx_cd_ban` (tính sẵn SL theo công đoạn, có đánh dấu thay đổi); `lsx_tinh`, `lsx_gon`, `lsx_rows`; `lsx_ds`, `lsx_tq`, `lsx_gantt(p)` theo trang. |
 
 Bảng `lsx_plan` (đầu LSX) có từ 0025 vì `lsx_create` cần nơi lưu mã đã cấp; Mốc 5 bổ sung cột kế hoạch cho bảng này.
 

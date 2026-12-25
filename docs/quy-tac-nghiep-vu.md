@@ -587,3 +587,5 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - Phần vượt của mỗi hạng mục thuộc về **lệnh nhận số lượng sau cùng** (cờ "Vượt SL ĐH +n"); hàng đợi duyệt tô nổi và hiện lý do.
 - LSX **đã phát hành**: số lượng chỉ được tăng (giảm phải qua Dừng / hủy). Tăng làm vượt thì **về Chờ duyệt** (trong lúc chờ xưởng không quét được, trừ khi cho phép sản xuất trước). Không duyệt thì trở về số lượng cũ và LSX chạy tiếp. Trang PO không tăng vượt được LSX đã phát hành.
 - **BBGH giao khách** vẫn không được vượt số lượng PO.
+
+**Nhiều người cùng làm (0043):** mọi thao tác đổi số lượng hoặc trạng thái duyệt của LSX khóa các dòng hạng mục PO liên quan (theo thứ tự id) trước khi tính "đã lập", nên hai người cùng lập cho một hạng mục không thể cùng lọt qua kiểm tra vượt SL.
