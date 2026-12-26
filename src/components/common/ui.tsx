@@ -83,7 +83,7 @@ export function Field({ label, required, hint, children }: { label: string; requ
   return (
     <label className="block">
       <span className="text-xs font-semibold text-slate-700 block mb-1.5">
-        {label} {required && <span className="text-rose-500">*</span>}
+        {label} {required && <span className="text-rose-600">*</span>}
       </span>
       {children}
       {hint && <span className="text-[11px] text-slate-400 block mt-1">{hint}</span>}

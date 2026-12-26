@@ -105,10 +105,13 @@ export const MENU: MenuModule[] = [
     items: [
       { id: 'tong-quan', group: 'Tổng quan', icon: LayoutDashboard, label: 'Tổng quan đơn hàng', href: '/don-hang', right: 'po.x' },
       { id: 'khach-hang', group: 'Danh mục', icon: Users, label: 'Khách hàng', href: '/khach-hang', right: 'po.x' },
+      { id: 'san-pham', group: 'Danh mục', icon: Boxes, label: 'Sản phẩm & đóng kiện', href: '/danh-muc/san-pham', right: 'po.x' },
+      { id: 'du-bao', group: 'Giao dịch', icon: ChartColumn, label: 'Dự báo / Hợp đồng khung', href: '/du-bao', right: 'po.x' },
       { id: 'po', group: 'Giao dịch', icon: FileText, label: 'PO khách hàng', href: '/po', right: 'po.x' },
       { id: 'bao-gia', group: 'Giao dịch', icon: Calculator, label: 'Báo giá', href: '/bao-gia', right: 'po.x', sub: 'bao_gia' },
       { id: 'bbgh', group: 'Giao dịch', icon: FileCheck, label: 'Biên bản giao hàng', href: '/bbgh', right: 'bbgh.x' },
       { id: 'giao-hang', group: 'Theo dõi', icon: Truck, label: 'Theo dõi giao hàng', href: '/giao-hang', right: 'po.x' },
+      { id: 'chuyen-cont', group: 'Theo dõi', icon: Package, label: 'Chuyến cont', href: '/giao-hang/cont', right: 'po.x' },
     ],
   },
   {
@@ -123,6 +126,7 @@ export const MENU: MenuModule[] = [
       { id: 'lsx', group: 'Giao dịch', icon: ClipboardList, label: 'Lệnh sản xuất', href: '/ke-hoach/lsx', right: 'lsx.x' },
       { id: 'de-xuat', group: 'Giao dịch', icon: FileClock, label: 'Đề xuất LSX chờ duyệt', href: '/ke-hoach/de-xuat', right: 'lsx.x' },
       { id: 'dung-huy', group: 'Giao dịch', icon: CirclePause, label: 'Dừng / tiếp tục / hủy LSX', href: '/ke-hoach/dung-huy', right: 'lsx.x' },
+      { id: 'tuan', group: 'Theo dõi', icon: CalendarClock, label: 'Kế hoạch tuần theo sản phẩm', href: '/ke-hoach/tuan', right: 'lsx.x' },
       { id: 'gantt', group: 'Theo dõi', icon: ChartGantt, label: 'Gantt', href: '/ke-hoach/gantt', right: 'lsx.x' },
       { id: 'can-tai', group: 'Theo dõi', icon: Scale, label: 'Cân tải', href: '/ke-hoach/can-tai', right: 'lsx.x' },
       { id: 'canh-bao', group: 'Theo dõi', icon: TriangleAlert, label: 'Cảnh báo trễ', href: '/ke-hoach/canh-bao', right: 'lsx.x' },

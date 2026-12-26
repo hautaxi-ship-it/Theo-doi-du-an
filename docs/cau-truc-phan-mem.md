@@ -101,6 +101,7 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   - Báo giá (tạm chưa dùng, quản trị viên bật lại được).
   - Biên bản giao hàng khách (BBGH 3 bước).
   - Theo dõi giao hàng.
+  - Dự báo / Hợp đồng khung, danh mục sản phẩm & đóng kiện, chuyến cont (mốc 5C; quy tắc mục 13).
 - **Dashboard:**
   - Số PO đang mở và tổng giá trị.
   - PO sắp đến hạn hoặc trễ giao.
@@ -339,8 +340,8 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
 | Phân hệ | Nhóm và mục |
 |---|---|
 | Trung tâm điều hành | **Tổng quan**: Dashboard lãnh đạo khối · **Thực hiện**: Bàn làm việc của tôi |
-| Quản trị đơn hàng | **Tổng quan**: Tổng quan đơn hàng · **Danh mục**: Khách hàng · **Giao dịch**: PO khách hàng, Báo giá, Biên bản giao hàng · **Theo dõi**: Theo dõi giao hàng |
-| Kế hoạch & lệnh sản xuất | **Tổng quan**: Tổng quan kế hoạch · **Giao dịch**: Lệnh sản xuất (tạo LSX 3 nguồn), Đề xuất LSX chờ duyệt, Dừng / tiếp tục / hủy LSX · **Theo dõi**: Gantt, Cân tải, Cảnh báo trễ |
+| Quản trị đơn hàng | **Tổng quan**: Tổng quan đơn hàng · **Danh mục**: Khách hàng, Sản phẩm & đóng kiện · **Giao dịch**: Dự báo / Hợp đồng khung, PO khách hàng, Báo giá, Biên bản giao hàng · **Theo dõi**: Theo dõi giao hàng, Chuyến cont |
+| Kế hoạch & lệnh sản xuất | **Tổng quan**: Tổng quan kế hoạch · **Giao dịch**: Lệnh sản xuất (tạo LSX 3 nguồn), Đề xuất LSX chờ duyệt, Dừng / tiếp tục / hủy LSX · **Theo dõi**: Kế hoạch tuần theo sản phẩm, Gantt, Cân tải, Cảnh báo trễ |
 | Kỹ thuật | **Tổng quan**: Tổng quan kỹ thuật · **Danh mục**: Tên tương đương công đoạn · **Thực hiện**: Up BOM, Kiểm tra cấu trúc BOM, Phát hành BOM vào LSX, So sánh / đổi BOM, Công nghệ máy, Nesting |
 | Đơn hàng nội bộ (IO) | **Tổng quan**: Tổng quan IO · **Giao dịch**: Tạo / danh sách IO, Ký 5 cấp, Nhận / từ chối IO, Biên bản giao hàng (BBGH) · **Theo dõi**: Đối chiếu, Hóa đơn nội bộ |
 | Kho vật tư | **Tổng quan**: Tổng quan kho · **Danh mục**: Vật tư & tồn kho, Remnant (tấm dư) · **Giao dịch**: Nhập kho, Cấp phát theo định mức BOM, Cấp phôi gia công, Đề nghị mua (tạm), Kiểm kê, Nhập tồn đầu kỳ từ Excel |

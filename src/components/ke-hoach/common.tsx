@@ -11,6 +11,8 @@ export type Tt = 'NHAP' | 'CHO_DUYET' | 'PHAT_HANH' | 'DANG_SX' | 'HOAN_THANH' |
 /** Một hạng mục PO trong LSX: SL, hạn, tiến độ và cảnh báo riêng */
 export interface HangMuc {
   line_id: number;
+  po_id?: number;
+  po_no?: string;
   name: string;
   code: string | null;
   unit: string;
@@ -49,7 +51,12 @@ export interface Lsx {
   plant: string;
   line: string;
   kind: 'L' | 'M' | 'F';
-  src: 'PO' | 'PHIEU' | 'BLD';
+  src: 'PO' | 'PHIEU' | 'BLD' | 'DU_BAO';
+  /** lệnh gom nhiều PO theo tuần: một SL chung, hm là phân bổ cho các dòng PO */
+  gom: boolean;
+  sp_code: string | null;
+  tuan: string | null;
+  vung: 'DONG_BANG' | 'CHAC_CHAN' | 'DU_KIEN' | null;
   po: string;
   po_id: number | null;
   customer: string | null;
@@ -104,7 +111,7 @@ export interface DeXuat {
   mine: boolean;
   can_duyet: boolean;
 }
-export type LoaiDn = 'DUNG' | 'TIEP_TUC' | 'HUY' | 'DOI_HAN';
+export type LoaiDn = 'DUNG' | 'TIEP_TUC' | 'HUY' | 'DOI_HAN' | 'DOI_KH';
 export interface DeNghi {
   id: number;
   lsx_code: string;
@@ -113,7 +120,7 @@ export interface DeNghi {
   lsx_status: string;
   kind: LoaiDn;
   reason: string;
-  payload: { target?: string; start?: string; end?: string; han_po?: string };
+  payload: { qty?: number; qty_cu?: number; target?: string; start?: string; end?: string; han_po?: string };
   status: 'CHO_DUYET' | 'DA_DUYET' | 'TU_CHOI';
   requested_name: string;
   requested_at: string;
@@ -165,9 +172,9 @@ export const TT: Record<Tt, [string, Tone]> = {
   DUNG: ['Đang dừng', 'do'],
   HUY: ['Đã hủy', 'mo'],
 };
-export const DN: Record<LoaiDn, string> = { DUNG: 'Dừng sản xuất', TIEP_TUC: 'Tiếp tục sản xuất', HUY: 'Hủy LSX', DOI_HAN: 'Đổi hạn' };
+export const DN: Record<LoaiDn, string> = { DUNG: 'Dừng sản xuất', TIEP_TUC: 'Tiếp tục sản xuất', HUY: 'Hủy LSX', DOI_HAN: 'Đổi hạn', DOI_KH: 'Đổi kế hoạch' };
 export const DN_TT: Record<string, [string, Tone]> = { CHO_DUYET: ['Chờ duyệt', 'cam'], DA_DUYET: ['Đã duyệt', 'xong'], TU_CHOI: ['Từ chối', 'do'] };
-export const NGUON: Record<string, string> = { PO: 'PO khách hàng', PHIEU: 'Phiếu BLĐ duyệt', BLD: 'Chỉ đạo BLĐ' };
+export const NGUON: Record<string, string> = { PO: 'PO khách hàng', PHIEU: 'Phiếu BLĐ duyệt', BLD: 'Chỉ đạo BLĐ', DU_BAO: 'Theo dự báo' };
 export const LOAI: Record<string, string> = { L: 'L · Hàng loạt', M: 'M · Mẫu', F: 'F · Lỗi' };
 export const DONG_SP = ['THUG', 'CHAS', 'SMRM', 'DBUS', 'TBCN', 'TBNN', 'CKXD', 'LKPT', 'KDNG', 'TTRD', 'DHRO', 'MOLD'];
 export const trangLsx = (code: string) => `/ke-hoach/lsx/${encodeURIComponent(code)}`;
@@ -197,7 +204,7 @@ export function OLsx({ x }: { x: Lsx }) {
   );
 }
 /** SL hiển thị của LSX: nhiều hạng mục thì không cộng, chỉ đếm */
-export const slLsx = (x: Lsx) => (x.hm.length > 1 ? `${x.hm.length} hạng mục` : fmtNum(x.qty, 2));
+export const slLsx = (x: Lsx) => (!x.gom && x.hm.length > 1 ? `${x.hm.length} hạng mục` : fmtNum(x.qty, 2));
 
 /** "Vượt SL ĐH +n"; nhiều hạng mục vượt thì chỉ đếm (không cộng SL khác hạng mục) */
 export const chuVuot = (x: Lsx) => {
@@ -209,6 +216,7 @@ export const NhanVuot = ({ x }: { x: Lsx }) => (chuVuot(x) ? <StatusChip tone="c
 export const NhanNm = ({ x }: { x: { plant: string } }) => <PlantBadge plant={x.plant} />;
 export const CanhBao = ({ x }: { x: Lsx }) => {
   if (!canhBao(x)) return null;
+  if (x.gom && x.n_tre > 0) return <StatusChip tone="do">{`Trễ ${new Set(x.hm.filter((h) => h.delay === 'TRE').map((h) => h.po_id)).size}/${new Set(x.hm.map((h) => h.po_id)).size} PO`}</StatusChip>;
   if (x.hm.length > 1 && x.n_tre > 0) return <StatusChip tone="do">{`Trễ ${x.n_tre}/${x.hm.length} hạng mục`}</StatusChip>;
   return <WarningChip level={x.delay} />;
 };
@@ -272,7 +280,10 @@ export function BangHm({ hm }: { hm: HangMuc[] }) {
       {hm.map((h) => (
         <li key={h.line_id} className="py-1.5 border-b border-slate-100 text-xs">
           <div className="flex items-start justify-between gap-2">
-            <b className="text-slate-800 break-words min-w-0">{h.name}</b>
+            <b className="text-slate-800 break-words min-w-0">
+              {h.po_no ? `${h.po_no} · ` : ''}
+              {h.name}
+            </b>
             {(h.delay === 'TRE' || h.delay === 'NGUY_CO') && <WarningChip level={h.delay} />}
           </div>
           <div className="text-[11px] text-slate-600">

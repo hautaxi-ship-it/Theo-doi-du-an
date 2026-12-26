@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { CanhBao, DN, DN_TT, HangMuc, HopLyDo, LOAI, LoaiDn, Lsx, DeNghi, NGUON, TtChip, slLsx, NhanVuot, SlDong, lyDoVuot, chuVuot } from './common';
 import { BangPhanBo, DongPb, HopVuot, LyDo, dongVuot } from './PhanBo';
 import { DotNhap, DotSua, dotGui } from './DotSua';
+import { DaiKhoa, GomCt, PoTrongLenh, SuaGom } from './gom';
 
 type Line = HangMuc & { po_no: string; sl: SlDong };
 interface Dot {
@@ -70,8 +71,13 @@ export function LsxPage({ code }: { code: string }) {
   const [chuyen, setChuyen] = useState(false);
   const act = useAction();
   const x = data?.lsx;
+  const gom = useRpc<GomCt>(x?.gom ? 'lsx_gom_chi_tiet' : null, { p_code: code });
+  const taiLai = async () => {
+    await reload();
+    if (x?.gom) await gom.reload();
+  };
 
-  const goi = (fn: string, args: Record<string, unknown>) => act.run(() => rpc(fn, args)).then(async (ok) => void (ok && (await reload())));
+  const goi = (fn: string, args: Record<string, unknown>) => act.run(() => rpc(fn, args)).then(async (ok) => void (ok && (await taiLai())));
 
   if (!x)
     return (
@@ -168,6 +174,8 @@ export function LsxPage({ code }: { code: string }) {
           </span>
         </div>
         <ApprovalStepper steps={buoc(x)} />
+        {x.gom && gom.data && <DaiKhoa d={gom.data} />}
+        {x.gom && x.vuot_ly_do && <div className="mt-2 text-xs text-slate-800">Làm dư so với PO — {lyDoVuot(x)}</div>}
         {x.sx_truoc && x.duyet !== 'PHAT_HANH' && (
           <div className="mt-2 text-xs text-slate-700">
             Cho phép sản xuất trước bởi <b>{x.sx_truoc_name}</b> · {fmtTime(x.sx_truoc_at!)}
@@ -198,7 +206,7 @@ export function LsxPage({ code }: { code: string }) {
         onChange={setTab}
         tabs={[
           { id: 'tt', label: 'Thông tin' },
-          { id: 'po', label: 'Hạng mục', count: data.lines.length },
+          { id: 'po', label: x.gom ? 'PO trong lệnh' : 'Hạng mục', count: data.lines.length },
           { id: 'dot', label: 'Đợt', count: data.dots.length },
           { id: 'lich', label: 'Lịch công đoạn', count: data.stages.length },
           { id: 'td', label: 'Tiến độ' },
@@ -215,7 +223,8 @@ export function LsxPage({ code }: { code: string }) {
                 ['Nhà máy đầu mối', x.plant],
                 ['Dòng sản phẩm', x.line],
                 ['Nguồn', NGUON[x.src]],
-                ['PO', x.po || '—'],
+                ['PO', x.gom ? `${new Set(x.hm.map((h) => h.po_id)).size} PO (gom)` : x.po || '—'],
+                ...(x.gom ? [['Sản phẩm', x.sp_code]] : []),
                 ['Khách hàng', x.customer || '—'],
                 ['Hạn giao PO', fmtDate(x.han_po)],
                 ...(x.src === 'PHIEU'
@@ -307,7 +316,9 @@ export function LsxPage({ code }: { code: string }) {
         </Card>
       )}
 
-      {tab === 'po' && (
+      {tab === 'po' && x.gom && (gom.data ? <PoTrongLenh d={gom.data} suaDuoc={coTao && !dong && x.duyet !== 'CHO_DUYET'} onDone={taiLai} /> : <Skeleton />)}
+
+      {tab === 'po' && !x.gom && (
         <Bang
           rong="LSX chưa nối hạng mục PO"
           cot={['Hạng mục', 'PO', 'SL phân bổ', 'SL trong PO', 'Hạn', 'Hạn giao PO', 'Tiến độ', 'Cảnh báo']}
@@ -336,7 +347,7 @@ export function LsxPage({ code }: { code: string }) {
       {tab === 'dot' && (
         <Bang
           rong="LSX chưa chia đợt (làm một đợt)"
-          cot={['Đợt', ...(data.lines.length > 1 ? data.lines.map((l) => `${l.name} (${l.unit})`) : ['Số lượng']), 'Bắt đầu', 'Hạn hoàn thành']}
+          cot={['Đợt', ...(data.lines.length > 1 ? data.lines.map((l) => `${x.gom ? l.po_no : l.name} (${l.unit})`) : ['Số lượng']), 'Bắt đầu', 'Hạn hoàn thành']}
           dong={data.dots.map((d) => [
             `Đợt ${d.no}`,
             ...(data.lines.length > 1
@@ -372,7 +383,7 @@ export function LsxPage({ code }: { code: string }) {
               </Link>
             </div>
           )}
-          {(data.lines.length > 1 ? data.lines : [null]).map((l) => (
+          {(data.lines.length > 1 && !x.gom ? data.lines : [null]).map((l) => (
             <div key={l?.line_id ?? 0} className="mb-3">
               {l && (
                 <div className="text-xs font-bold text-slate-800 mb-1">
@@ -414,7 +425,7 @@ export function LsxPage({ code }: { code: string }) {
               data.lines.map((l) => (
                 <div key={l.line_id} className="mt-2 text-xs">
                   <div className="flex flex-wrap justify-between gap-x-3 text-slate-700 mb-0.5">
-                    <span className="min-w-0">{l.name}</span>
+                    <span className="min-w-0">{x.gom ? `${l.po_no} · hạn ${fmtDate(l.due)}` : l.name}</span>
                     <b>{fmtNum(l.pct)}%</b>
                   </div>
                   <ProgressBar value={l.pct} />
@@ -426,9 +437,9 @@ export function LsxPage({ code }: { code: string }) {
           </Card>
           <Bang
             rong="Chưa có chi tiết (BOM nhập ở mốc Vật tư & định mức)"
-            cot={[...(data.lines.length > 1 ? ['Hạng mục'] : []), 'Mục', 'Mã chi tiết', 'Tên', 'Định mức', 'SL cần', 'Công đoạn']}
+            cot={[...(data.lines.length > 1 && !x.gom ? ['Hạng mục'] : []), 'Mục', 'Mã chi tiết', 'Tên', 'Định mức', 'SL cần', 'Công đoạn']}
             dong={data.items.map((i) => [
-              ...(data.lines.length > 1 ? [data.lines.find((l) => l.line_id === i.po_line_id)?.name || 'Chưa gắn'] : []),
+              ...(data.lines.length > 1 && !x.gom ? [data.lines.find((l) => l.line_id === i.po_line_id)?.name || 'Chưa gắn'] : []),
               i.item_no,
               i.part_code,
               i.part_name,
@@ -504,7 +515,8 @@ export function LsxPage({ code }: { code: string }) {
           }}
         />
       )}
-      {sua && <SuaKeHoach d={data} onClose={() => setSua(false)} onDone={reload} />}
+      {sua && !x.gom && <SuaKeHoach d={data} onClose={() => setSua(false)} onDone={reload} />}
+      {sua && x.gom && gom.data && <SuaGom x={x} d={gom.data} onClose={() => setSua(false)} onDone={taiLai} />}
       {chuyen && <ChuyenL d={data} onClose={() => setChuyen(false)} onDone={(c) => router.push(`/ke-hoach/lsx/${c}`)} />}
     </>
   );
@@ -512,6 +524,7 @@ export function LsxPage({ code }: { code: string }) {
 
 const VIEC: Record<string, string> = {
   TAO: 'Tạo',
+  PHAN_BO: 'Phân bổ PO',
   TRINH: 'Trình duyệt',
   DUYET: 'Duyệt',
   TU_CHOI: 'Từ chối',

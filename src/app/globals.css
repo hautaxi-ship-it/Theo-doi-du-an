@@ -510,6 +510,13 @@ html.theme-toi .bg-amber-50 .text-amber-800 {
 html.theme-toi .bg-slate-200.text-slate-500 {
   color: #cbd5e1 !important;
 }
+/* chữ xanh / cam đậm không kèm nền nhãn: sáng lên trên nền tối */
+html.theme-toi .text-emerald-700:not([class*='bg-emerald']) {
+  color: #34d399;
+}
+html.theme-toi .text-amber-800:not([class*='bg-amber']) {
+  color: #fcd34d;
+}
 /* nhãn cam nằm trong dòng tô cam: giữ chữ đậm trên nền nhãn */
 html.theme-toi .bg-amber-50 .bg-amber-100.text-amber-800 {
   color: #92400e;

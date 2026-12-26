@@ -8,6 +8,46 @@ import { useAction, useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 
+const O_GOM: [string, string, string][] = [
+  ['tuan_dong_bang', 'Số tuần vùng Đóng băng (tính cả tuần này)', 'tuần'],
+  ['tuan_chac', 'Số tuần vùng Chắc chắn tiếp theo', 'tuần'],
+  ['cua_so_ngay', 'Gom PO có hạn giao trong vòng … sau tuần sản xuất', 'ngày'],
+  ['dong_kien_ngay', 'Cộng thêm thời gian đóng kiện', 'ngày'],
+  ['nguong_pct', 'Cảnh báo khi PO tháng dưới … % dự báo', '%'],
+  ['con_ngay', 'Bắt đầu cảnh báo khi tháng còn', 'ngày'],
+];
+
+/** Cài đặt LSX gom, dự báo và mốc khóa kế hoạch (0045) */
+function CaiGom() {
+  const cfg = useRpc<Record<string, number>>('gom_cfg');
+  const act = useAction();
+  if (!cfg.data) return null;
+  return (
+    <Card className="p-3 mb-3 text-xs">
+      <div className="font-bold text-slate-800 mb-2">Dự báo, lệnh gom và mốc khóa kế hoạch</div>
+      <ErrorBox message={act.error} onClose={() => act.setError(null)} />
+      {O_GOM.map(([k, l, dv]) => (
+        <label key={k} className="flex flex-wrap items-center gap-2 py-1">
+          <span className="flex-1 min-w-[180px] text-slate-700">{l}</span>
+          <input
+            key={cfg.data![k]}
+            type="number"
+            min={0}
+            className={cn(inputCls, 'w-20')}
+            defaultValue={cfg.data![k]}
+            disabled={act.busy}
+            onBlur={(e) => {
+              const v = Number(e.target.value);
+              if (e.target.value !== '' && v !== cfg.data![k]) act.run(() => rpc('gom_cfg_put', { p: { [k]: v } })).then(() => cfg.reload());
+            }}
+          />
+          <span className="w-10 text-slate-600">{dv}</span>
+        </label>
+      ))}
+    </Card>
+  );
+}
+
 export function ThietLapView() {
   const { data, error } = useRpc<{ used: number; quota: number; pct: number; warn_pct: number }>('dh_storage');
   const day = !!data && data.pct >= data.warn_pct;
@@ -64,6 +104,7 @@ export function ThietLapView() {
           <div className="text-slate-600 mt-1">Chỉ cảnh báo ở form Tạo LSX, không chặn.</div>
         </Card>
       )}
+      <CaiGom />
       {!data && !error && <Skeleton />}
       {data && (
         <Card className={cn('p-3', day && 'border-amber-200 bg-amber-50')}>

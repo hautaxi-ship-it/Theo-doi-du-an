@@ -36,7 +36,7 @@ export function CanhBaoView() {
   const { filters: f, set, replace, reset } = useFilters('lsx-canh-bao', { q: '', muc: '' });
   const ds = (data?.lsx || []).filter((x) => pv.trongPv(x.plant)).flatMap(dongCanhBao);
   const q = f.q.trim().toLowerCase();
-  const rows = ds.filter((r) => (!f.muc || r.delay === f.muc) && (!q || `${r.x.code} ${r.x.order_name} ${r.x.po} ${r.h?.name || ''}`.toLowerCase().includes(q)));
+  const rows = ds.filter((r) => (!f.muc || r.delay === f.muc) && (!q || `${r.x.code} ${r.x.order_name} ${r.x.po} ${r.h?.po_no || ''} ${r.h?.name || ''}`.toLowerCase().includes(q)));
   const the = (id: string, label: string, muc: string, tone: 'do' | 'cam') => ({
     id,
     label,
@@ -55,10 +55,13 @@ export function CanhBaoView() {
       cell: (r) =>
         r.h ? (
           <div className="min-w-[140px] max-w-[240px]">
-            <div className="font-semibold break-words">{r.h.name}</div>
+            <div className="font-semibold break-words">
+              {r.x.gom ? `${r.h.po_no} · ` : ''}
+              {r.h.name}
+            </div>
             <div className="text-[11px] text-slate-600">
               {fmtNum(r.h.qty, 2)} {r.h.unit}
-              {r.x.hm.length > 1 && ` · LSX trễ ${r.x.n_tre}/${r.x.hm.length} hạng mục`}
+              {!r.x.gom && r.x.hm.length > 1 && ` · LSX trễ ${r.x.n_tre}/${r.x.hm.length} hạng mục`}
             </div>
           </div>
         ) : (
@@ -94,7 +97,7 @@ export function CanhBaoView() {
       ),
     },
     { id: 'kh', label: 'Theo lịch %', align: 'right', value: (r) => keHoach(r, data!.today), cell: (r) => fmtNum(keHoach(r, data!.today)) },
-    { id: 'po', label: 'PO', value: (r) => r.x.po, cell: (r) => <span className="whitespace-nowrap">{r.x.po || '—'}</span> },
+    { id: 'po', label: 'PO', value: (r) => (r.x.gom ? r.h?.po_no || '' : r.x.po), cell: (r) => <span className="whitespace-nowrap">{(r.x.gom ? r.h?.po_no : r.x.po) || '—'}</span> },
   ];
   return (
     <>

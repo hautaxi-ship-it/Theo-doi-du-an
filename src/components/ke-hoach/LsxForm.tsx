@@ -11,7 +11,8 @@ import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { DONG_SP, LOAI, NGUON, SlDong } from './common';
 import { BangPhanBo, DongPb, HopVuot, LyDo, dongVuot } from './PhanBo';
-import { DotNhap, DotSua, dotGui, soHopLe } from './DotSua';
+import { DotNhap, DotSua, dotGui, hangCd, soHopLe } from './DotSua';
+import { GomForm } from './gom';
 
 interface PoChon {
   id: number;
@@ -27,15 +28,11 @@ export interface KqTao {
   de_xuat?: boolean;
 }
 
-const TRINH_TU = ['cắt', 'chấn', 'tiện', 'phay', 'gia công', 'mài', 'hàn', 'mạ', 'sơn', 'lắp', 'đóng kiện'];
-const hangCd = (ten: string) => {
-  const i = TRINH_TU.findIndex((k) => ten.toLowerCase().startsWith(k));
-  return i < 0 ? TRINH_TU.length : i;
-};
-
 export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () => void; onDone: (r: KqTao) => void }) {
   const pv = usePhamVi();
   const [buoc, setBuoc] = useState(0);
+  const [gom, setGom] = useState<'PO' | 'DU_BAO' | null>(null); // lệnh tuần gom PO / theo dự báo: form riêng
+  const [moGom, setMoGom] = useState(false);
   const [src, setSrc] = useState<'PO' | 'PHIEU' | 'BLD'>('PO');
   const [plant, setPlant] = useState<string>(pv.nm || pv.duoc[0] || '');
   const [line, setLine] = useState('');
@@ -191,6 +188,8 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
       return b;
     });
 
+  if (gom && moGom) return <GomForm san={{ nguon: gom, plant }} onClose={onClose} onDone={onDone} />;
+
   return (
     <DetailDrawer
       title="Tạo lệnh sản xuất"
@@ -204,7 +203,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
             </button>
           )}
           {buoc === 0 && (
-            <button type="button" className={btnPrimary} onClick={() => setBuoc(1)}>
+            <button type="button" className={btnPrimary} onClick={() => (gom ? setMoGom(true) : setBuoc(1))}>
               Tiếp tục
             </button>
           )}
@@ -229,9 +228,9 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
             <button
               key={s}
               type="button"
-              aria-pressed={src === s}
-              onClick={() => setSrc(s)}
-              className={cn('block w-full text-left border rounded-xl p-3', src === s ? 'border-blue-600 ring-2 ring-blue-500/30 bg-blue-50' : 'border-slate-200 hover:border-blue-400')}
+              aria-pressed={!gom && src === s}
+              onClick={() => (setSrc(s), setGom(null))}
+              className={cn('block w-full text-left border rounded-xl p-3', !gom && src === s ? 'border-blue-600 ring-2 ring-blue-500/30 bg-blue-50' : 'border-slate-200 hover:border-blue-400')}
             >
               <div className="text-xs font-bold text-slate-900">{NGUON[s]}</div>
               <div className="text-[11px] text-slate-600 mt-0.5">
@@ -241,6 +240,23 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
                     ? 'Phiếu yêu cầu đã được BLĐ duyệt: số phiếu, người duyệt, ngày duyệt, link file. Cấp số ngay.'
                     : 'Lập đề xuất. TP kế hoạch nhà máy đầu mối duyệt thì mới cấp số và phát hành.'}
               </div>
+            </button>
+          ))}
+          {(
+            [
+              ['PO', 'Gom PO theo kỳ', 'Nhiều PO nhỏ cùng khách, cùng sản phẩm, gom thành một lệnh theo tuần.'],
+              ['DU_BAO', 'Theo dự báo', 'Lập lệnh tuần khi chưa đủ PO, số lượng lấy từ dự báo tháng chia tuần. Bắt buộc duyệt.'],
+            ] as const
+          ).map(([k, ten_, mo]) => (
+            <button
+              key={k + 'g'}
+              type="button"
+              aria-pressed={gom === k}
+              onClick={() => setGom(k)}
+              className={cn('block w-full text-left border rounded-xl p-3', gom === k ? 'border-blue-600 ring-2 ring-blue-500/30 bg-blue-50' : 'border-slate-200 hover:border-blue-400')}
+            >
+              <div className="text-xs font-bold text-slate-900">{ten_}</div>
+              <div className="text-[11px] text-slate-600 mt-0.5">{mo}</div>
             </button>
           ))}
         </div>

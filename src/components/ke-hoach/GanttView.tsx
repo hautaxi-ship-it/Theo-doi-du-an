@@ -59,7 +59,7 @@ function thanhCua(x: GLsx, target: string, start: string, end: string, title: st
   return cho ? [t, { ...t, start: cho.start, end: cho.end, cho: true, keo: false, title: `Đề nghị đổi hạn chờ duyệt: ${fmtDate(cho.start)} – ${fmtDate(cho.end)}` }] : [t];
 }
 
-const tenHm = (x: GLsx, line: number) => (x.hm.length > 1 ? x.hm.find((h) => h.line_id === line)?.name : undefined);
+const tenHm = (x: GLsx, line: number) => (!x.gom && x.hm.length > 1 ? x.hm.find((h) => h.line_id === line)?.name : undefined);
 const mauCd = (x: GLsx, line: number) => mauTre(x, x.hm.find((h) => h.line_id === line)?.delay ?? x.delay);
 
 function dungDong(ds: GLsx[], che: Che, dong: Set<string>, keo: boolean, pvNm: string): Dong[] {
@@ -103,7 +103,7 @@ function dungDong(ds: GLsx[], che: Che, dong: Set<string>, keo: boolean, pvNm: s
     };
     for (const x of ds) {
       const d = dongLsx(x, 0);
-      const nhieu = x.hm.length > 1;
+      const nhieu = !x.gom && x.hm.length > 1;
       const mo = nhieu || x.stages.length ? !dong.has(d.id) : undefined;
       out.push({ ...d, mo });
       if (!mo) continue;
@@ -130,7 +130,8 @@ function dungDong(ds: GLsx[], che: Che, dong: Set<string>, keo: boolean, pvNm: s
     return out;
   }
   const theoPo = new Map<string, GLsx[]>();
-  for (const x of ds) theoPo.set(x.po || 'Chưa có PO', [...(theoPo.get(x.po || 'Chưa có PO') || []), x]);
+  const khoaPo = (x: GLsx) => (x.gom ? `Gom PO · ${x.sp_code} · ${x.customer}` : x.po || 'Chưa có PO');
+  for (const x of ds) theoPo.set(khoaPo(x), [...(theoPo.get(khoaPo(x)) || []), x]);
   for (const [po, list] of Array.from(theoPo)) {
     const id = `p:${po}`;
     const mo = !dong.has(id);
@@ -147,7 +148,7 @@ function dungDong(ds: GLsx[], che: Che, dong: Set<string>, keo: boolean, pvNm: s
             id: `${d.id}:${t.no}`,
             cap: 2,
             nhan: `Đợt ${t.no}`,
-            phu: x.hm.length > 1 ? t.lines.map((k) => `${tenHm(x, k.line_id)}: ${k.qty}`).join(' · ') : `SL ${t.qty}`,
+            phu: x.hm.length > 1 ? t.lines.map((k) => `${x.gom ? x.hm.find((h) => h.line_id === k.line_id)?.po_no : tenHm(x, k.line_id)}: ${k.qty}`).join(' · ') : `SL ${t.qty}`,
             thanh: thanhCua(x, `DOT:${t.no}`, t.start_date, t.due_date, `${x.code} · đợt ${t.no}`, keo),
           });
     }

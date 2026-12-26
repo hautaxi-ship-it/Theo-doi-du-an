@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { LSX_KIND_LABEL, type PoDetailData } from '@/types';
 import { Money, NhanChoIo, mauPct, tenPhuTrach, td, th, useRpc } from '../common';
+import { hangPo } from '@/components/ke-hoach/gom';
 
 const PLANT_TRACK = ['THCK', 'NMK', 'TBCD'];
 const NhaMay = ({ p }: { p: string }) => (PLANT_TRACK.includes(p) ? <PlantBadge plant={p} /> : <span className="px-1.5 py-0.5 rounded border border-slate-300 text-[10px] font-bold text-slate-500">{p}</span>);
@@ -183,7 +184,7 @@ export function PoTongQuan({ po, onRuiRo }: { po: PoDetailData; onRuiRo: () => v
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-200">
-                {['#', 'Hạng mục', 'Số lượng', 'Hạn giao', 'SL LSX loạt', 'Sản xuất', 'Sẵn sàng giao (gợi ý)', 'Đã giao', ...(po.can_gia ? ['Đơn giá'] : [])].map((h) => (
+                {['#', 'Hạng mục', 'Số lượng', 'Hạn giao', 'SL LSX loạt', 'Sản xuất', 'Sẵn sàng giao (gợi ý)', 'Đã giao', 'Tình trạng hàng', ...(po.can_gia ? ['Đơn giá'] : [])].map((h) => (
                   <th key={h} className={th}>
                     {h}
                   </th>
@@ -208,6 +209,9 @@ export function PoTongQuan({ po, onRuiRo }: { po: PoDetailData; onRuiRo: () => v
                   <td className={td}>{l.prod}%</td>
                   <td className={td}>{l.ready > 0 ? fmtNum(l.ready, 2) : '—'}</td>
                   <td className={td}>{fmtNum(l.delivered, 2)}</td>
+                  <td className={td}>
+                    <StatusChip tone={hangPo(l.qty, l.co, l.delivered)[1]}>{hangPo(l.qty, l.co, l.delivered)[0]}</StatusChip>
+                  </td>
                   {po.can_gia && (
                     <td className={td}>
                       <Money usd={l.price_usd} vnd={l.price_vnd} />

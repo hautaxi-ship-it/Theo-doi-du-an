@@ -155,6 +155,7 @@ export function PoView() {
           <b className={mauPct(r.pct).chu}>{r.pct}%</b>
           <ProgressBar parts={[{ label: '', value: r.pct, className: mauPct(r.pct).nen }]} title={`${r.pct}%`} className="mt-1" />
           <div className="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">{lsxText(r)}</div>
+          {r.n_du_hang > 0 && <div className="text-[10px] text-slate-600 whitespace-nowrap">{r.n_du_hang} hạng mục đủ hàng</div>}
         </div>
       ),
     },

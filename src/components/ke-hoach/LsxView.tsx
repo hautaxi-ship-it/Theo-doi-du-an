@@ -65,11 +65,11 @@ export function LsxView() {
     {
       id: 'po',
       label: 'PO / nguồn',
-      value: (x) => x.po || x.req_no || NGUON[x.src],
+      value: (x) => (x.gom ? 'Gom PO' : x.po || x.req_no || NGUON[x.src]),
       cell: (x) => (
         <div className="max-w-[190px]">
-          <div className="font-semibold truncate" title={x.po || x.req_no || ''}>
-            {x.po || x.req_no || NGUON[x.src]}
+          <div className="font-semibold truncate" title={x.gom ? x.hm.map((h) => h.po_no).join(', ') : x.po || x.req_no || ''}>
+            {x.gom ? (x.hm.length ? `Gom ${new Set(x.hm.map((h) => h.po_id)).size} PO` : NGUON[x.src]) : x.po || x.req_no || NGUON[x.src]}
           </div>
           <div className="text-[11px] text-slate-500 truncate" title={x.customer || ''}>
             {x.customer || NGUON[x.src]}
@@ -214,7 +214,7 @@ export function LsxView() {
               ['Tiến độ', `${fmtNum(chon.pct)}% · ${chon.n_items} chi tiết`],
               ['Loại / dòng', `${LOAI[chon.kind]} · ${chon.line}`],
               ['Nguồn', NGUON[chon.src]],
-              ['PO', chon.po || '—'],
+              ['PO', chon.gom ? chon.hm.map((h) => h.po_no).join(', ') || 'Chưa phân bổ' : chon.po || '—'],
               ['Khách hàng', chon.customer || '—'],
               ['Số lượng', slLsx(chon)],
               ['Thời gian', `${fmtDate(chon.start_date)} – ${fmtDate(chon.due_date)}`],

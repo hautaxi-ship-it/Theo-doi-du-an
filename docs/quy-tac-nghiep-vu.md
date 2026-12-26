@@ -364,7 +364,7 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
 ### 10.3. Hạng mục PO và quan hệ với LSX
 - Một PO có **1 hoặc nhiều hạng mục** (sản phẩm): tên, mã (nếu có), số lượng, ĐVT, đơn giá, hạn giao.
 - **LSX ↔ hạng mục là quan hệ nhiều – nhiều:**
-  - Một LSX gồm nhiều hạng mục của **cùng 1 PO** (không trộn PO khác).
+  - Một LSX gồm nhiều hạng mục của **cùng 1 PO** (không trộn PO khác). **Ngoại lệ: LSX gom theo tuần (mục 13)**.
   - Một hạng mục có thể thuộc nhiều LSX (M / L / F).
 - Có **bảng nối** LSX ↔ hạng mục (`po_line`), kèm số lượng.
 - Tổng số lượng các LSX **L** của một hạng mục **được phép vượt** số lượng PO, nhưng phải có lý do và TP kế hoạch duyệt (mục 12.11).
@@ -525,7 +525,7 @@ Tự xác định từ dữ liệu thật, xét từ dưới lên (điều kiệ
 - Từ chối thì trả về Nháp, bắt buộc lý do.
 
 ### 12.2. Phân bổ hạng mục PO
-- LSX ↔ hạng mục PO là nhiều – nhiều; một LSX chỉ gồm hạng mục của một PO.
+- LSX ↔ hạng mục PO là nhiều – nhiều; một LSX chỉ gồm hạng mục của một PO (trừ LSX gom, mục 13).
 - ~~Tổng phân bổ không được vượt số lượng hạng mục~~ → **thay bằng 12.11** (0042): được vượt khi có lý do và được duyệt.
 - **PO "chỉ đứng pháp nhân":** người lập LSX của nhà máy sản xuất chính (THCK / NMK) thấy số PO, khách hàng, hạng mục (tên, số lượng, hạn giao), **không thấy giá tiền** — hàm `lsx_po_chon` không trả giá, bảng không cấp quyền đọc thẳng.
 
@@ -589,3 +589,42 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - **BBGH giao khách** vẫn không được vượt số lượng PO.
 
 **Nhiều người cùng làm (0043):** mọi thao tác đổi số lượng hoặc trạng thái duyệt của LSX khóa các dòng hạng mục PO liên quan (theo thứ tự id) trước khi tính "đã lập", nên hai người cùng lập cho một hạng mục không thể cùng lọt qua kiểm tra vượt SL.
+
+## 13. LSX gom nhiều PO, dự báo sản lượng, chuyến cont (Mốc 5C, migration 0045–0047)
+
+### 13.1. Sản phẩm
+- **Một mã sản phẩm = một mẫu = một BOM.** Mã trên hạng mục PO (không phân biệt hoa thường, bỏ khoảng trắng đầu cuối) trùng mã trong Danh mục sản phẩm thì mới gom được.
+- Quy cách đóng kiện: bộ/kiện, kiện/cont 20ft, kiện/cont 40ft.
+
+### 13.2. Dự báo / Hợp đồng khung
+- Một dự báo cho mỗi **khách × nhà máy đầu mối**; mỗi lần lưu là một **phiên bản** đầy đủ (sản phẩm × tháng), ghi ai, khi nào, lý do (bắt buộc từ v2). Số hợp đồng khung không bắt buộc; giá tham khảo chỉ người có quyền `po.gia` thấy.
+- PO thuộc tháng theo **hạn giao** của hạng mục. Tuần thuộc tháng của ngày **Thứ Năm**; sản lượng dự báo tuần = làm tròn lên (dự báo tháng ÷ số tuần của tháng).
+- Cảnh báo: PO tháng **vượt** dự báo; PO **dưới 70%** dự báo khi tháng còn 7 ngày (hai ngưỡng chỉnh ở Thiết lập).
+
+### 13.3. LSX gom
+- Một LSX gom nhiều dòng PO nếu **cùng khách hàng, cùng mã sản phẩm, cùng nhà máy đầu mối**; máy chủ kiểm tra. PO "chỉ đứng pháp nhân" không gom. LSX thường giữ quy tắc "một PO".
+- Khuyến nghị **1 LSX = 1 sản phẩm × 1 tuần**. Lệnh có **một số lượng chung và một BOM**; phân bổ cho dòng PO chỉ để chia thành phẩm. Số chưa phân bổ: "Chưa phân bổ" (lệnh theo dự báo) hoặc "Tồn thành phẩm chờ PO".
+- Hai nguồn: **Gom PO theo kỳ** (gợi ý PO có hạn giao trong 7 ngày sau tuần sản xuất + 2 ngày đóng kiện) và **Theo dự báo**. Cả hai đều phải duyệt như LSX thường. Gom PO mà số lượng lớn hơn tổng PO chọn thì bắt buộc lý do.
+- Cảnh báo, không chặn: hạn giao các PO cách nhau quá 14 ngày; số lượng vượt sản lượng 2 tuần theo dự báo.
+- Hạn LSX = hạn giao sớm nhất; chưa có PO thì Chủ nhật của tuần. Đợt sản xuất: mỗi hạn giao một đợt, ghi phục vụ PO nào.
+
+### 13.4. Mốc khóa kế hoạch
+| Vùng | Tuần | Sửa LSX đã phát hành |
+|---|---|---|
+| Đóng băng | tuần hiện tại (và tuần đã qua) | đổi số lượng / ngày phải **đề nghị**, TP kế hoạch duyệt |
+| Chắc chắn | 2 tuần kế tiếp | CV kế hoạch sửa được, ghi nhật ký; không giảm dưới số đã phân bổ; tăng vượt số đã phân bổ phải đề nghị |
+| Dự kiến | từ tuần thứ 4 | như Chắc chắn; LSX nháp theo dự báo tự cập nhật |
+- Số tuần mỗi vùng chỉnh ở Thiết lập.
+- **Dự báo đổi:** tăng thì tăng các LSX của tuần chưa đóng băng, giảm thì chỉ giảm LSX theo dự báo. LSX nháp theo dự báo ở vùng Dự kiến sửa trực tiếp; lệnh khác tạo **đề nghị đổi kế hoạch** chờ duyệt. Vùng Đóng băng không đụng. Không tự sửa LSX đã duyệt.
+
+### 13.5. Phân bổ thành phẩm cho PO
+- Thành phẩm chia theo **hạn giao** sớm trước; cùng ngày thì PO nhận trước. Trạng thái dòng PO: Chưa có hàng / Đủ một phần (thiếu n) / Đủ hàng / Đã giao.
+- PO mới (cùng khách, sản phẩm, nhà máy) tự gắn vào phần chưa phân bổ của LSX, tuần sớm trước. Sửa PO giữ phân bổ cũ; hủy PO trả lại phần đã phân bổ. Hết phần dư thì lập LSX tuần kế tiếp.
+- LSX báo "Trễ x/n PO". Khi có phân hệ Kho, phần dư chuyển thành tồn kho thành phẩm.
+
+### 13.6. Chuyến cont
+- Một chuyến: một khách, một nhà máy, cont 20ft hoặc 40ft, ngày đóng cont, ETD, các dòng PO kèm số lượng (không vượt phần còn phải giao).
+- Lấp đầy = tổng (số kiện làm tròn lên ÷ kiện/cont của mẫu). Chưa làm: giới hạn theo khối lượng / thể tích.
+- Trạng thái: Dự kiến → (Đủ hàng: tự tính) → Đã đóng cont → Đã xuất. Cảnh báo chuyến chưa đầy, PO chưa đủ hàng khi còn 2 ngày đến ngày đóng cont, giai đoạn Đóng kiện của LSX xếp lịch không kịp ngày đóng cont.
+- **Lập BBGH**: mỗi PO một biên bản **nháp**, cùng số chuyến; quy tắc duyệt BBGH và chặn giao vượt số lượng PO giữ nguyên. Packing list in gộp cả chuyến.
+

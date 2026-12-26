@@ -114,3 +114,10 @@ export function DotSua({
     </>
   );
 }
+
+/** Thứ tự công đoạn mặc định khi xếp lịch */
+const TRINH_TU = ['cắt', 'chấn', 'tiện', 'phay', 'gia công', 'mài', 'hàn', 'mạ', 'sơn', 'lắp', 'đóng kiện'];
+export const hangCd = (ten: string) => {
+  const i = TRINH_TU.findIndex((k) => ten.toLowerCase().startsWith(k));
+  return i < 0 ? TRINH_TU.length : i;
+};

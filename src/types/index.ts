@@ -562,6 +562,8 @@ export interface PoRow {
   main_line: string | null;
   lsx_n: { n: number; l: number; m: number; f: number };
   n_risk_open: number;
+  /** số hạng mục đã đủ thành phẩm */
+  n_du_hang: number;
 }
 export interface PoLine {
   id: number;
@@ -578,6 +580,8 @@ export interface PoLine {
   prod: number;
   ready: number;
   qty_l: number;
+  /** thành phẩm đã có cho dòng này (gồm phần phân bổ từ lệnh gom) */
+  co: number;
 }
 export interface PoBatchLine {
   line_id: number;

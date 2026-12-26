@@ -3,7 +3,7 @@
 // Dừng / tiếp tục / hủy / đổi hạn LSX: đề nghị chờ duyệt và lịch sử.
 import React, { useState } from 'react';
 import { Col, DataTable, PageHeader, PlantBadge, ScopeSwitcher, StatusChip, Tabs, usePhamVi } from '@/components/chung';
-import { ErrorBox, btnPrimary, btnSecondary, fmtDate } from '@/components/common/ui';
+import { ErrorBox, btnPrimary, btnSecondary, fmtDate, fmtNum } from '@/components/common/ui';
 import { fmtTime, useAction, useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
 import { DN, DN_TT, DeNghi, HopLyDo, LsxBang, trangLsx } from './common';
@@ -11,7 +11,9 @@ import { DN, DN_TT, DeNghi, HopLyDo, LsxBang, trangLsx } from './common';
 const chiTiet = (d: DeNghi) =>
   d.kind === 'DOI_HAN'
     ? `${d.payload.target === 'LSX' ? 'Cả LSX' : d.payload.target?.replace('CD:', 'Công đoạn ').replace('DOT:', 'Đợt ')}: ${fmtDate(d.payload.start)} – ${fmtDate(d.payload.end)} (hạn giao PO ${fmtDate(d.payload.han_po)})`
-    : '';
+    : d.kind === 'DOI_KH'
+      ? `Số lượng ${fmtNum(d.payload.qty_cu)} → ${fmtNum(d.payload.qty)} · bắt đầu ${fmtDate(d.payload.start)}`
+      : '';
 
 export function DungHuyView() {
   const pv = usePhamVi();
