@@ -38,8 +38,12 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   insert into public.customer (node_id, code, name) select min(id), 'T5C-KH', 'Khách thử 5C' from public.customer_node returning id into kh;
   insert into public.customer (node_id, code, name) select min(id), 'T5C-KH2', 'Khách khác 5C' from public.customer_node returning id into kh2;
-  perform public.sp_save('{"code":"T5C-A","name":"Sản phẩm A","line":"T5CA","bo_kien":10,"kien_20":40,"kien_40":100}');
-  perform public.sp_save('{"code":"T5C-B","name":"Sản phẩm B","line":"T5CB","bo_kien":5,"kien_20":40,"kien_40":100}');
+  perform public.sp_save('{"code":"T5C-A","name":"Sản phẩm A","line":"LKPT","bo_kien":10,"kien_20":40,"kien_40":100}');
+  perform public.sp_save('{"code":"T5C-B","name":"Sản phẩm B","line":"LKPT","bo_kien":5,"kien_20":40,"kien_40":100}');
+
+  -- ===== 0. Dòng sản phẩm: bắt buộc, chỉ 12 dòng, không đổi khi đã có LSX =====
+  perform pg_temp.phai_loi($q$select public.sp_save('{"code":"T5C-X","name":"X","line":"CCTR"}')$q$, 'dòng sản phẩm', 'mã dòng tự đặt');
+  perform pg_temp.phai_loi($q$select public.sp_save('{"code":"T5C-X","name":"X"}')$q$, 'dòng sản phẩm', 'thiếu dòng');
 
   -- ===== 1. Gom đúng điều kiện; chặn khác khách / khác sản phẩm ở máy chủ =====
   p1 := pg_temp.po('T5C-1', kh, 300, t0 + 20);
@@ -68,6 +72,24 @@ begin
   perform public.lsx_trinh(c);
   perform public.lsx_duyet(c, true);
   raise notice 'ĐẠT 1: gom đúng điều kiện, chặn khác khách / khác sản phẩm, làm dư cần lý do';
+
+  -- ===== 1b. Chặn khác dòng (lệnh gom và lệnh thường); cảnh báo tuần sau hạn giao, hạn PO cách xa =====
+  perform pg_temp.phai_loi(format($q$select public.lsx_gom_tao(jsonb_build_object('nguon','PO','plant','THCK','customer_id',%s,'sp_code','T5C-B','tuan','%s','line','CHAS',
+    'lines', jsonb_build_array(jsonb_build_object('line_id',%s,'qty',100))))$q$, kh, t0 + 7, pg_temp.dong(psp)), 'thuộc dòng', 'gom khác dòng');
+  perform pg_temp.phai_loi(format($q$select public.lsx_tao(jsonb_build_object('src','PO','plant','THCK','line','CHAS','kind','L',
+    'lines', jsonb_build_array(jsonb_build_object('line_id',%s,'qty',100,'due','%s')), 'start_date','%s'))$q$, pg_temp.dong(psp), t0 + 18, td), 'thuộc dòng', 'lệnh thường khác dòng');
+  perform pg_temp.phai_loi($q$select public.sp_save('{"code":"T5C-A","name":"Sản phẩm A","line":"CHAS"}')$q$, 'không đổi sang dòng', 'đổi dòng khi đã có LSX');
+  assert jsonb_array_length(public.lsx_canh_bao(c)) = 0, public.lsx_canh_bao(c)::text;
+  update public.lsx_plan set tuan = t0 + 21 where code = c;      -- hạn sớm nhất t0 + 16
+  assert public.lsx_canh_bao(c) ->> 0 like 'Tuần sản xuất bắt đầu%sau hạn giao%', public.lsx_canh_bao(c)::text;
+  update public.lsx_plan set tuan = t0 + 7 where code = c;
+  update public.po_line set due = t0 + 45 where id = pg_temp.dong(p3);
+  assert public.lsx_canh_bao(c) ->> 0 like '%cách nhau 29 ngày%', public.lsx_canh_bao(c)::text;
+  update public.po_line set due = t0 + 24 where id = pg_temp.dong(p3);
+  r := public.lsx_gom_ung(jsonb_build_object('plant', 'THCK', 'customer_id', kh, 'sp_code', 'T5C-A', 'tuan', t0 + 7, 'code', c));
+  assert (select count(*) from jsonb_array_elements(r -> 'lines') z where (z ->> 'cua_lenh')::boolean and (z ->> 'con')::numeric = (z ->> 'qty')::numeric and (z -> 'sl' ->> 'da')::numeric = 0) = 3,
+         'sửa lệnh: số đã lập không tính lệnh này: ' || (r -> 'lines')::text;
+  raise notice 'ĐẠT 1b: chặn khác dòng, cảnh báo đúng';
 
   -- ===== 2. Phân bổ thành phẩm theo hạn giao: PO2 (hạn sớm) trước, rồi PO1, PO3 =====
   perform pg_temp.xong(c, 700);                     -- 700 chi tiết = 350 bộ
@@ -109,6 +131,11 @@ begin
   perform pg_temp.phai_loi(format($q$select public.lsx_ke_hoach_put('%s', '{"qty": 900}')$q$, c), 'đã phân bổ', 'giảm dưới số đã phân bổ');
   perform pg_temp.phai_loi(format($q$select public.lsx_ke_hoach_put('%s', '{"qty": 1500}')$q$, c), 'đề nghị', 'tăng vượt số có PO');
   raise notice 'ĐẠT 4: vùng đóng băng / chắc chắn đúng';
+
+  -- sửa số lượng và phân bổ trong một lần lưu (giảm SL: ghi phân bổ trước)
+  perform public.lsx_ke_hoach_put(c, jsonb_build_object('qty', 1000, 'lines', jsonb_build_array(
+    jsonb_build_object('line_id', pg_temp.dong(p1), 'qty', 300), jsonb_build_object('line_id', pg_temp.dong(p2), 'qty', 200), jsonb_build_object('line_id', pg_temp.dong(p3), 'qty', 500))));
+  assert (select qty from public.lsx_plan where code = c) = 1000 and (select sum(qty) from public.lsx_po_line where lsx_code = c) = 1000, 'sửa SL + phân bổ';
 
   -- ===== 5. Dự báo: phiên bản, cảnh báo, đề nghị đúng vùng =====
   m := public.tuan_thang(t0 + 35); m2 := public.tuan_thang(t0 + 7);

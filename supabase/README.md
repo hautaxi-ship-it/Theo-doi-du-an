@@ -30,6 +30,7 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 5o | `migrations/0045_du_bao.sql` | Danh mục sản phẩm, dự báo có phiên bản |
 | 5p | `migrations/0046_lsx_gom.sql` | LSX gom nhiều PO theo tuần, mốc khóa kế hoạch |
 | 5q | `migrations/0047_chuyen_cont.sql` | Chuyến cont, lập BBGH theo chuyến (demo `seed/11`) |
+| 5r | `migrations/0048_dong_san_pham.sql` | Dòng sản phẩm bắt buộc, chặn LSX khác dòng, cảnh báo hạn giao |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
 | 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` → `seed/05_don_hang_demo_them.sql` → `seed/06_demo_po_vong_doi.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 
@@ -73,6 +74,7 @@ Thứ tự này dựa trên dòng "Chạy SAU …" ghi trong từng file: v7_1 c
 | `0045_du_bao` | `san_pham`, `du_bao*`; `du_bao_bang` / `du_bao_save`; `gom_cfg`. |
 | `0046_lsx_gom` | `lsx_plan.gom/sp_code/customer_id/tuan`, nguồn `DU_BAO`, đề nghị `DOI_KH`; `lsx_gom_*`, `lsx_tuan_bang`. Test `tests/gom.sql`. |
 | `0047_chuyen_cont` | `chuyen`, `chuyen_line`, `bb_note.chuyen_id`; `chuyen_*`. Seed demo: `seed/11`. |
+| `0048_dong_san_pham` | Trigger dòng sản phẩm (`san_pham`, `lsx_po_line`); `lsx_canh_bao`. |
 | `0044_lsx_tinh_nhanh` | `lsx_cd_dem` / `lsx_cd_ban` (tính sẵn SL theo công đoạn, có đánh dấu thay đổi); `lsx_tinh`, `lsx_gon`, `lsx_rows`; `lsx_ds`, `lsx_tq`, `lsx_gantt(p)` theo trang. |
 
 Bảng `lsx_plan` (đầu LSX) có từ 0025 vì `lsx_create` cần nơi lưu mã đã cấp; Mốc 5 bổ sung cột kế hoạch cho bảng này.

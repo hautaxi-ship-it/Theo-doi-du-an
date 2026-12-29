@@ -5,10 +5,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Card, DetailDrawer, EmptyState, Skeleton, StatusChip, usePhamVi, type Tone } from '@/components/chung';
 import { ErrorBox, Field, Modal, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
+import { useAuth } from '@/context/AuthContext';
 import { td, th, useAction, useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
-import { LY_DO_VUOT, Lsx } from './common';
+import { DONG_SP, LY_DO_VUOT, Lsx, SlDong } from './common';
+import { BangPhanBo, ChonPb, DongPb } from './PhanBo';
 import { hangCd, soHopLe } from './DotSua';
 
 export type Vung = 'DONG_BANG' | 'CHAC_CHAN' | 'DU_KIEN';
@@ -53,6 +55,7 @@ interface DongUng {
   qty: number;
   con: number;
   unit: string;
+  sl: SlDong;
 }
 interface Ung {
   tuan: string;
@@ -74,6 +77,9 @@ export interface GomSan {
   tuan?: string;
 }
 
+const dongPbGom = (lines: DongUng[], ten: string): DongPb[] =>
+  lines.map((l) => ({ line_id: l.line_id, name: ten, unit: l.unit, po_no: l.po_no, po_qty: l.qty, po_due: l.due, sl: l.sl }));
+
 export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () => void; onDone: (r: { code: string }) => void }) {
   const pv = usePhamVi();
   const nguon = san?.nguon || 'PO';
@@ -85,7 +91,7 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
   const ung = useRpc<Ung>(khoa ? 'lsx_gom_ung' : null, { p: { plant, customer_id: Number(cus), sp_code: sp, tuan } });
   const c = chon.data?.find((x) => `${x.customer_id}|${x.sp_code}` === khoa);
   const u = ung.data;
-  const [pb, setPb] = useState<Record<number, string>>({});
+  const [pb, setPb] = useState<ChonPb>({});
   const [qty, setQty] = useState('');
   const [qtyTay, setQtyTay] = useState(false);
   const [dong, setDong] = useState('');
@@ -96,19 +102,25 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
   const std = useRpc<{ stages: { stage: string; plant: string | null }[]; std: { stage: string; line: string; hours_unit: number }[] }>('std_list');
   const act = useAction();
   const dongSp = dong || c?.line || '';
+  const chonDs = chon.data?.filter((x) => !dongSp || x.line === dongSp);
 
   // gợi ý: PO có hạn giao trong cửa sổ (kể cả đã quá hạn); theo dự báo thì lấy SL dự báo tuần trừ phần đã lập
   useEffect(() => {
     if (!u) return;
-    setPb(Object.fromEntries(nguon === 'PO' ? u.lines.filter((l) => l.due <= u.cua_so_den).map((l) => [l.line_id, String(l.con)]) : []));
+    setPb(Object.fromEntries(nguon === 'PO' ? u.lines.filter((l) => l.due <= u.cua_so_den).map((l) => [l.line_id, { qty: String(l.con), due: l.due }]) : []));
     setQtyTay(false);
   }, [u, nguon]);
-  const tongPb = Object.values(pb).reduce((s, v) => s + (soHopLe(v) || 0), 0);
-  const goiY = nguon === 'PO' ? tongPb : Math.max(0, (u?.du_bao_tuan || 0) - (u?.da_lap_tuan || 0));
+  // nhập quá số còn lại của một dòng PO: phân bổ tối đa bằng số còn lại, phần vượt là làm dư
+  const chonDong = (u?.lines || []).filter((l) => pb[l.line_id] !== undefined);
+  const nhap = (l: DongUng) => Math.max(0, soHopLe(pb[l.line_id]?.qty || '') || 0);
+  const tongNhap = chonDong.reduce((s, l) => s + nhap(l), 0);
+  const tongPb = chonDong.reduce((s, l) => s + Math.min(nhap(l), l.con), 0);
+  const vuotDong = tongNhap - tongPb;
+  const goiY = nguon === 'PO' ? tongNhap : Math.max(0, (u?.du_bao_tuan || 0) - (u?.da_lap_tuan || 0));
   const q = qtyTay ? soHopLe(qty) || 0 : goiY;
   const du = q - tongPb;
-  const chonDong = (u?.lines || []).filter((l) => pb[l.line_id] !== undefined);
   const han = chonDong.map((l) => l.due).sort();
+  const sauHan = !!u && !!han[0] && u.tuan > han[0];
   const cach = han.length > 1 ? Math.round((Date.parse(han[han.length - 1]) - Date.parse(han[0])) / 86400000) : 0;
   const haiTuan = u && u.du_bao_thang > 0 ? (u.du_bao_thang / u.so_tuan) * 2 : 0;
   const canLyDo = nguon === 'PO' && du > 0;
@@ -125,17 +137,15 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
     ? 'Chọn khách hàng và sản phẩm'
     : !u
       ? 'Đang tải'
-      : !dongSp
-        ? 'Sản phẩm chưa khai dòng sản phẩm: chọn ở dưới'
+      : !c?.line
+        ? 'Sản phẩm chưa khai dòng sản phẩm (Đơn hàng › Danh mục sản phẩm)'
         : nguon === 'PO' && !(tongPb > 0)
           ? 'Chọn ít nhất một dòng PO'
           : !(q > 0)
             ? 'Số lượng LSX phải lớn hơn 0'
-            : du < 0
-              ? 'Số lượng LSX nhỏ hơn tổng phân bổ'
-              : chonDong.some((l) => !((soHopLe(pb[l.line_id]) || 0) <= l.con))
-                ? 'Phân bổ vượt số còn lại của dòng PO'
-                : canLyDo && (!lyDo.vuot_ly_do || !lyDo.vuot_ghi_chu.trim())
+            : du < 0 || (nguon === 'PO' && q < tongNhap)
+              ? 'Số lượng LSX nhỏ hơn tổng “Lập LSX này”'
+              : canLyDo && (!lyDo.vuot_ly_do || !lyDo.vuot_ghi_chu.trim())
                   ? 'Chọn lý do làm dư và ghi chú'
                   : null;
 
@@ -154,7 +164,7 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
           note,
           stages: cd,
           ...(canLyDo ? lyDo : {}),
-          lines: chonDong.map((l) => ({ line_id: l.line_id, qty: soHopLe(pb[l.line_id]) || 0 })).filter((l) => l.qty > 0),
+          lines: chonDong.map((l) => ({ line_id: l.line_id, qty: Math.min(nhap(l), l.con) })).filter((l) => l.qty > 0),
         },
       });
       onDone(r);
@@ -178,7 +188,7 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
       }
     >
       <ErrorBox message={act.error || chon.error || ung.error} onClose={() => (act.setError(null), chon.setError(null), ung.setError(null))} />
-      <div className="grid sm:grid-cols-3 gap-2">
+      <div className="grid sm:grid-cols-2 gap-2">
         <Field label="Nhà máy đầu mối" required>
           <select
             className={inputCls}
@@ -186,6 +196,7 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
             onChange={(e) => {
               setPlant(e.target.value);
               setKhoa('');
+              setDong('');
             }}
           >
             {pv.duoc.map((p) => (
@@ -193,10 +204,33 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
             ))}
           </select>
         </Field>
-        <Field label="Khách hàng · Sản phẩm" required hint={chon.data && !chon.data.length ? 'Chưa có PO hay dự báo nào có mã sản phẩm trong danh mục' : undefined}>
-          <select className={inputCls} value={khoa} onChange={(e) => (setKhoa(e.target.value), setDong(''))}>
+        <Field label="Dòng sản phẩm" required>
+          <select
+            className={inputCls}
+            value={dongSp}
+            onChange={(e) => {
+              setDong(e.target.value);
+              if (c && c.line !== e.target.value) setKhoa('');
+            }}
+          >
             <option value="">Chọn…</option>
-            {chon.data?.map((x) => (
+            {DONG_SP.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Khách hàng · Sản phẩm" required hint={chonDs && !chonDs.length ? 'Không có PO hay dự báo nào của sản phẩm thuộc dòng này' : 'Chọn trước thì tự điền dòng'}>
+          <select
+            className={inputCls}
+            value={khoa}
+            onChange={(e) => {
+              setKhoa(e.target.value);
+              const x = chon.data?.find((z) => `${z.customer_id}|${z.sp_code}` === e.target.value);
+              if (x?.line) setDong(x.line);
+            }}
+          >
+            <option value="">Chọn…</option>
+            {chonDs?.map((x) => (
               <option key={`${x.customer_id}|${x.sp_code}`} value={`${x.customer_id}|${x.sp_code}`}>
                 {x.customer} · {x.sp_code} · {x.sp_name}
               </option>
@@ -232,63 +266,33 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
                 ))}
             </div>
           )}
-          <Card>
-            {!u.lines.length ? (
+          {!u.lines.length ? (
+            <Card>
               <EmptyState text="Không còn dòng PO nào chưa lập LSX" hint={nguon === 'DU_BAO' ? 'Lệnh theo dự báo: phần này hiện là “Chưa phân bổ”.' : undefined} />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px]">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50">
-                      {['Chọn', 'PO', 'Hạn giao', 'SL đơn hàng', 'Còn chưa lập', 'Lập LSX này'].map((h) => (
-                        <th key={h} className={th}>
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {u.lines.map((l) => (
-                      <tr key={l.line_id} className={cn('border-b border-slate-100', l.due <= u.cua_so_den && 'bg-blue-50/50')}>
-                        <td className={td}>
-                          <input
-                            type="checkbox"
-                            aria-label={`Chọn ${l.po_no}`}
-                            checked={pb[l.line_id] !== undefined}
-                            onChange={(e) =>
-                              setPb((s) => {
-                                const r = { ...s };
-                                if (e.target.checked) r[l.line_id] = String(l.con);
-                                else delete r[l.line_id];
-                                return r;
-                              })
-                            }
-                          />
-                        </td>
-                        <td className={cn(td, 'font-semibold whitespace-nowrap')}>{l.po_no}</td>
-                        <td className={cn(td, 'whitespace-nowrap')}>{fmtDate(l.due)}</td>
-                        <td className={td}>{fmtNum(l.qty)}</td>
-                        <td className={td}>{fmtNum(l.con)}</td>
-                        <td className={td}>
-                          {pb[l.line_id] !== undefined && (
-                            <input
-                              className={cn(inputCls, 'w-24')}
-                              inputMode="decimal"
-                              aria-label={`Số lượng cho ${l.po_no}`}
-                              value={pb[l.line_id]}
-                              onChange={(e) => setPb((s) => ({ ...s, [l.line_id]: e.target.value }))}
-                            />
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
+            </Card>
+          ) : (
+            <BangPhanBo
+              ds={dongPbGom(u.lines, c?.sp_name || sp)}
+              chon={pb}
+              set={setPb}
+              kind="L"
+              noiBat={(id) => u.lines.some((l) => l.line_id === id && l.due <= u.cua_so_den)}
+              duoi={
+                nguon === 'DU_BAO' && (
+                  <>
+                    Phân bổ cho PO <b>{fmtNum(tongPb)}</b> · Chưa phân bổ <b>{fmtNum(Math.max(0, q - tongPb))}</b>
+                  </>
+                )
+              }
+            />
+          )}
+          {vuotDong > 0 && (
+            <div className="text-[11px] font-semibold text-rose-700">
+              Vượt số còn lại của PO {fmtNum(vuotDong)}: phần vượt không phân bổ cho PO {nguon === 'PO' ? '(tồn thành phẩm chờ PO, ghi lý do ở dưới).' : '(tính vào “Chưa phân bổ”).'}
+            </div>
+          )}
           <div className="text-[11px] text-slate-600">Gợi ý chọn các PO có hạn giao đến {fmtDate(u.cua_so_den)} (dòng tô nền).</div>
-          <div className="grid sm:grid-cols-3 gap-2">
+          <div className="grid sm:grid-cols-2 gap-2">
             <Field label="Số lượng LSX" required hint={`Phân bổ ${fmtNum(tongPb)} · ${du > 0 ? (nguon === 'PO' ? `dư ${fmtNum(du)}` : `chưa phân bổ ${fmtNum(du)}`) : 'không dư'}`}>
               <input
                 className={inputCls}
@@ -296,9 +300,6 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
                 value={qtyTay ? qty : goiY ? String(goiY) : ''}
                 onChange={(e) => (setQty(e.target.value), setQtyTay(true))}
               />
-            </Field>
-            <Field label="Dòng sản phẩm (mã LSX)" required>
-              <input className={inputCls} maxLength={4} value={dongSp} onChange={(e) => setDong(e.target.value.toUpperCase())} />
             </Field>
             <Field label="Tên LSX">
               <input className={inputCls} value={ten} placeholder={`${c?.sp_name || ''} · ${tenTuan(u.tuan)}`} onChange={(e) => setTen(e.target.value)} />
@@ -322,8 +323,13 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
               </Field>
             </div>
           )}
-          {(cach > 14 || (haiTuan > 0 && q > haiTuan)) && (
+          {(sauHan || cach > 14 || (haiTuan > 0 && q > haiTuan)) && (
             <div role="alert" className="text-[11px] text-slate-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              {sauHan && (
+                <div className="font-semibold text-rose-700">
+                  Tuần sản xuất bắt đầu {fmtDate(u.tuan)}, sau hạn giao sớm nhất trong lệnh ({fmtDate(han[0])}).
+                </div>
+              )}
               {cach > 14 && <div>Hạn giao các PO cách nhau {cach} ngày (quá 14 ngày): nên tách thành nhiều lệnh tuần.</div>}
               {haiTuan > 0 && q > haiTuan && <div>Số lượng {fmtNum(q)} vượt sản lượng 2 tuần theo dự báo ({fmtNum(haiTuan)}).</div>}
             </div>
@@ -479,57 +485,77 @@ export function PoTrongLenh({ d, suaDuoc, onDone }: { d: GomCt; suaDuoc: boolean
   );
 }
 
+/** Dữ liệu sửa phân bổ: dòng đang gắn + dòng còn chưa lập LSX (số "đã lập" không tính lệnh này) */
+function usePhanBoGom(d: GomCt, plant: string) {
+  const ung = useRpc<Ung>('lsx_gom_ung', { p: { plant, customer_id: d.customer_id, sp_code: d.sp.code, tuan: d.tuan, code: d.code } });
+  const dau = Object.fromEntries(d.lines.map((l) => [l.line_id, { qty: String(l.qty), due: l.due }]));
+  const [pb, setPb] = useState<ChonPb>(dau);
+  const lines = ung.data?.lines || [];
+  const nhap = (id: number) => Math.max(0, soHopLe(pb[id]?.qty || '') || 0);
+  const ids = Object.keys(pb).map(Number);
+  const tong = ids.reduce((s, id) => s + nhap(id), 0);
+  const vuot = lines.reduce((s, l) => s + (pb[l.line_id] ? Math.max(0, nhap(l.line_id) - l.con) : 0), 0);
+  const gui = ids.map((id) => ({ line_id: id, qty: nhap(id) })).filter((l) => l.qty > 0);
+  const doi = JSON.stringify(gui) !== JSON.stringify(d.lines.map((l) => ({ line_id: l.line_id, qty: Number(l.qty) })).sort((a, b) => a.line_id - b.line_id));
+  return { ung, pb, setPb, lines, tong, vuot, gui, doi };
+}
+
+function BangGom({ d, h, qty, khoa }: { d: GomCt; h: ReturnType<typeof usePhanBoGom>; qty: number; khoa?: boolean }) {
+  if (!h.ung.data) return h.ung.error ? <ErrorBox message={h.ung.error} onClose={() => h.ung.setError(null)} /> : <Skeleton />;
+  return (
+    <>
+      <BangPhanBo
+        ds={dongPbGom(h.lines, d.sp.name)}
+        chon={h.pb}
+        set={h.setPb}
+        kind="L"
+        khoaChon={khoa ? 'tat_ca' : undefined}
+        duoi={
+          <>
+            Phân bổ cho PO <b>{fmtNum(h.tong)}</b> · {d.src === 'DU_BAO' ? 'Chưa phân bổ' : 'Tồn chờ PO'}{' '}
+            <b className={cn(qty < h.tong && 'text-rose-700')}>{qty < h.tong ? `thiếu ${fmtNum(h.tong - qty)}` : fmtNum(qty - h.tong)}</b>
+          </>
+        }
+      />
+      {h.vuot > 0 && <div className="text-[11px] font-semibold text-rose-700">Vượt {fmtNum(h.vuot)}: lệnh gom không phân bổ quá số còn lại của PO. Muốn làm dư thì tăng Số lượng LSX và ghi lý do.</div>}
+      {qty < h.tong && <div className="text-[11px] font-semibold text-rose-700">Tổng phân bổ vượt số lượng của LSX.</div>}
+    </>
+  );
+}
+
 function GanPo({ d, onClose, onDone }: { d: GomCt; onClose: () => void; onDone: () => void }) {
   const ct = useRpc<{ lsx: Lsx }>('lsx_chi_tiet', { p_code: d.code });
-  const ung = useRpc<Ung>(ct.data ? 'lsx_gom_ung' : null, { p: { plant: ct.data?.lsx.plant, customer_id: d.customer_id, sp_code: d.sp.code, tuan: d.tuan } });
-  const [pb, setPb] = useState<Record<number, string>>(Object.fromEntries(d.lines.map((l) => [l.line_id, String(l.qty)])));
+  return ct.data ? <GanPoHop d={d} plant={ct.data.lsx.plant} onClose={onClose} onDone={onDone} /> : null;
+}
+
+function GanPoHop({ d, plant, onClose, onDone }: { d: GomCt; plant: string; onClose: () => void; onDone: () => void }) {
+  const h = usePhanBoGom(d, plant);
   const act = useAction();
-  // dòng đang gắn + dòng còn chưa lập LSX
-  const ds = new Map<number, { po_no: string; due: string; toiDa: number }>();
-  d.lines.forEach((l) => ds.set(l.line_id, { po_no: l.po_no, due: l.due, toiDa: l.qty }));
-  ung.data?.lines.forEach((l) => ds.set(l.line_id, { po_no: l.po_no, due: l.due, toiDa: l.con + (d.lines.find((x) => x.line_id === l.line_id)?.qty || 0) }));
-  const tong = Object.values(pb).reduce((s, v) => s + (soHopLe(v) || 0), 0);
   return (
     <Modal
       open
-      width="max-w-2xl"
+      width="max-w-3xl"
       title={`Phân bổ PO cho ${d.code}`}
       onClose={onClose}
       footer={
         <>
-          <span className={cn('mr-auto self-center text-xs', tong > d.qty ? 'text-rose-700 font-bold' : 'text-slate-600')}>
-            Phân bổ {fmtNum(tong)} / {fmtNum(d.qty)}
-          </span>
+          <span className="mr-auto self-center text-xs text-slate-600">Số lượng LSX {fmtNum(d.qty)}</span>
           <button type="button" className={btnSecondary} onClick={onClose}>
             Bỏ qua
           </button>
           <button
             type="button"
             className={btnPrimary}
-            disabled={act.busy || tong > d.qty || !ung.data}
-            onClick={() =>
-              act
-                .run(() => rpc('lsx_gom_gan', { p_code: d.code, p_lines: Object.entries(pb).map(([id, v]) => ({ line_id: Number(id), qty: soHopLe(v) || 0 })) }))
-                .then((ok) => ok && (onDone(), onClose()))
-            }
+            disabled={act.busy || h.tong > d.qty || h.vuot > 0 || !h.ung.data}
+            onClick={() => act.run(() => rpc('lsx_gom_gan', { p_code: d.code, p_lines: h.gui })).then((ok) => ok && (onDone(), onClose()))}
           >
             Lưu
           </button>
         </>
       }
     >
-      <ErrorBox message={act.error || ung.error} onClose={() => act.setError(null)} />
-      {!ung.data && <Skeleton />}
-      {Array.from(ds.entries())
-        .sort((a, b) => a[1].due.localeCompare(b[1].due))
-        .map(([id, l]) => (
-          <label key={id} className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs border-b border-slate-100 py-1">
-            <b className="flex-1 whitespace-nowrap">{l.po_no}</b>
-            <span className="whitespace-nowrap text-slate-600">hạn {fmtDate(l.due)}</span>
-            <span className="whitespace-nowrap text-slate-600">tối đa {fmtNum(l.toiDa)}</span>
-            <input className={cn(inputCls, 'w-24')} inputMode="decimal" value={pb[id] || ''} onChange={(e) => setPb((s) => ({ ...s, [id]: e.target.value }))} />
-          </label>
-        ))}
+      <ErrorBox message={act.error} onClose={() => act.setError(null)} />
+      <BangGom d={d} h={h} qty={d.qty} />
     </Modal>
   );
 }
@@ -542,12 +568,19 @@ export function SuaGom({ x, d, onClose, onDone }: { x: Lsx; d: GomCt; onClose: (
   const [note, setNote] = useState(x.note || '');
   const [lyDo, setLyDo] = useState('');
   const act = useAction();
+  const { can } = useAuth();
+  const h = usePhanBoGom(d, x.plant);
+  const [ld, setLd] = useState({ vuot_ly_do: x.vuot_ly_do || '', vuot_ghi_chu: x.vuot_ghi_chu || '' });
   const q = soHopLe(qty) || 0;
   const doi = q !== d.qty || bd !== (x.start_date || '');
   const deNghi = x.duyet === 'PHAT_HANH' && doi && (d.vung === 'DONG_BANG' || q > Math.max(d.qty, d.phan_bo));
+  const suaPb = !deNghi && can('lsx.tao') && h.doi;
+  const canLyDo = !deNghi && d.src === 'PO' && q > h.tong;
+  const loiPb = !deNghi && (h.tong > q || h.vuot > 0);
   return (
     <Modal
       open
+      width="max-w-3xl"
       title={`Sửa kế hoạch ${x.code}`}
       onClose={onClose}
       footer={
@@ -558,13 +591,13 @@ export function SuaGom({ x, d, onClose, onDone }: { x: Lsx; d: GomCt; onClose: (
           <button
             type="button"
             className={btnPrimary}
-            disabled={act.busy || !(q > 0) || (deNghi && (!lyDo.trim() || d.de_nghi_cho))}
+            disabled={act.busy || !(q > 0) || loiPb || (deNghi && (!lyDo.trim() || d.de_nghi_cho)) || (canLyDo && (!ld.vuot_ly_do || !ld.vuot_ghi_chu.trim()))}
             onClick={() =>
               act
                 .run(() =>
                   deNghi
                     ? rpc('lsx_gom_de_nghi', { p_code: x.code, p: { qty: q, start_date: bd, reason: lyDo } })
-                    : rpc('lsx_ke_hoach_put', { p_code: x.code, p: { qty: q, start_date: bd, order_name: ten, note } })
+                    : rpc('lsx_ke_hoach_put', { p_code: x.code, p: { qty: q, start_date: bd, order_name: ten, note, ...(suaPb ? { lines: h.gui } : {}), ...(canLyDo ? ld : {}) } })
                 )
                 .then((ok) => ok && (onDone(), onClose()))
             }
@@ -575,9 +608,28 @@ export function SuaGom({ x, d, onClose, onDone }: { x: Lsx; d: GomCt; onClose: (
       }
     >
       <ErrorBox message={act.error} onClose={() => act.setError(null)} />
+      <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs border border-slate-200 rounded-lg px-3 py-2">
+        <div>
+          <dt className="text-slate-500">Nhà máy đầu mối</dt>
+          <dd className="font-semibold text-slate-800 break-words">{x.plant}</dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">Dòng sản phẩm</dt>
+          <dd className="font-semibold text-slate-800 break-words">{x.line}</dd>
+        </div>
+        <div className="basis-full sm:basis-0 sm:flex-1 min-w-0">
+          <dt className="text-slate-500">Khách hàng · Sản phẩm</dt>
+          <dd className="font-semibold text-slate-800 break-words">{d.customer} · {d.sp.code} · {d.sp.name}</dd>
+        </div>
+      </dl>
       <div className="flex items-center gap-2 text-xs text-slate-700">
-        <VungChip v={d.vung} /> {tenTuan(d.tuan)} · đã phân bổ cho PO {fmtNum(d.phan_bo)}
+        <VungChip v={d.vung} /> {tenTuan(d.tuan)}
       </div>
+      {!!h.lines.length && d.tuan > h.lines.filter((l) => h.pb[l.line_id]).map((l) => l.due).sort()[0] && (
+        <div role="alert" className="text-[11px] font-semibold text-rose-700">
+          Tuần sản xuất bắt đầu sau hạn giao sớm nhất trong lệnh.
+        </div>
+      )}
       <div className="grid sm:grid-cols-2 gap-2">
         <Field label="Số lượng LSX" required>
           <input className={inputCls} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
@@ -586,8 +638,28 @@ export function SuaGom({ x, d, onClose, onDone }: { x: Lsx; d: GomCt; onClose: (
           <input type="date" className={inputCls} value={bd} onChange={(e) => setBd(e.target.value)} />
         </Field>
       </div>
+      <BangGom d={d} h={h} qty={q} khoa={deNghi || !can('lsx.tao')} />
+      {canLyDo && (
+        <div className="grid sm:grid-cols-2 gap-2 bg-amber-50 border border-amber-300 rounded-lg p-2">
+          <div className="sm:col-span-2 text-xs font-bold text-slate-800">Làm dư {fmtNum(q - h.tong)} so với PO đã phân bổ.</div>
+          <Field label="Lý do" required>
+            <select className={inputCls} value={ld.vuot_ly_do} onChange={(e) => setLd({ ...ld, vuot_ly_do: e.target.value })}>
+              <option value="">Chọn…</option>
+              {Object.entries(LY_DO_VUOT).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Ghi chú" required>
+            <input className={inputCls} value={ld.vuot_ghi_chu} onChange={(e) => setLd({ ...ld, vuot_ghi_chu: e.target.value })} />
+          </Field>
+        </div>
+      )}
       {deNghi ? (
         <>
+          <div className="text-[11px] text-slate-600">Đang gửi đề nghị: phân bổ PO giữ nguyên, sửa sau khi được duyệt.</div>
           <div className="text-xs font-semibold text-rose-700">
             {d.de_nghi_cho ? 'Đang có đề nghị chờ duyệt, chưa gửi thêm được.' : 'Thay đổi này phải được TP kế hoạch duyệt.'}
           </div>

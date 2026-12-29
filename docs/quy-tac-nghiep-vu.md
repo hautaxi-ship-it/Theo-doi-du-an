@@ -590,11 +590,15 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 
 **Nhiều người cùng làm (0043):** mọi thao tác đổi số lượng hoặc trạng thái duyệt của LSX khóa các dòng hạng mục PO liên quan (theo thứ tự id) trước khi tính "đã lập", nên hai người cùng lập cho một hạng mục không thể cùng lọt qua kiểm tra vượt SL.
 
-## 13. LSX gom nhiều PO, dự báo sản lượng, chuyến cont (Mốc 5C, migration 0045–0047)
+## 13. LSX gom nhiều PO, dự báo sản lượng, chuyến cont (Mốc 5C, migration 0045–0048)
 
 ### 13.1. Sản phẩm
 - **Một mã sản phẩm = một mẫu = một BOM.** Mã trên hạng mục PO (không phân biệt hoa thường, bỏ khoảng trắng đầu cuối) trùng mã trong Danh mục sản phẩm thì mới gom được.
 - Quy cách đóng kiện: bộ/kiện, kiện/cont 20ft, kiện/cont 40ft.
+- **Dòng sản phẩm bắt buộc**, chỉ chọn trong 12 dòng (mục 2.2). Phần mềm không tạo mã dòng mới từ tên sản phẩm. Sản phẩm đã có LSX thì không đổi sang dòng khác.
+- **LSX chỉ chứa hạng mục / sản phẩm cùng dòng** (máy chủ chặn mọi đường ghi). Hạng mục PO có mã chưa khai trong danh mục thì chưa rõ dòng nên chọn được ở mọi dòng.
+- Form lập LSX theo thứ tự **Nhà máy đầu mối → Dòng sản phẩm → Khách hàng · Sản phẩm** (lọc theo dòng); chọn sản phẩm trước thì tự điền dòng.
+- **Bảng chọn PO / hạng mục** dùng chung ở mọi form lập và sửa LSX: Chọn | PO / Hạng mục | SL đơn hàng | Đã lập LSX (bấm xem LSX trước) | Lập LSX này | Còn lại (= SL ĐH − Đã lập − Lập LSX này; âm thì đỏ “vượt n”). Cuối bảng có dòng tổng **theo từng đơn vị tính** (ngoại lệ duy nhất được cộng nhiều dòng PO); lệnh gom / theo dự báo ghi thêm Phân bổ cho PO / Chưa phân bổ.
 
 ### 13.2. Dự báo / Hợp đồng khung
 - Một dự báo cho mỗi **khách × nhà máy đầu mối**; mỗi lần lưu là một **phiên bản** đầy đủ (sản phẩm × tháng), ghi ai, khi nào, lý do (bắt buộc từ v2). Số hợp đồng khung không bắt buộc; giá tham khảo chỉ người có quyền `po.gia` thấy.
@@ -605,7 +609,9 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - Một LSX gom nhiều dòng PO nếu **cùng khách hàng, cùng mã sản phẩm, cùng nhà máy đầu mối**; máy chủ kiểm tra. PO "chỉ đứng pháp nhân" không gom. LSX thường giữ quy tắc "một PO".
 - Khuyến nghị **1 LSX = 1 sản phẩm × 1 tuần**. Lệnh có **một số lượng chung và một BOM**; phân bổ cho dòng PO chỉ để chia thành phẩm. Số chưa phân bổ: "Chưa phân bổ" (lệnh theo dự báo) hoặc "Tồn thành phẩm chờ PO".
 - Hai nguồn: **Gom PO theo kỳ** (gợi ý PO có hạn giao trong 7 ngày sau tuần sản xuất + 2 ngày đóng kiện) và **Theo dự báo**. Cả hai đều phải duyệt như LSX thường. Gom PO mà số lượng lớn hơn tổng PO chọn thì bắt buộc lý do.
-- Cảnh báo, không chặn: hạn giao các PO cách nhau quá 14 ngày; số lượng vượt sản lượng 2 tuần theo dự báo.
+- Cảnh báo, không chặn: hạn giao các PO cách nhau quá 14 ngày; số lượng vượt sản lượng 2 tuần theo dự báo; **tuần sản xuất bắt đầu sau hạn giao sớm nhất trong lệnh** (lệnh thường: ngày bắt đầu sau hạn giao sớm nhất). Hai cảnh báo hạn giao do máy chủ tính (`lsx_canh_bao`) và hiện ở trang LSX.
+- Nhập “Lập LSX này” quá số còn lại của một dòng PO: phần vượt không phân bổ cho PO (thành làm dư / chưa phân bổ).
+- Đầu trang LSX gom ghi riêng “Tuần sản xuất” và “Hạn giao PO sớm nhất · muộn nhất”.
 - Hạn LSX = hạn giao sớm nhất; chưa có PO thì Chủ nhật của tuần. Đợt sản xuất: mỗi hạn giao một đợt, ghi phục vụ PO nào.
 
 ### 13.4. Mốc khóa kế hoạch

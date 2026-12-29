@@ -12,6 +12,7 @@ export interface DongPb {
   line_id: number;
   name: string;
   unit: string;
+  po_no?: string;
   po_qty: number;
   po_due: string;
   sl: SlDong;
@@ -22,8 +23,6 @@ export interface LyDo {
   vuot_ghi_chu: string;
 }
 
-const COT = 'sm:grid sm:grid-cols-[minmax(0,1fr)_3.5rem_4.5rem_5.5rem_4rem_8.5rem] sm:gap-2 sm:items-start';
-
 /** Hạng mục mà tổng lệnh L (kể cả lệnh đang lập) vượt SL đơn hàng */
 export const dongVuot = (ds: DongPb[], chon: ChonPb, kind: string) =>
   kind !== 'L'
@@ -33,73 +32,101 @@ export const dongVuot = (ds: DongPb[], chon: ChonPb, kind: string) =>
         .map((l) => ({ ...l, lap: soHopLe(chon[l.line_id].qty) || 0, tong: Number(l.sl.da) + (soHopLe(chon[l.line_id].qty) || 0) }))
         .filter((l) => l.lap > 0 && l.tong > Number(l.po_qty));
 
+/**
+ * Bảng chọn PO / hạng mục dùng chung cho mọi form lập và sửa LSX:
+ * Chọn | PO / Hạng mục | SL đơn hàng | Đã lập LSX | Lập LSX này | Còn lại (= SL ĐH − Đã lập − Lập LSX này).
+ * Dòng tổng cộng theo từng đơn vị tính.
+ */
 export function BangPhanBo({
   ds,
   chon,
   set,
   kind,
-  chonDuoc,
+  khoaChon,
+  coHan,
+  noiBat,
+  duoi,
 }: {
   ds: DongPb[];
   chon: ChonPb;
   set: (c: ChonPb) => void;
   kind: string;
-  /** có ô tick chọn hạng mục (form Tạo LSX) */
-  chonDuoc?: boolean;
+  /** không cho tick / bỏ hạng mục (sửa kế hoạch lệnh thường) hoặc khóa cả bảng */
+  khoaChon?: boolean | 'tat_ca';
+  /** có cột Hạn hoàn thành của từng hạng mục */
+  coHan?: boolean;
+  noiBat?: (lineId: number) => boolean;
+  /** dòng ghi thêm dưới tổng (lệnh theo dự báo: phân bổ / chưa phân bổ) */
+  duoi?: React.ReactNode;
 }) {
   const [mo, setMo] = useState<number | null>(null);
   const nhan = (t: string) => <span className="sm:hidden text-slate-500 mr-1">{t}:</span>;
+  const cot = cn(
+    'grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 items-start',
+    coHan ? 'sm:grid-cols-[2rem_minmax(0,1fr)_4.5rem_4rem_5.5rem_4.5rem_8.5rem]' : 'sm:grid-cols-[2rem_minmax(0,1fr)_5.5rem_5rem_7rem_6rem]'
+  );
+  const o = 'col-start-2 sm:col-start-auto';
+  const lapCua = (l: DongPb) => (chon[l.line_id] ? soHopLe(chon[l.line_id].qty) || 0 : 0);
+  const conCua = (l: DongPb) => Number(l.po_qty) - Number(l.sl.da) - (kind === 'L' ? lapCua(l) : 0);
+  const conLai = (v: number) => (v < -1e-9 ? `vượt ${fmtNum(-v, 2)}` : fmtNum(v, 2));
+  // tổng theo đơn vị tính (không cộng các đơn vị khác nhau với nhau)
+  const tong = Array.from(new Set(ds.map((l) => l.unit))).map((u) => {
+    const r = ds.filter((l) => l.unit === u);
+    const cong = (f: (l: DongPb) => number) => r.reduce((t, l) => t + f(l), 0);
+    return { u, dh: cong((l) => Number(l.po_qty)), da: cong((l) => Number(l.sl.da)), lap: cong(lapCua), con: cong(conCua) };
+  });
   return (
     <div className="border border-slate-200 rounded-lg text-xs">
-      <div className={cn('hidden px-3 py-1.5 bg-slate-50 border-b border-slate-200 rounded-t-lg text-[11px] font-bold text-slate-600', COT)}>
-        <span>Hạng mục</span>
-        <span className="text-right">SL ĐH</span>
+      <div className={cn(cot, 'hidden sm:grid px-3 py-1.5 bg-slate-50 border-b border-slate-200 rounded-t-lg text-[11px] font-bold text-slate-600')}>
+        <span>Chọn</span>
+        <span>PO / Hạng mục</span>
+        <span className="text-right">SL đơn hàng</span>
         <span className="text-right">Đã lập LSX</span>
         <span>Lập LSX này</span>
         <span className="text-right">Còn lại</span>
-        <span>Hạn hoàn thành</span>
+        {coHan && <span>Hạn hoàn thành</span>}
       </div>
       {ds.map((l) => {
-        const c = chon[l.line_id];
+        const k = chon[l.line_id];
         const da = Number(l.sl.da);
-        const con = Number(l.po_qty) - da - (c && kind === 'L' ? soHopLe(c.qty) || 0 : 0);
+        const con = conCua(l);
         const doi = (v: Partial<{ qty: string; due: string }>) => set({ ...chon, [l.line_id]: { ...chon[l.line_id], ...v } });
+        const ten = l.po_no && l.po_no !== l.name ? `${l.po_no} · ${l.name}` : l.name;
         return (
-          <div key={l.line_id} className={cn('px-3 py-2 border-b border-slate-100 last:border-0 space-y-1 sm:space-y-0', c && 'bg-blue-50')}>
-            <div className={COT}>
-              <label className="flex items-start gap-2 min-w-0">
-                {chonDuoc && (
-                  <input
-                    type="checkbox"
-                    className="mt-0.5"
-                    checked={!!c}
-                    onChange={(e) => {
-                      const n = { ...chon };
-                      const du = Math.max(0, Number(l.po_qty) - da);
-                      if (e.target.checked) n[l.line_id] = { qty: du ? String(du) : '', due: l.po_due };
-                      else delete n[l.line_id];
-                      set(n);
-                    }}
-                  />
-                )}
-                <span className="min-w-0">
-                  <b className="text-slate-800 break-words">{l.name}</b>
-                  <span className="block text-[11px] text-slate-600">
-                    {l.unit} · giao {fmtDate(l.po_due)}
-                  </span>
-                  {(Number(l.sl.mau) > 0 || Number(l.sl.lai) > 0) && (
-                    <span className="block text-[11px] text-slate-600">
-                      Mẫu: {fmtNum(l.sl.mau, 2)} · Làm lại: {fmtNum(l.sl.lai, 2)}
-                    </span>
-                  )}
-                  {da >= Number(l.po_qty) && <span className="inline-block text-[11px] font-semibold text-amber-800 bg-amber-100 rounded px-1.5">Đã lập đủ</span>}
+          <div key={l.line_id} className={cn('px-3 py-2 border-b border-slate-100', k ? 'bg-blue-50' : noiBat?.(l.line_id) && 'bg-blue-50/50')}>
+            <div className={cot}>
+              <input
+                type="checkbox"
+                className="mt-0.5 justify-self-start"
+                aria-label={`Chọn ${ten}`}
+                checked={!!k}
+                disabled={!!khoaChon}
+                title={khoaChon ? 'Không bỏ / thêm hạng mục ở đây' : undefined}
+                onChange={(e) => {
+                  const n = { ...chon };
+                  const du = Math.max(0, Number(l.po_qty) - da);
+                  if (e.target.checked) n[l.line_id] = { qty: du ? String(du) : '', due: l.po_due };
+                  else delete n[l.line_id];
+                  set(n);
+                }}
+              />
+              <span className="min-w-0">
+                <b className="text-slate-800 break-words">{ten}</b>
+                <span className="block text-[11px] text-slate-600">
+                  {l.unit} · giao {fmtDate(l.po_due)}
                 </span>
-              </label>
-              <div className="sm:text-right whitespace-nowrap">
-                {nhan('SL ĐH')}
+                {(Number(l.sl.mau) > 0 || Number(l.sl.lai) > 0) && (
+                  <span className="block text-[11px] text-slate-600">
+                    Mẫu: {fmtNum(l.sl.mau, 2)} · Làm lại: {fmtNum(l.sl.lai, 2)}
+                  </span>
+                )}
+                {da >= Number(l.po_qty) && <span className="inline-block text-[11px] font-semibold text-amber-800 bg-amber-100 rounded px-1.5">Đã lập đủ</span>}
+              </span>
+              <div className={cn(o, 'sm:text-right whitespace-nowrap')}>
+                {nhan('SL đơn hàng')}
                 {fmtNum(l.po_qty, 2)}
               </div>
-              <div className="sm:text-right whitespace-nowrap">
+              <div className={cn(o, 'sm:text-right whitespace-nowrap')}>
                 {nhan('Đã lập LSX')}
                 {l.sl.ds.length ? (
                   <button type="button" className="font-semibold text-blue-700 underline" aria-expanded={mo === l.line_id} title="Xem các LSX trước" onClick={() => setMo(mo === l.line_id ? null : l.line_id)}>
@@ -109,21 +136,23 @@ export function BangPhanBo({
                   fmtNum(da, 2)
                 )}
               </div>
-              <div>
+              <div className={o}>
                 {nhan('Lập LSX này')}
-                {c ? (
-                  <input className={cn(inputCls, '!py-1')} inputMode="decimal" aria-label={`Lập LSX này: ${l.name}`} value={c.qty} onChange={(e) => doi({ qty: e.target.value })} />
+                {k ? (
+                  <input className={cn(inputCls, '!py-1')} inputMode="decimal" disabled={khoaChon === 'tat_ca'} aria-label={`Lập LSX này: ${ten}`} value={k.qty} onChange={(e) => doi({ qty: e.target.value })} />
                 ) : (
                   <span className="text-slate-500">—</span>
                 )}
               </div>
-              <div className={cn('sm:text-right whitespace-nowrap font-semibold', con < 0 ? 'text-rose-700' : 'text-slate-700')}>
+              <div className={cn(o, 'sm:text-right whitespace-nowrap font-semibold', con < -1e-9 ? 'text-rose-700' : 'text-slate-700')}>
                 {nhan('Còn lại')}
-                {fmtNum(con, 2)}
+                {conLai(con)}
               </div>
-              <div>
-                {c ? <input type="date" className={cn(inputCls, '!py-1')} aria-label={`Hạn ${l.name}`} value={c.due} onChange={(e) => doi({ due: e.target.value })} /> : null}
-              </div>
+              {coHan && (
+                <div className={o}>
+                  {k ? <input type="date" className={cn(inputCls, '!py-1')} aria-label={`Hạn ${ten}`} value={k.due} onChange={(e) => doi({ due: e.target.value })} /> : null}
+                </div>
+              )}
             </div>
             {mo === l.line_id && (
               <ul className="mt-1 border-l-2 border-blue-300 pl-2 space-y-0.5 text-[11px] text-slate-700">
@@ -144,6 +173,32 @@ export function BangPhanBo({
           </div>
         );
       })}
+      {tong.map((t) => (
+        <div key={t.u} className={cn(cot, 'px-3 py-2 border-t border-slate-200 bg-slate-50 font-bold text-slate-800')}>
+          <span />
+          <span>
+            Tổng{tong.length > 1 ? ` (${t.u})` : ''} · {ds.filter((l) => l.unit === t.u).length} dòng
+          </span>
+          <div className={cn(o, 'sm:text-right whitespace-nowrap')}>
+            {nhan('SL đơn hàng')}
+            {fmtNum(t.dh, 2)}
+          </div>
+          <div className={cn(o, 'sm:text-right whitespace-nowrap')}>
+            {nhan('Đã lập LSX')}
+            {fmtNum(t.da, 2)}
+          </div>
+          <div className={cn(o, 'whitespace-nowrap')}>
+            {nhan('Lập LSX này')}
+            {fmtNum(t.lap, 2)}
+          </div>
+          <div className={cn(o, 'sm:text-right whitespace-nowrap', t.con < -1e-9 && 'text-rose-700')}>
+            {nhan('Còn lại')}
+            {conLai(t.con)}
+          </div>
+          {coHan && <span className="hidden sm:block" />}
+        </div>
+      ))}
+      {duoi && <div className="px-3 py-2 border-t border-slate-200 text-slate-700">{duoi}</div>}
     </div>
   );
 }

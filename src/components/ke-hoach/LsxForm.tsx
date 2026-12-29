@@ -21,7 +21,7 @@ interface PoChon {
   project: string | null;
   chi_phap_nhan: boolean;
   customer: string;
-  lines: { id: number; name: string; code: string | null; qty: number; unit: string; due: string; sl: SlDong }[] | null;
+  lines: { id: number; name: string; code: string | null; qty: number; unit: string; due: string; sl: SlDong; line: string | null; sp_name: string | null }[] | null;
 }
 export interface KqTao {
   code?: string;
@@ -36,6 +36,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
   const [src, setSrc] = useState<'PO' | 'PHIEU' | 'BLD'>('PO');
   const [plant, setPlant] = useState<string>(pv.nm || pv.duoc[0] || '');
   const [line, setLine] = useState('');
+  const [khsp, setKhsp] = useState(''); // lọc theo "khách hàng · sản phẩm"
   const [kind, setKind] = useState<'L' | 'M'>('L');
   const [ten, setTen] = useState('');
   const [note, setNote] = useState('');
@@ -89,7 +90,27 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
   }, [dm, line, plant]);
 
   const poDang = dsPo?.find((x) => x.id === po) || null;
-  const dongPo = useMemo(() => (src === 'PO' ? (poDang?.lines || []).filter((l) => chon[l.id] !== undefined) : []), [src, poDang, chon]);
+  // hạng mục chưa có mã trong danh mục sản phẩm thì chưa rõ dòng: cho chọn ở mọi dòng (máy chủ chặn khi khác dòng)
+  const hopDong = (l: { line: string | null }) => !line || !l.line || l.line === line;
+  const spDs = useMemo(() => {
+    const m = new Map<string, { nhan: string; line: string }>();
+    dsPo?.forEach((p) => p.lines?.forEach((l) => l.line && l.code && m.set(`${p.customer}|${l.code.trim().toUpperCase()}`, { nhan: `${p.customer} · ${l.code.trim().toUpperCase()} · ${l.sp_name}`, line: l.line })));
+    return Array.from(m.entries()).sort((a, b) => a[1].nhan.localeCompare(b[1].nhan, 'vi'));
+  }, [dsPo]);
+  const coSp = (p: PoChon, k: string) => p.lines?.some((l) => `${p.customer}|${(l.code || '').trim().toUpperCase()}` === k);
+  const dsPoLoc = dsPo?.filter((p) => p.lines?.some(hopDong) && (!khsp || coSp(p, khsp)));
+  const dongThay = (poDang?.lines || []).filter(hopDong);
+  const dongPo = src === 'PO' ? dongThay.filter((l) => chon[l.id] !== undefined) : [];
+  const dongTuChon = dongPo.find((l) => l.line)?.line || '';
+  useEffect(() => {
+    if (!line && dongTuChon) setLine(dongTuChon); // chọn sản phẩm trước thì tự điền dòng
+  }, [line, dongTuChon]);
+  const doiDong = (v: string) => {
+    setLine(v);
+    if (khsp && spDs.find(([k]) => k === khsp)?.[1].line !== v) setKhsp('');
+    if (v && poDang && !poDang.lines?.some((l) => !l.line || l.line === v)) setPo('');
+    if (v) setChon((c) => Object.fromEntries(Object.entries(c).filter(([id]) => poDang?.lines?.some((l) => l.id === Number(id) && (!l.line || l.line === v)))));
+  };
   const hm = dongPo.map((l) => ({ line_id: l.id, name: l.name, unit: l.unit, qty: soHopLe(chon[l.id].qty) || 0 }));
   const hanSom = dongPo.map((l) => chon[l.id].due).filter(Boolean).sort()[0] || ''; // hạn LSX = hạn sớm nhất
   const nay = new Date().toLocaleDateString('en-CA');
@@ -97,11 +118,16 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
   const hanGiao = dongPo.map((l) => l.due).sort();
   const cachNgay = hanGiao.length > 1 ? Math.round((Date.parse(hanGiao[hanGiao.length - 1]) - Date.parse(hanGiao[0])) / 86400000) : 0;
   const quaHan = dongPo.filter((l) => l.due < nay);
-  const canhBaoHan = (cachNgay > lech || quaHan.length > 0) && (
+  const canhBaoHan = (cachNgay > lech || quaHan.length > 0 || (!!hanGiao[0] && bd > hanGiao[0])) && (
     <div role="alert" className="text-[11px] text-slate-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 space-y-0.5">
       {cachNgay > lech && (
         <div>
           Hạn giao các hạng mục cách nhau {cachNgay} ngày (quá {lech} ngày): nên tách thành nhiều LSX.
+        </div>
+      )}
+      {!!hanGiao[0] && bd > hanGiao[0] && (
+        <div className="font-semibold text-rose-700">
+          Ngày bắt đầu sản xuất {fmtDate(bd)} sau hạn giao sớm nhất trong lệnh ({fmtDate(hanGiao[0])}).
         </div>
       )}
       {quaHan.map((l) => (
@@ -112,7 +138,8 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
     </div>
   );
 
-  const dsPb: DongPb[] = (poDang?.lines || []).map((l) => ({ line_id: l.id, name: l.name, unit: l.unit, po_qty: l.qty, po_due: l.due, sl: l.sl }));
+  const dsPb: DongPb[] = dongThay.map((l) => ({ line_id: l.id, name: l.name, unit: l.unit, po_no: poDang?.po_no, po_qty: l.qty, po_due: l.due, sl: l.sl }));
+
   const vuot = src === 'PO' ? dongVuot(dsPb, chon, kind) : [];
   // tên đơn hàng tự điền theo hạng mục
   const tenGoiY = dongPo.length > 3 ? `${dongPo.slice(0, 3).map((l) => l.name).join(', ')} và ${dongPo.length - 3} hạng mục khác` : dongPo.map((l) => l.name).join(', ');
@@ -264,7 +291,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
 
       {buoc === 1 && (
         <>
-          <div className="grid sm:grid-cols-3 gap-2">
+          <div className={cn('grid gap-2', src === 'PO' ? 'sm:grid-cols-2' : 'sm:grid-cols-3')}>
             <Field label="Nhà máy đầu mối" required>
               <select
                 className={inputCls}
@@ -272,6 +299,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
                 onChange={(e) => {
                   setPlant(e.target.value);
                   setPo('');
+                  setKhsp('');
                   setChon({});
                 }}
               >
@@ -281,13 +309,40 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
               </select>
             </Field>
             <Field label="Dòng sản phẩm" required>
-              <select className={inputCls} value={line} onChange={(e) => setLine(e.target.value)}>
+              <select className={inputCls} value={line} onChange={(e) => doiDong(e.target.value)}>
                 <option value="">Chọn…</option>
                 {DONG_SP.map((p) => (
                   <option key={p}>{p}</option>
                 ))}
               </select>
             </Field>
+            {src === 'PO' && (
+              <Field label="Khách hàng · Sản phẩm" hint="Lọc PO theo sản phẩm; chọn trước thì tự điền dòng">
+                <select
+                  className={inputCls}
+                  value={khsp}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setKhsp(v);
+                    const sp = spDs.find(([k]) => k === v)?.[1];
+                    if (sp) doiDong(sp.line);
+                    if (v && poDang && !coSp(poDang, v)) {
+                      setPo('');
+                      setChon({});
+                    }
+                  }}
+                >
+                  <option value="">Tất cả</option>
+                  {spDs
+                    .filter(([, x]) => !line || x.line === line)
+                    .map(([k, x]) => (
+                      <option key={k} value={k}>
+                        {x.nhan}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+            )}
             <Field label="Loại lệnh" required>
               <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as 'L' | 'M')}>
                 <option value="L">{LOAI.L}</option>
@@ -309,7 +364,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
 
           {src === 'PO' && (
             <>
-              <Field label="PO khách hàng" required hint={dsPo === null ? 'Đang tải danh sách PO…' : !dsPo.length ? 'Không có PO nào chọn được cho nhà máy này' : undefined}>
+              <Field label="PO khách hàng" required hint={dsPo === null ? 'Đang tải danh sách PO…' : !dsPoLoc?.length ? 'Không có PO nào chọn được theo nhà máy / dòng / sản phẩm này' : undefined}>
                 <select
                   className={inputCls}
                   value={po}
@@ -319,7 +374,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
                   }}
                 >
                   <option value="">Chọn PO…</option>
-                  {dsPo?.map((x) => (
+                  {dsPoLoc?.map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.po_no} · {x.customer} · {x.plant}
                       {x.chi_phap_nhan ? ' (chỉ đứng pháp nhân)' : ''}
@@ -332,7 +387,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
                   <NhanPhapNhan /> LSX mang mã {plant}, hiện nhãn <StatusChip tone="cam">Chờ IO từ {poDang.plant}</StatusChip>
                 </div>
               )}
-              {poDang && <BangPhanBo ds={dsPb} chon={chon} set={setChon} kind={kind} chonDuoc />}
+              {poDang && <BangPhanBo ds={dsPb} chon={chon} set={setChon} kind={kind} coHan />}
               {poDang && kind !== 'L' && <div className="text-[11px] text-slate-600">Lệnh mẫu không trừ vào SL đơn hàng.</div>}
               <HopVuot ds={vuot} lyDo={lyDo} set={setLyDo} canLyDo />
               {canhBaoHan}

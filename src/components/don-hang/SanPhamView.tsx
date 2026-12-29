@@ -6,6 +6,7 @@ import { Col, DataTable, PageHeader, StatusChip } from '@/components/chung';
 import { ErrorBox, Field, Modal, btnPrimary, btnSecondary, fmtNum, inputCls } from '@/components/common/ui';
 import { useAction, useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
+import { DONG_SP } from '@/components/ke-hoach/common';
 import type { SanPham } from './DuBaoView';
 
 interface Ds {
@@ -17,7 +18,7 @@ const O: [keyof SanPham, string, boolean?][] = [
   ['code', 'Mã sản phẩm', true],
   ['name', 'Tên sản phẩm', true],
   ['unit', 'ĐVT'],
-  ['line', 'Dòng sản phẩm (4 ký tự)'],
+  ['line', 'Dòng sản phẩm', true],
   ['bo_kien', 'Bộ / kiện'],
   ['kien_20', 'Kiện / cont 20ft'],
   ['kien_40', 'Kiện / cont 40ft'],
@@ -73,7 +74,7 @@ export function SanPhamView() {
               <button type="button" className={btnSecondary} onClick={() => setSua(null)}>
                 Bỏ qua
               </button>
-              <button type="button" className={btnPrimary} disabled={act.busy || !sua.code || !sua.name} onClick={() => act.run(() => rpc('sp_save', { p: sua })).then((ok) => void (ok && (setSua(null), reload())))}>
+              <button type="button" className={btnPrimary} disabled={act.busy || !sua.code || !sua.name || !sua.line} onClick={() => act.run(() => rpc('sp_save', { p: sua })).then((ok) => void (ok && (setSua(null), reload())))}>
                 Lưu
               </button>
             </>
@@ -83,7 +84,16 @@ export function SanPhamView() {
           <div className="grid sm:grid-cols-2 gap-2">
             {O.map(([k, l, b]) => (
               <Field key={k} label={l} required={b}>
-                <input className={inputCls} value={String(sua[k] ?? '')} onChange={(e) => setSua({ ...sua, [k]: e.target.value })} />
+                {k === 'line' ? (
+                  <select className={inputCls} value={sua.line || ''} onChange={(e) => setSua({ ...sua, line: e.target.value })}>
+                    <option value="">Chọn…</option>
+                    {DONG_SP.map((p) => (
+                      <option key={p}>{p}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input className={inputCls} value={String(sua[k] ?? '')} onChange={(e) => setSua({ ...sua, [k]: e.target.value })} />
+                )}
               </Field>
             ))}
           </div>

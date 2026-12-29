@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { CanhBao, DN, DN_TT, HangMuc, HopLyDo, LOAI, LoaiDn, Lsx, DeNghi, NGUON, TtChip, slLsx, NhanVuot, SlDong, lyDoVuot, chuVuot } from './common';
 import { BangPhanBo, DongPb, HopVuot, LyDo, dongVuot } from './PhanBo';
 import { DotNhap, DotSua, dotGui } from './DotSua';
-import { DaiKhoa, GomCt, PoTrongLenh, SuaGom } from './gom';
+import { DaiKhoa, GomCt, PoTrongLenh, SuaGom, congNgay } from './gom';
 
 type Line = HangMuc & { po_no: string; sl: SlDong };
 interface Dot {
@@ -72,8 +72,10 @@ export function LsxPage({ code }: { code: string }) {
   const act = useAction();
   const x = data?.lsx;
   const gom = useRpc<GomCt>(x?.gom ? 'lsx_gom_chi_tiet' : null, { p_code: code });
+  const canhBaoMay = useRpc<string[]>('lsx_canh_bao', { p_code: code });
   const taiLai = async () => {
     await reload();
+    await canhBaoMay.reload();
     if (x?.gom) await gom.reload();
   };
 
@@ -170,9 +172,34 @@ export function LsxPage({ code }: { code: string }) {
           {x.cho_io && <StatusChip tone="cam">Chờ IO từ {x.cho_io}</StatusChip>}
           {x.sx_truoc && x.duyet !== 'PHAT_HANH' && <StatusChip tone="xanh">Cho sản xuất trước</StatusChip>}
           <span className="text-xs text-slate-600">
-            {LOAI[x.kind]} · SL {slLsx(x)} · {fmtDate(x.start_date)} – {fmtDate(x.due_date)}
+            {LOAI[x.kind]} · SL {slLsx(x)}
+            {!x.gom && ` · ${fmtDate(x.start_date)} – ${fmtDate(x.due_date)}`}
           </span>
         </div>
+        {x.gom && gom.data && (
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-700 mb-3">
+            <span>
+              Tuần sản xuất{' '}
+              <b className="whitespace-nowrap">
+                {fmtDate(gom.data.tuan)} – {fmtDate(congNgay(gom.data.tuan, 6))}
+              </b>
+            </span>
+            {gom.data.lines.length ? (
+              <span>
+                Hạn giao PO sớm nhất <b>{fmtDate(gom.data.lines.map((l) => l.due).sort()[0])}</b> · muộn nhất <b>{fmtDate(gom.data.lines.map((l) => l.due).sort().slice(-1)[0])}</b>
+              </span>
+            ) : (
+              <span>Chưa gắn PO nào (chưa có hạn giao)</span>
+            )}
+          </div>
+        )}
+        {!!canhBaoMay.data?.length && (
+          <div role="alert" className="mb-3 text-xs font-semibold text-slate-800 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2 space-y-0.5">
+            {canhBaoMay.data.map((w) => (
+              <div key={w}>{w}</div>
+            ))}
+          </div>
+        )}
         <ApprovalStepper steps={buoc(x)} />
         {x.gom && gom.data && <DaiKhoa d={gom.data} />}
         {x.gom && x.vuot_ly_do && <div className="mt-2 text-xs text-slate-800">Làm dư so với PO — {lyDoVuot(x)}</div>}
@@ -613,7 +640,7 @@ function SuaKeHoach({ d, onClose, onDone }: { d: ChiTiet; onClose: () => void; o
   );
   const act = useAction();
   const [lyDo, setLyDo] = useState<LyDo>({ vuot_ly_do: x.vuot_ly_do || '', vuot_ghi_chu: x.vuot_ghi_chu || '' });
-  const dsPb: DongPb[] = d.lines.map((l) => ({ line_id: l.line_id, name: l.name, unit: l.unit, po_qty: l.po_qty, po_due: l.po_due, sl: l.sl }));
+  const dsPb: DongPb[] = d.lines.map((l) => ({ line_id: l.line_id, name: l.name, unit: l.unit, po_no: l.po_no, po_qty: l.po_qty, po_due: l.po_due, sl: l.sl }));
   const vuot = dongVuot(dsPb, sl, x.kind);
   const tang = (id: number) => (Number(sl[id].qty.replace(',', '.')) || 0) > Number(d.lines.find((l) => l.line_id === id)!.qty);
   // cần lý do khi lệnh này là lệnh vượt: tăng SL vào phần vượt, hoặc đang mang cờ vượt
@@ -624,7 +651,7 @@ function SuaKeHoach({ d, onClose, onDone }: { d: ChiTiet; onClose: () => void; o
   return (
     <Modal
       open
-      width={theoHm ? 'max-w-3xl' : 'max-w-xl'}
+      width={theoHm ? 'max-w-4xl' : 'max-w-xl'}
       title={`Sửa kế hoạch ${x.code}`}
       onClose={onClose}
       footer={
@@ -666,9 +693,15 @@ function SuaKeHoach({ d, onClose, onDone }: { d: ChiTiet; onClose: () => void; o
       }
     >
       <ErrorBox message={act.error} onClose={() => act.setError(null)} />
+      <DauLsx x={x} />
+      {theoHm && bd && bd > d.lines.map((l) => l.po_due).sort()[0] && (
+        <div role="alert" className="text-[11px] font-semibold text-rose-700">
+          Ngày bắt đầu sản xuất {fmtDate(bd)} sau hạn giao sớm nhất trong lệnh ({fmtDate(d.lines.map((l) => l.po_due).sort()[0])}).
+        </div>
+      )}
       {theoHm ? (
         <>
-          <BangPhanBo ds={dsPb} chon={sl} set={setSl} kind={x.kind} />
+          <BangPhanBo ds={dsPb} chon={sl} set={setSl} kind={x.kind} khoaChon coHan />
           {!nhap && <div className="text-[11px] text-slate-600">Đã phát hành: SL chỉ được tăng; giảm phải đi qua Dừng / hủy LSX.</div>}
           <HopVuot ds={vuot} lyDo={lyDo} set={setLyDo} canLyDo={canLyDo} />
           {duyetLai && <div className="text-[11px] font-semibold text-rose-700">Lưu sẽ đưa LSX về Chờ duyệt: xưởng tạm không quét được, trừ khi TP kế hoạch cho phép sản xuất trước.</div>}
@@ -707,20 +740,40 @@ function SuaKeHoach({ d, onClose, onDone }: { d: ChiTiet; onClose: () => void; o
   );
 }
 
+/** Đầu form sửa: nhà máy đầu mối → dòng sản phẩm → khách hàng · sản phẩm (đã nằm trong mã, không đổi được) */
+function DauLsx({ x }: { x: Lsx }) {
+  const sp = x.gom ? x.sp_code : x.hm.map((h) => h.code || h.name).join(', ');
+  return (
+    <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs border border-slate-200 rounded-lg px-3 py-2">
+        <div>
+          <dt className="text-slate-500">Nhà máy đầu mối</dt>
+          <dd className="font-semibold text-slate-800 break-words">{x.plant}</dd>
+        </div>
+        <div>
+          <dt className="text-slate-500">Dòng sản phẩm</dt>
+          <dd className="font-semibold text-slate-800 break-words">{x.line}</dd>
+        </div>
+        <div className="basis-full sm:basis-0 sm:flex-1 min-w-0">
+          <dt className="text-slate-500">Khách hàng · Sản phẩm</dt>
+          <dd className="font-semibold text-slate-800 break-words">{[x.customer, sp].filter(Boolean).join(' · ') || '—'}</dd>
+        </div>
+      </dl>
+  );
+}
+
 function ChuyenL({ d, onClose, onDone }: { d: ChiTiet; onClose: () => void; onDone: (code: string) => void }) {
   const [qty, setQty] = useState('');
   const [han, setHan] = useState('');
-  const [sl, setSl] = useState<Record<number, string>>({});
+  const [sl, setSl] = useState<Record<number, { qty: string; due: string }>>({});
   const act = useAction();
   const [lyDo, setLyDo] = useState<LyDo>({ vuot_ly_do: '', vuot_ghi_chu: '' });
-  const vuot = dongVuot(
-    d.lines.map((l) => ({ line_id: l.line_id, name: l.name, unit: l.unit, po_qty: l.po_qty, po_due: l.po_due, sl: l.sl })),
-    Object.fromEntries(Object.entries(sl).map(([id, qty]) => [id, { qty, due: '' }])),
-    'L'
-  );
+  const dsPb: DongPb[] = d.lines.map((l) => ({ line_id: l.line_id, name: l.name, unit: l.unit, po_no: l.po_no, po_qty: l.po_qty, po_due: l.po_due, sl: l.sl }));
+  const vuot = dongVuot(dsPb, sl, 'L');
+  const so = (v: string) => Number(v.replace(',', '.')) || 0;
   return (
     <Modal
       open
+      width={d.lines.length ? 'max-w-3xl' : undefined}
       title={`Chuyển ${d.lsx.code} thành lệnh L`}
       onClose={onClose}
       footer={
@@ -731,12 +784,12 @@ function ChuyenL({ d, onClose, onDone }: { d: ChiTiet; onClose: () => void; onDo
           <button
             type="button"
             className={btnPrimary}
-            disabled={act.busy || !han || (vuot.length > 0 && (!lyDo.vuot_ly_do || !lyDo.vuot_ghi_chu.trim())) || (d.lines.length ? !Object.values(sl).some((v) => Number(v) > 0) : !qty)}
+            disabled={act.busy || !han || (vuot.length > 0 && (!lyDo.vuot_ly_do || !lyDo.vuot_ghi_chu.trim())) || (d.lines.length ? !Object.values(sl).some((v) => so(v.qty) > 0) : !qty)}
             onClick={() =>
               act.run(async () => {
                 const lines = Object.entries(sl)
-                  .filter(([, v]) => Number(v) > 0)
-                  .map(([id, v]) => ({ line_id: Number(id), qty: Number(v) }));
+                  .filter(([, v]) => so(v.qty) > 0)
+                  .map(([id, v]) => ({ line_id: Number(id), qty: so(v.qty) }));
                 const r = await rpc<{ code: string }>('lsx_chuyen_l', { p_code: d.lsx.code, p: { ...(d.lines.length ? {} : { qty }), due_date: han, lines, ...(vuot.length ? lyDo : {}) } });
                 onDone(r.code);
               })
@@ -748,6 +801,7 @@ function ChuyenL({ d, onClose, onDone }: { d: ChiTiet; onClose: () => void; onDo
       }
     >
       <ErrorBox message={act.error} onClose={() => act.setError(null)} />
+      <DauLsx x={d.lsx} />
       <div className="text-xs text-slate-600">Cấp mã mới, chép chi tiết / công đoạn, ghi liên kết về lệnh mẫu. Lệnh L vẫn phải trình duyệt.</div>
       <div className="grid sm:grid-cols-2 gap-2">
         {!d.lines.length && (
@@ -759,11 +813,7 @@ function ChuyenL({ d, onClose, onDone }: { d: ChiTiet; onClose: () => void; onDo
           <input type="date" className={inputCls} value={han} onChange={(e) => setHan(e.target.value)} />
         </Field>
       </div>
-      {d.lines.map((l) => (
-        <Field key={l.line_id} label={`Phân bổ cho “${l.name}” (PO ${fmtNum(l.po_qty, 2)} ${l.unit})`}>
-          <input className={inputCls} inputMode="decimal" value={sl[l.line_id] || ''} onChange={(e) => setSl((s) => ({ ...s, [l.line_id]: e.target.value }))} />
-        </Field>
-      ))}
+      {d.lines.length > 0 && <BangPhanBo ds={dsPb} chon={sl} set={setSl} kind="L" />}
       <HopVuot ds={vuot} lyDo={lyDo} set={setLyDo} canLyDo />
     </Modal>
   );

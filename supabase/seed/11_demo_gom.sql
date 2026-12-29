@@ -1,7 +1,8 @@
 -- =====================================================================
--- seed/11_demo_gom.sql · DỮ LIỆU DEMO Mốc 5C — CHỈ chạy trên Supabase thử nghiệm. Chạy SAU 0047.
+-- seed/11_demo_gom.sql · DỮ LIỆU DEMO Mốc 5C — CHỈ chạy trên Supabase thử nghiệm. Chạy SAU 0048.
 --  · 1 khách xuất khẩu, 3 mẫu sản phẩm (3 BOM), dự báo 3 tháng (v1 rồi v2), 30 PO nhỏ
---  · 4 LSX tuần: tuần này (đóng băng, đã xong), tuần sau, tuần sau nữa (đang làm), 1 lệnh theo dự báo (nháp, vùng Dự kiến)
+--  · 4 LSX tuần (dòng LKPT): 2 lệnh tuần này (đóng băng: một đã xong, một đang làm), 1 lệnh tuần sau, 1 lệnh theo dự báo (nháp, Dự kiến)
+--    Lệnh nào cũng chỉ gom PO có hạn giao từ tuần sản xuất trở đi.
 --  · 3 chuyến cont: 1 đã xuất, 1 đủ hàng, 1 chưa đầy
 -- Chạy lại an toàn (đã có thì bỏ qua). Xóa: seed/xoa_demo.sql
 -- =====================================================================
@@ -9,9 +10,27 @@ begin;
 
 do $$
 declare a uuid; td date := public.v8_today(); t0 date := public.tuan_dau(public.v8_today()); kh bigint; node bigint; i int; sp text; q int; han date;
-  m date := date_trunc('month', public.v8_today())::date; r jsonb; c0 text; c1 text; c2 text; cf text; c text; h1 bigint; h2 bigint; x record; lines jsonb; tong numeric; z record;
+  m date := date_trunc('month', public.v8_today())::date; r jsonb; tw date; c0 text; c1 text; c2 text; cf text; c text; h1 bigint; h2 bigint; x record; lines jsonb; tong numeric; z record;
 begin
-  if not exists (select 1 from public.app_migrations v where v.version = '0047') then raise exception 'Chạy migrations đến 0047 trước'; end if;
+  if not exists (select 1 from public.app_migrations v where v.version = '0048') then raise exception 'Chạy migrations đến 0048 trước'; end if;
+  -- demo bản cũ (mã LSX mang dòng tự đặt CCTR / CSXT / GDLO): xóa đúng phần demo 5C rồi nạp lại
+  select id into kh from public.customer where code = 'DEMO-KH-XK' and is_demo;
+  if found and exists (select 1 from public.lsx_plan where customer_id = kh and line in ('CCTR', 'CSXT', 'GDLO')) then
+    delete from public.chuyen where customer_id = kh;
+    delete from public.bb_scan where pid in (select p.id from public.progress p join public.items i on i.id = p.item_id join public.lsx_plan y on y.code = i.lsx where y.customer_id = kh);
+    delete from public.handover where item_id in (select i.id from public.items i join public.lsx_plan y on y.code = i.lsx where y.customer_id = kh);
+    delete from public.items where lsx in (select code from public.lsx_plan where customer_id = kh);
+    delete from public.lsx_summary where lsx in (select code from public.lsx_plan where customer_id = kh);
+    delete from public.lsx_po_line where lsx_code in (select code from public.lsx_plan where customer_id = kh);
+    delete from public.lsx_plan where customer_id = kh;
+    delete from public.du_bao where customer_id = kh;
+    delete from public.dh_log where (ent = 'po' and ent_id in (select id from public.po where customer_id = kh))
+       or (ent = 'bb' and ent_id in (select b.id from public.bb_note b join public.po o on o.id = b.po_id where o.customer_id = kh)) or (ent = 'kh_cus' and ent_id = kh);
+    delete from public.bb_note where po_id in (select id from public.po where customer_id = kh);
+    delete from public.po where customer_id = kh;
+    delete from public.customer where id = kh;
+    raise notice 'Đã xóa demo 5C cũ';
+  end if;
   if exists (select 1 from public.customer where code = 'DEMO-KH-XK') then raise notice 'Demo 5C đã có — bỏ qua'; return; end if;
   select id into a from public.profiles where role = 'admin' and not locked and not must_change_pw and email not like '9999%' order by email limit 1;
   if a is null then raise exception 'Cần một quản trị viên đang hoạt động'; end if;
@@ -20,9 +39,10 @@ begin
   select id into node from public.customer_node where name ilike '%Mỹ%' order by id limit 1;
   insert into public.customer (node_id, code, name, is_demo) values (coalesce(node, (select min(id) from public.customer_node)), 'DEMO-KH-XK', 'Northwind Trailer Parts (demo xuất khẩu)', true) returning id into kh;
   insert into public.san_pham (code, name, unit, line, bo_kien, kien_20, kien_40, is_demo) values
-    ('DEMO-SP-A', 'Chân chống trailer 2 tấc', 'bộ', 'CCTR', 10, 45, 100, true),
-    ('DEMO-SP-B', 'Cảng sau xe tải', 'bộ', 'CSXT', 20, 24, 50, true),
-    ('DEMO-SP-C', 'Giá đỡ lốp dự phòng', 'bộ', 'GDLO', 5, 90, 200, true);
+    ('DEMO-SP-A', 'Chân chống trailer 2 tấc', 'bộ', 'LKPT', 10, 45, 100, true),
+    ('DEMO-SP-B', 'Cảng sau xe tải', 'bộ', 'LKPT', 20, 24, 50, true),
+    ('DEMO-SP-C', 'Giá đỡ lốp dự phòng', 'bộ', 'LKPT', 5, 90, 200, true)
+  on conflict (code) do update set line = excluded.line, is_demo = true;
 
   -- dự báo 3 tháng, v1 rồi v2 (khách tăng mẫu A, giảm mẫu C tháng sau)
   lines := '[]'::jsonb;
@@ -46,18 +66,19 @@ begin
       'lines', jsonb_build_array(jsonb_build_object('name', (select name from public.san_pham where code = sp), 'code', sp, 'qty', q, 'unit', 'bộ', 'due', han::text))));
   end loop;
 
-  -- 3 LSX tuần gom từ PO mẫu A / B / C theo hạn giao, mỗi lệnh một BOM
+  -- 3 LSX tuần gom PO mẫu A (tuần này, tuần sau) và mẫu B (tuần này), mỗi lệnh một BOM
   for i in 1 .. 3 loop
     sp := (array['DEMO-SP-A', 'DEMO-SP-A', 'DEMO-SP-B'])[i];
+    tw := t0 + (array[0, 7, 0])[i];
     lines := '[]'::jsonb; tong := 0;
     for z in select l.id, l.qty - coalesce((select sum(k.qty) from public.lsx_po_line k where k.line_id = l.id), 0) as con
                from public.po_line l join public.po o on o.id = l.po_id
-              where o.customer_id = kh and l.code = sp order by l.due loop
+              where o.customer_id = kh and l.code = sp and l.due >= tw order by l.due loop
       continue when z.con <= 0;
       exit when tong >= (array[1300, 1200, 800])[i];
       lines := lines || jsonb_build_object('line_id', z.id, 'qty', z.con); tong := tong + z.con;
     end loop;
-    c := public.lsx_gom_tao(jsonb_build_object('nguon', 'PO', 'plant', 'THCK', 'customer_id', kh, 'sp_code', sp, 'tuan', t0 + (i - 1) * 7,
+    c := public.lsx_gom_tao(jsonb_build_object('nguon', 'PO', 'plant', 'THCK', 'customer_id', kh, 'sp_code', sp, 'tuan', tw,
            'qty', tong + case when i = 1 then 40 else 0 end, 'vuot_ly_do', case when i = 1 then 'HAO_HUT' end, 'vuot_ghi_chu', case when i = 1 then 'Bù hao hụt (demo)' end,
            'lines', lines)) ->> 'code';
     update public.lsx_plan set is_demo = true where code = c;
