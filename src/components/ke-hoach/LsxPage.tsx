@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { CanhBao, DN, DN_TT, HangMuc, HopLyDo, LOAI, LoaiDn, Lsx, DeNghi, NGUON, TtChip, slLsx, NhanVuot, SlDong, lyDoVuot, chuVuot, NutLap, BuocLap } from './common';
 import { BangPhanBo, DongPb, HopVuot, LyDo, dongVuot } from './PhanBo';
 import { DotNhap, DotSua, dotGui } from './DotSua';
+import { KhoiF, LsxFForm } from './LsxF';
 import { DaiKhoa, GomCt, PoTrongLenh, SuaGom, congNgay } from './gom';
 
 type Line = HangMuc & { po_no: string; sl: SlDong };
@@ -69,6 +70,7 @@ export function LsxPage({ code }: { code: string }) {
   const [hop, setHop] = useState<'DUNG' | 'TIEP_TUC' | 'HUY' | 'TU_CHOI' | null>(null);
   const [sua, setSua] = useState(false);
   const [chuyen, setChuyen] = useState(false);
+  const [lapF, setLapF] = useState(false);
   const act = useAction();
   const x = data?.lsx;
   const gom = useRpc<GomCt>(x?.gom ? 'lsx_gom_chi_tiet' : null, { p_code: code });
@@ -136,6 +138,11 @@ export function LsxPage({ code }: { code: string }) {
                 }}
               >
                 {x.sx_truoc ? 'Bỏ sản xuất trước' : 'Cho phép sản xuất trước'}
+              </button>
+            )}
+            {x.kind !== 'F' && x.duyet === 'PHAT_HANH' && x.status === 'DANG_CHAY' && coTao && (
+              <button type="button" className={btnSecondary} onClick={() => setLapF(true)}>
+                Lập lệnh làm lại (F)
               </button>
             )}
             {x.kind === 'M' && !x.co_l && x.status !== 'HUY' && coTao && (
@@ -227,6 +234,8 @@ export function LsxPage({ code }: { code: string }) {
         ))}
       </Card>
 
+      <KhoiF key={data.log.length} code={x.code} />
+
       <Tabs<Tab>
         cuon
         value={tab}
@@ -283,9 +292,9 @@ export function LsxPage({ code }: { code: string }) {
               </React.Fragment>
             ))}
           </dl>
-          {x.src === 'PHIEU' && (
+          {(x.src === 'PHIEU' || x.kind === 'F') && (
             <div className="mt-3 pt-3 border-t border-slate-100 text-xs">
-              <div className="font-bold text-slate-800 mb-1">Tệp phiếu yêu cầu</div>
+              <div className="font-bold text-slate-800 mb-1">{x.kind === 'F' ? 'Ảnh lỗi / chứng từ chi phí' : 'Tệp phiếu yêu cầu'}</div>
               {!data.files.length && <div className="text-slate-600">Chưa có tệp.</div>}
               <ul>
                 {data.files.map((f) => (
@@ -313,7 +322,7 @@ export function LsxPage({ code }: { code: string }) {
                   </li>
                 ))}
               </ul>
-              {data.them_file && (
+              {(data.them_file || (x.kind === 'F' && x.status !== 'HUY' && coTao)) && (
                 <label className="inline-block mt-2">
                   <span className="text-slate-600 mr-2">Thêm tệp (tối đa 10 MB):</span>
                   <input
@@ -544,6 +553,7 @@ export function LsxPage({ code }: { code: string }) {
       )}
       {sua && !x.gom && <SuaKeHoach d={data} onClose={() => setSua(false)} onDone={reload} />}
       {sua && x.gom && gom.data && <SuaGom x={x} d={gom.data} onClose={() => setSua(false)} onDone={taiLai} />}
+      {lapF && <LsxFForm origin={x.code} onClose={() => setLapF(false)} onDone={(c) => router.push(`/ke-hoach/lsx/${c}`)} />}
       {chuyen && <ChuyenL d={data} onClose={() => setChuyen(false)} onDone={(c) => router.push(`/ke-hoach/lsx/${c}`)} />}
     </>
   );

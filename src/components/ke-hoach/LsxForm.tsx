@@ -13,6 +13,7 @@ import { BuocLap, DONG_SP, LOAI, NGUON, NutLap, SlDong } from './common';
 import { BangPhanBo, DongPb, HopVuot, LyDo, dongVuot } from './PhanBo';
 import { DotNhap, DotSua, dotGui, hangCd, soHopLe } from './DotSua';
 import { GomForm } from './gom';
+import { LsxFForm } from './LsxF';
 
 interface PoChon {
   id: number;
@@ -33,6 +34,8 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
   const [buoc, setBuoc] = useState(0);
   const [gom, setGom] = useState<'PO' | 'DU_BAO' | null>(null); // lệnh tuần gom PO / theo dự báo: form riêng
   const [moGom, setMoGom] = useState(false);
+  const [lenhF, setLenhF] = useState(false); // lệnh F: form riêng (chọn LSX gốc, chi tiết lỗi)
+  const [moF, setMoF] = useState(false);
   const [src, setSrc] = useState<'PO' | 'PHIEU' | 'BLD'>('PO');
   const [plant, setPlant] = useState<string>(pv.nm || pv.duoc[0] || '');
   const [line, setLine] = useState('');
@@ -217,6 +220,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
       return b;
     });
 
+  if (moF) return <LsxFForm onClose={onClose} onDone={(code) => onDone({ code })} />;
   if (gom && moGom) return <GomForm san={{ nguon: gom, plant }} onClose={onClose} onDone={onDone} />;
 
   return (
@@ -232,7 +236,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
             </button>
           )}
           {buoc === 0 && (
-            <button type="button" className={btnPrimary} onClick={() => (gom ? setMoGom(true) : setBuoc(1))}>
+            <button type="button" className={btnPrimary} onClick={() => (lenhF ? setMoF(true) : gom ? setMoGom(true) : setBuoc(1))}>
               Tiếp tục
             </button>
           )}
@@ -255,9 +259,9 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
             <button
               key={s}
               type="button"
-              aria-pressed={!gom && src === s}
-              onClick={() => (setSrc(s), setGom(null))}
-              className={cn('block w-full text-left border rounded-xl p-3', !gom && src === s ? 'border-blue-600 ring-2 ring-blue-500/30 bg-blue-50' : 'border-slate-200 hover:border-blue-400')}
+              aria-pressed={!gom && !lenhF && src === s}
+              onClick={() => (setSrc(s), setGom(null), setLenhF(false))}
+              className={cn('block w-full text-left border rounded-xl p-3', !gom && !lenhF && src === s ? 'border-blue-600 ring-2 ring-blue-500/30 bg-blue-50' : 'border-slate-200 hover:border-blue-400')}
             >
               <div className="text-xs font-bold text-slate-900">{NGUON[s]}</div>
               <div className="text-[11px] text-slate-600 mt-0.5">
@@ -279,13 +283,22 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
               key={k + 'g'}
               type="button"
               aria-pressed={gom === k}
-              onClick={() => setGom(k)}
+              onClick={() => (setGom(k), setLenhF(false))}
               className={cn('block w-full text-left border rounded-xl p-3', gom === k ? 'border-blue-600 ring-2 ring-blue-500/30 bg-blue-50' : 'border-slate-200 hover:border-blue-400')}
             >
               <div className="text-xs font-bold text-slate-900">{ten_}</div>
               <div className="text-[11px] text-slate-600 mt-0.5">{mo}</div>
             </button>
           ))}
+          <button
+            type="button"
+            aria-pressed={lenhF}
+            onClick={() => (setLenhF(true), setGom(null))}
+            className={cn('block w-full text-left border rounded-xl p-3', lenhF ? 'border-blue-600 ring-2 ring-blue-500/30 bg-blue-50' : 'border-slate-200 hover:border-blue-400')}
+          >
+            <div className="text-xs font-bold text-slate-900">Lệnh F – làm lại hàng lỗi</div>
+            <div className="text-[11px] text-slate-600 mt-0.5">Chọn LSX gốc và chi tiết lỗi. Cấp số, phát hành ngay.</div>
+          </button>
         </div>
       )}
 
@@ -344,9 +357,10 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
               </Field>
             )}
             <Field label="Loại lệnh" required>
-              <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value as 'L' | 'M')}>
+              <select className={inputCls} value={kind} onChange={(e) => (e.target.value === 'F' ? setMoF(true) : setKind(e.target.value as 'L' | 'M'))}>
                 <option value="L">{LOAI.L}</option>
                 <option value="M">{LOAI.M}</option>
+                <option value="F">{LOAI.F}</option>
               </select>
             </Field>
           </div>

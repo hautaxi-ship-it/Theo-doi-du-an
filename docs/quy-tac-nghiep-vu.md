@@ -263,7 +263,32 @@ Theo quy trình thực tế:
 - **Chi phí:** phần mềm **KHÔNG tính chi phí**. Chỉ có ô ghi chú và đính kèm file chi phí do kế toán xác định.
 - **Tiến độ PO:** lệnh F **không tính** vào tiến độ PO.
 - **Nguồn tạo:** phiếu lỗi QC (chức năng của hệ thống cũ) có thể sinh lệnh F.
-- **IO sửa lỗi:** theo mục 4.1.
+- **IO sửa lỗi:** theo mục 4.1. Phân hệ IO chưa làm: phần mềm chỉ gắn nhãn "Cần IO sửa lỗi" khi nhà máy gây lỗi khác nhà máy đầu mối.
+
+### 5.1. Lập lệnh F (0050)
+
+- **Lập từ:** nút "Lập lệnh làm lại (F)" ở trang LSX gốc, hoặc thẻ "Lệnh F – làm lại hàng lỗi" ở form Tạo LSX (chọn F ở ô Loại lệnh cũng vào form này). Phiếu lỗi QC sau này dùng chung hàm `lsx_f_tao` (khi đó QC **không được trừ số lần nữa**).
+- **LSX gốc:** L hoặc M đã phát hành, đang chạy. Lệnh F lấy theo LSX gốc: nhà máy đầu mối, PO, nguồn, dòng sản phẩm.
+- **Chi tiết lỗi:** một chi tiết trong BOM LSX gốc (chọn, tìm hoặc quét QR). Với cụm, chỉ làm lại đúng dòng được chọn, không kéo theo chi tiết con.
+- **Công đoạn:** phát hiện lỗi và gây lỗi (gây lỗi không sau phát hiện). **SL lỗi ≤ số đã làm tại công đoạn gây lỗi.**
+- **Cách làm lại:** làm mới từ phôi, hoặc sửa từ công đoạn X. Các bước quét của lệnh F đi từ bước bắt đầu đến công đoạn xa nhất phải làm lại.
+- **Nguyên nhân:** Con người / Máy móc, đồ gá / Vật tư / Phương pháp / Bản vẽ, thiết kế / Khác; kèm mô tả, tệp đính kèm, ghi chú chi phí.
+- **Hạn:** mặc định là ngày LSX gốc cần chi tiết cho bước kế tiếp (không trước hôm nay).
+- **Cấp số và phát hành ngay**, không qua đề xuất hay duyệt. TP kế hoạch nhà máy đầu mối thấy thông báo ở danh sách LSX.
+- **Ưu tiên cao:** đứng đầu Gantt, đánh dấu "Ưu tiên" ở cân tải.
+- **SL của lệnh F không sửa được.** Lập nhầm thì hủy và lập lại.
+
+### 5.2. Số của LSX gốc
+
+- **Khi lập F:** số đã làm của chi tiết lỗi ở LSX gốc bị trừ từ bước bắt đầu làm lại (cơ chế như phiếu lỗi: ghi số âm, rút phần bàn giao đang chờ).
+- **Khi F làm xong** (bước cuối đủ số): tự cộng trả cho LSX gốc. Hoàn tác lần quét thì trừ lại.
+- **Hủy lệnh F:** coi như lập nhầm, cộng trả.
+- **Cảnh báo:** LSX gốc hiện số lệnh F đang làm; hạn hoặc tiến độ F vượt ngày LSX gốc cần thì cảnh báo trễ.
+
+### 5.3. Đơn hàng và báo cáo
+
+- Lệnh F **không trừ SL đơn hàng** và không tính vào giai đoạn, tiến độ PO. Bảng chọn PO hiện "Làm lại: y chi tiết".
+- **Báo cáo lỗi** (Kế hoạch → Theo dõi): số lệnh và SL làm lại theo nhà máy gây lỗi × nguyên nhân, công đoạn gây lỗi, tháng; không kể lệnh đã hủy.
 
 ## 6. Tiến độ và cảnh báo
 

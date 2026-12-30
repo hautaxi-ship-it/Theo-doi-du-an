@@ -214,7 +214,7 @@ export function TtChip({ tt }: { tt: Tt }) {
 }
 
 /** Ô "LSX" chung cho các bảng: mã (không ngắt), tên đơn hàng, nhãn chờ IO */
-export function OLsx({ x }: { x: Lsx }) {
+export function OLsx({ x, f }: { x: Lsx; f?: { dang: number; tre: number } }) {
   return (
     <div className="min-w-0">
       <a href={trangLsx(x.code)} onClick={(e) => e.stopPropagation()} className="font-bold text-blue-700 hover:underline whitespace-nowrap">
@@ -226,6 +226,7 @@ export function OLsx({ x }: { x: Lsx }) {
         </div>
       )}
       {x.cho_io && <StatusChip tone="cam">Chờ IO từ {x.cho_io}</StatusChip>}
+      {f && <StatusChip tone={f.tre ? 'do' : 'cam'}>{`${f.dang} lệnh F đang làm${f.tre ? ' · trễ' : ''}`}</StatusChip>}
     </div>
   );
 }

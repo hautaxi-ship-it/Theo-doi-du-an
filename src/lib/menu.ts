@@ -130,6 +130,7 @@ export const MENU: MenuModule[] = [
       { id: 'gantt', group: 'Theo dõi', icon: ChartGantt, label: 'Gantt', href: '/ke-hoach/gantt', right: 'lsx.x' },
       { id: 'can-tai', group: 'Theo dõi', icon: Scale, label: 'Cân tải', href: '/ke-hoach/can-tai', right: 'lsx.x' },
       { id: 'canh-bao', group: 'Theo dõi', icon: TriangleAlert, label: 'Cảnh báo trễ', href: '/ke-hoach/canh-bao', right: 'lsx.x' },
+      { id: 'bao-cao-loi', group: 'Theo dõi', icon: FileWarning, label: 'Báo cáo lỗi (lệnh F)', href: '/ke-hoach/bao-cao-loi', right: 'lsx.x' },
     ],
   },
   {

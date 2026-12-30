@@ -5,7 +5,8 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { Col, DataTable, DetailDrawer, FilterBar, KpiStrip, PageHeader, ProgressBar, ScopeSwitcher, tachNhaMay, useFilters, usePhamVi } from '@/components/chung';
-import { ErrorBox, SuccessBox, btnPrimary, fmtDate, fmtNum } from '@/components/common/ui';
+import { ErrorBox, SuccessBox, btnPrimary, btnSecondary, fmtDate, fmtNum } from '@/components/common/ui';
+import { cn } from '@/lib/utils';
 import { useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
@@ -35,6 +36,8 @@ export function LsxView() {
   const [chon, setChon] = useState<Lsx | null>(null);
   const [tao, setTao] = useState<{ po?: number } | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  // lệnh F: nhãn ở LSX gốc, và báo cho TP kế hoạch các lệnh mới phát hành
+  const nhanF = useRpc<{ goc: Record<string, { dang: number; tre: number }>; moi: string[] }>('lsx_f_nhan');
 
   // vào từ trang PO hoặc Tổng quan: ?tao=1&po=<id>, ?tt=…, ?cb=1
   useEffect(() => {
@@ -60,7 +63,7 @@ export function LsxView() {
   };
 
   const cols: Col<Lsx>[] = [
-    { id: 'code', label: 'LSX', value: (x) => x.code, cell: (x) => <OLsx x={x} /> },
+    { id: 'code', label: 'LSX', value: (x) => x.code, cell: (x) => <OLsx x={x} f={nhanF.data?.goc[x.code]} /> },
     { id: 'nm', label: 'Nhà máy', value: (x) => x.plant, cell: (x) => <NhanNm x={x} /> },
     {
       id: 'po',
@@ -144,6 +147,19 @@ export function LsxView() {
       />
       <ErrorBox message={error} onClose={() => setError(null)} />
       <SuccessBox message={ok} onClose={() => setOk(null)} />
+      {!!nhanF.data?.moi.length && (
+        <div role="status" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-800 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2">
+          <b>{nhanF.data.moi.length} lệnh F mới đã phát hành:</b>
+          {nhanF.data.moi.map((c) => (
+            <a key={c} href={trangLsx(c)} className="font-bold text-blue-700 hover:underline whitespace-nowrap">
+              {c}
+            </a>
+          ))}
+          <button type="button" className={cn(btnSecondary, 'ml-auto')} onClick={() => rpc('lsx_f_da_xem').then(nhanF.reload)}>
+            Đã xem
+          </button>
+        </div>
+      )}
       <KpiStrip
         loading={!data && loading}
         items={[

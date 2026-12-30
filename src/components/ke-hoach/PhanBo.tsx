@@ -117,7 +117,7 @@ export function BangPhanBo({
                 </span>
                 {(Number(l.sl.mau) > 0 || Number(l.sl.lai) > 0) && (
                   <span className="block text-[11px] text-slate-600">
-                    Mẫu: {fmtNum(l.sl.mau, 2)} · Làm lại: {fmtNum(l.sl.lai, 2)}
+                    Mẫu: {fmtNum(l.sl.mau, 2)} · Làm lại: {fmtNum(l.sl.lai, 2)}{Number(l.sl.lai) > 0 && ' chi tiết'}
                   </span>
                 )}
                 {da >= Number(l.po_qty) && <span className="inline-block text-[11px] font-semibold text-amber-800 bg-amber-100 rounded px-1.5">Đã lập đủ</span>}

@@ -68,7 +68,7 @@ function dungDong(ds: GLsx[], che: Che, dong: Set<string>, keo: boolean, pvNm: s
     id: `${che}:${x.code}`,
     cap,
     nhan: x.code,
-    phu: x.order_name,
+    phu: x.kind === 'F' ? `Ưu tiên · ${x.order_name}` : x.order_name,
     href: trangLsx(x.code),
     thanh: thanhCua(x, 'LSX', x.start_date!, x.due_date!, x.code, keo),
   });

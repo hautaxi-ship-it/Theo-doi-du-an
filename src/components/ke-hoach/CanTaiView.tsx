@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, FileSpreadsheet } from 'lucide-react';
-import { Card, EmptyState, PageHeader, PlantBadge, ScopeSwitcher, Skeleton, usePhamVi } from '@/components/chung';
+import { StatusChip, Card, EmptyState, PageHeader, PlantBadge, ScopeSwitcher, Skeleton, usePhamVi } from '@/components/chung';
 import { ErrorBox, Modal, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { useRpc } from '@/components/don-hang/common';
 import { cn } from '@/lib/utils';
@@ -152,11 +152,13 @@ export function CanTaiView() {
           <ul>
             {o.r.cells
               .filter((c) => c.w === o.w)
+              .sort((a, b) => Number(b.lsx.endsWith('-F')) - Number(a.lsx.endsWith('-F')))
               .map((c) => (
                 <li key={c.lsx} className="flex justify-between gap-2 border-b border-slate-100 py-1.5 text-xs">
                   <Link href={trangLsx(c.lsx)} className="font-bold text-blue-700 hover:underline">
                     {c.lsx}
                   </Link>
+                  {c.lsx.endsWith('-F') && <StatusChip tone="do">Ưu tiên</StatusChip>}
                   <span className="tabular-nums">{fmtNum(c.h, 1)} giờ</span>
                 </li>
               ))}
