@@ -1,11 +1,12 @@
 'use client';
 
-// Danh mục "Công đoạn BOM" (0052): mỗi cột công đoạn AY–FX của BOM chuẩn thuộc giai đoạn nào, quét ở công đoạn nào.
+// Danh mục "Công đoạn BOM" (0052, 0053): mỗi cột AY–FX của BOM chuẩn ("Cột BOM": khối lượng, giai đoạn, kế hoạch) ánh xạ
+// nhiều-một tới "Điểm quét" (nơi xưởng thật sự quét: tổ / máy / khu vực — bảng stages).
 // Mọi tính toán kế hoạch theo giai đoạn đọc bảng này.
 import React, { useState } from 'react';
-import { Col, DataTable, DetailDrawer, FilterBar, KpiStrip, NHA_MAY, PageHeader, PlantBadge, ScopeSwitcher, StatusChip, useFilters, usePhamVi } from '@/components/chung';
+import { Col, DataTable, DetailDrawer, FilterBar, KpiStrip, NHA_MAY, PageHeader, PlantBadge, ScopeSwitcher, StatusChip, Tabs, useFilters, usePhamVi } from '@/components/chung';
 import { ErrorBox, Field, SuccessBox, btnPrimary, btnSecondary, inputCls } from '@/components/common/ui';
-import { useAction, useRpc } from '@/components/don-hang/common';
+import { fmtTime, useAction, useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
 
 interface Cd {
@@ -36,6 +37,7 @@ export function CongDoanBomView() {
   const { filters: f, set, replace, reset } = useFilters('cong-doan-bom', MAC_DINH);
   const [chon, setChon] = useState<Cd | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [tab, setTab] = useState<'cot' | 'diem'>('cot');
   const tenGd = (c: Cd) => (c.sau_giao ? 'Sau giao' : c.gd ? `${c.gd}. ${data?.gd.find((g) => g.id === c.gd)?.ten || ''}` : '—');
 
   const trongPv = (data?.ds || []).filter((c) => !pv.nm || c.plant === pv.nm);
@@ -69,38 +71,50 @@ export function CongDoanBomView() {
     { id: 'loai', label: 'Loại', value: (c) => LOAI[c.loai] },
     {
       id: 'stage',
-      label: 'Công đoạn quét',
+      label: 'Điểm quét',
       value: (c) => c.stage,
-      cell: (c) => c.stage || (canQuet(c) ? <StatusChip tone="cam">Chưa nối</StatusChip> : '—'),
+      cell: (c) => c.stage || (canQuet(c) ? <StatusChip tone="cam">Chưa có điểm quét</StatusChip> : '—'),
     },
   ];
 
   return (
     <>
       <ScopeSwitcher />
-      <PageHeader title="Công đoạn BOM" subtitle="Cột công đoạn của BOM chuẩn (sheet ĐMVT(CHÍNH)) thuộc giai đoạn nào và quét tiến độ ở công đoạn nào. Xưởng TBDD thuộc THCK." />
+      <PageHeader title="Công đoạn BOM" subtitle="Cột BOM (sheet ĐMVT(CHÍNH)) thuộc giai đoạn nào và xưởng quét ở Điểm quét nào. Xưởng TBDD thuộc THCK." />
       <ErrorBox message={error} onClose={() => setError(null)} />
       <SuccessBox message={ok} onClose={() => setOk(null)} />
       <KpiStrip
         loading={!data && loading}
         items={[
-          the('tong', 'Công đoạn BOM', () => true),
+          the('tong', 'Cột BOM', () => true),
           the('trong', 'Làm trong / gia công', canQuet),
-          the('noi', 'Đã nối công đoạn quét', (c) => !!c.stage, undefined, 'roi'),
-          the('chua', 'Chưa nối', (c) => canQuet(c) && !c.stage, 'cam', 'chua'),
+          the('noi', 'Đã có điểm quét', (c) => !!c.stage, undefined, 'roi'),
+          the('chua', 'Chưa có điểm quét', (c) => canQuet(c) && !c.stage, 'cam', 'chua'),
         ]}
       />
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'cot', label: 'Cột BOM' },
+          { id: 'diem', label: 'Điểm quét' },
+        ]}
+      />
+      {tab === 'diem' && data ? (
+        <DiemQuet data={data} nm={pv.nm} tenGd={tenGd} onChon={data.can_edit ? setChon : undefined} />
+      ) : (
+        <>
       <FilterBar
         page="cong-doan-bom"
         filters={f}
         set={set}
         replace={replace}
         reset={reset}
-        search={{ key: 'q', placeholder: 'Cột, tên, xưởng, công đoạn quét…' }}
+        search={{ key: 'q', placeholder: 'Cột, tên, xưởng, điểm quét…' }}
         defs={[
           { key: 'gd', label: 'Giai đoạn', options: [...(data?.gd || []).filter((g) => !g.chuan_bi).map((g) => [String(g.id), `${g.id}. ${g.ten}`] as [string, string]), ['sau', 'Sau giao']] },
           { key: 'loai', label: 'Loại', options: Object.entries(LOAI) },
-          { key: 'noi', label: 'Công đoạn quét', options: [['roi', 'Đã nối'], ['chua', 'Chưa nối']] },
+          { key: 'noi', label: 'Điểm quét', options: [['roi', 'Đã có'], ['chua', 'Chưa có']] },
         ]}
       />
       <DataTable
@@ -115,6 +129,8 @@ export function CongDoanBomView() {
         pageSize={50}
         empty="Không có công đoạn phù hợp"
       />
+        </>
+      )}
       {chon && data && (
         <SuaCd
           c={chon}
@@ -131,9 +147,63 @@ export function CongDoanBomView() {
   );
 }
 
+/** Mỗi điểm quét đang nhận những cột BOM nào; điểm gom nhiều giai đoạn được ghi rõ */
+function DiemQuet({ data, nm, tenGd, onChon }: { data: Data; nm: string; tenGd: (c: Cd) => string; onChon?: (c: Cd) => void }) {
+  const hang = data.stages
+    .map((s) => {
+      const cot = data.ds.filter((c) => c.stage === s);
+      const gd = Array.from(new Set(cot.filter((c) => c.gd || c.sau_giao).map(tenGd)));
+      const nha = Array.from(new Set(cot.map((c) => c.plant || 'Bên ngoài')));
+      return { s, cot, gd, nha };
+    })
+    .filter((h) => !nm || h.nha.includes(nm));
+  type H = (typeof hang)[number];
+  const cols: Col<H>[] = [
+    { id: 's', label: 'Điểm quét', value: (h) => h.s, cell: (h) => <b>{h.s}</b> },
+    { id: 'nm', label: 'Nhà máy', value: (h) => h.nha.join(', ') },
+    {
+      id: 'cot',
+      label: 'Cột BOM',
+      value: (h) => h.cot.length,
+      export: (h) => h.cot.map((c) => `${c.cot} ${c.ten}`).join('; '),
+      cell: (h) =>
+        h.cot.length ? (
+          <span className="flex flex-wrap gap-1">
+            {h.cot.map((c) => (
+              <button
+                key={c.cot}
+                type="button"
+                disabled={!onChon}
+                onClick={() => onChon?.(c)}
+                className="border border-slate-200 rounded px-1.5 py-0.5 text-[11px] enabled:hover:border-blue-400"
+              >
+                <b>{c.cot}</b> {c.ten}
+              </button>
+            ))}
+          </span>
+        ) : (
+          <span className="text-slate-500">Chưa có cột nào</span>
+        ),
+    },
+    {
+      id: 'gd',
+      label: 'Giai đoạn',
+      value: (h) => h.gd.join(', '),
+      cell: (h) => (
+        <span className="flex flex-col items-start gap-1">
+          {h.gd.join(', ') || '—'}
+          {h.gd.length > 1 && <StatusChip tone="cam">{`Gom ${h.gd.length} giai đoạn`}</StatusChip>}
+        </span>
+      ),
+    },
+  ];
+  return <DataTable id="diem-quet" rows={hang} columns={cols} rowKey={(h) => h.s} exportName="Diem-quet" pageSize={50} empty="Không có điểm quét" />;
+}
+
 function SuaCd({ c, data, onClose, onDone }: { c: Cd; data: Data; onClose: () => void; onDone: () => void }) {
   const [v, setV] = useState({ ten: c.ten, plant: c.plant || '', xuong: c.xuong || '', gd: c.sau_giao ? 'sau' : c.gd ? String(c.gd) : '', loai: c.loai, stage: c.stage || '' });
   const act = useAction();
+  const ls = useRpc<{ id: number; cu: string | null; moi: string | null; at: string; by_name: string | null }[]>('bom_cd_lich_su', { p_cot: c.cot });
   const dat = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV({ ...v, [k]: e.target.value });
   const coGd = v.loai !== 'KHO' && v.loai !== 'NGOAI_PV';
   const chon = (k: keyof typeof v, nhan: string, ds: [string, string][], required?: boolean) => (
@@ -185,7 +255,18 @@ function SuaCd({ c, data, onClose, onDone }: { c: Cd; data: Data; onClose: () =>
       {chon('loai', 'Loại', Object.entries(LOAI), true)}
       {coGd &&
         chon('gd', 'Giai đoạn', [['', 'Chọn…'], ...data.gd.filter((g) => !g.chuan_bi).map((g) => [String(g.id), `${g.id}. ${g.ten}`] as [string, string]), ['sau', 'Sau giao (không tính hạn giao)']], true)}
-      {chon('stage', 'Công đoạn quét tiến độ', [['', 'Chưa nối'], ...data.stages.map((s) => [s, s] as [string, string])])}
+      {chon('stage', 'Điểm quét', [['', 'Chưa có điểm quét'], ...data.stages.map((s) => [s, s] as [string, string])])}
+      <div className="mt-3 pt-3 border-t border-slate-100 text-xs">
+        <div className="font-bold text-slate-800 mb-1">Nhật ký ánh xạ điểm quét</div>
+        {!ls.data?.length && <div className="text-slate-600">{ls.loading ? 'Đang tải…' : 'Chưa đổi lần nào.'}</div>}
+        <ul className="divide-y divide-slate-100">
+          {ls.data?.map((n) => (
+            <li key={n.id} className="py-1 text-slate-700">
+              {fmtTime(n.at)} · {n.by_name || 'Hệ thống'}: {n.cu || 'chưa có'} → <b>{n.moi || 'chưa có'}</b>
+            </li>
+          ))}
+        </ul>
+      </div>
     </DetailDrawer>
   );
 }

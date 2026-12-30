@@ -18,6 +18,10 @@ begin
   assert (r ->> 'can_edit')::boolean and jsonb_array_length(r -> 'ds') = 130, 'quản trị viên xem và sửa';
   perform public.bom_cd_put('BV', '{"ten":"Hàn thùng tải","plant":"THCK","gd":"8","loai":"TRONG","stage":"Hàn THCK"}');
   assert (select stage = 'Hàn THCK' from public.bom_cd where cot = 'BV'), 'nối công đoạn quét';
+  r := public.bom_cd_lich_su('BV');
+  assert r -> 0 ->> 'moi' = 'Hàn THCK' and r -> 0 ->> 'cu' is null and r -> 0 ->> 'by_name' is not null, 'nhật ký ánh xạ: ' || r::text;
+  perform public.bom_cd_put('BW', '{"ten":"Hàn thùng ben","plant":"THCK","gd":"8","loai":"TRONG","stage":"Hàn THCK"}');   -- nhiều cột một điểm quét
+  assert (select count(*) from public.bom_cd where stage = 'Hàn THCK') = 2, 'nhiều-một';
   begin perform public.bom_cd_put('BV', '{"ten":"x","loai":"TRONG","gd":"2"}'); raise exception 'SAI';
   exception when others then assert sqlerrm like '%giai đoạn sản xuất%', sqlerrm; end;
   raise notice 'ĐẠT 2: sửa được, chặn giai đoạn chuẩn bị';
