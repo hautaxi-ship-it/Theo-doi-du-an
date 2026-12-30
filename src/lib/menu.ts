@@ -2,7 +2,7 @@
 // Cấp 1 = phân hệ, cấp 2 = mục. Mục đã làm có `href` tới trang thật và `right` (quyền xem); mục chưa làm trỏ tới /sap-co/<phân hệ>/<mục>.
 // Đây là nguồn duy nhất cho Sidebar và trang "Sắp có": thêm / đổi mục chỉ sửa ở đây.
 
-import {
+import { ListTree,
   ArrowLeftRight,
   Ban,
   Bell,
@@ -265,6 +265,7 @@ export const MENU: MenuModule[] = [
     items: [
       { id: 'danh-muc', group: 'Danh mục', icon: Tags, label: 'Danh mục sản xuất', href: '/danh-muc', right: 'cat.x' },
       { id: 'thoi-gian-chuan', group: 'Danh mục', icon: Timer, label: 'Thời gian chuẩn & năng lực', href: '/danh-muc/thoi-gian-chuan', right: 'danhmuc.x' },
+      { id: 'cong-doan-bom', group: 'Danh mục', icon: ListTree, label: 'Công đoạn BOM', href: '/danh-muc/cong-doan-bom', right: 'danhmuc.x' },
       { id: 'nhan-su', group: 'Danh mục', icon: Users, label: 'Nhân sự', href: '/nhan-su', right: 'admin' },
       { id: 'phan-quyen', group: 'Quản trị', icon: ShieldCheck, label: 'Phân quyền', desc: 'Ba chiều: phân hệ × chức năng × phạm vi (nhà máy / công đoạn).' },
       { id: 'esign', group: 'Quản trị', icon: PenLine, label: 'E-Sign', desc: 'Ký điện tử dùng chung cho IO, BBGH, phiếu lỗi…' },

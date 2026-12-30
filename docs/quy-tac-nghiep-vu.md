@@ -663,3 +663,16 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - Trạng thái: Dự kiến → (Đủ hàng: tự tính) → Đã đóng cont → Đã xuất. Cảnh báo chuyến chưa đầy, PO chưa đủ hàng khi còn 2 ngày đến ngày đóng cont, giai đoạn Đóng kiện của LSX xếp lịch không kịp ngày đóng cont.
 - **Lập BBGH**: mỗi PO một biên bản **nháp**, cùng số chuyến; quy tắc duyệt BBGH và chặn giao vượt số lượng PO giữ nguyên. Packing list in gộp cả chuyến.
 
+## 14. Kế hoạch sản xuất theo giai đoạn (Mốc 5B)
+
+### 14.1. 13 giai đoạn
+
+- **Chuẩn bị** (nối tiếp bắt buộc): 1 Hồ sơ kỹ thuật SX · 2 Kiểm tra vật tư · 3 Nesting · 4 Giao việc máy.
+- **Sản xuất:** 5 Tạo phôi · 6 Định hình · 7 Gia công cắt gọt · 8 Hàn · 9 Xử lý bề mặt · 10 Vật tư mua ngoài · 11 Lắp ráp · 12 Đóng kiện · 13 Giao hàng.
+
+### 14.2. Danh mục công đoạn BOM (0052)
+
+- Mỗi cột công đoạn **AY–FX** của sheet ĐMVT(CHÍNH) là một công đoạn BOM: nhà máy, xưởng/tổ, tên, giai đoạn, loại (Trong nhà máy / Gia công ngoài / Mua ngoài / Kho / Ngoài phạm vi). Trùng tên ở xưởng khác là công đoạn khác.
+- SMRM và Xưởng TBDD thuộc nhà máy THCK. EO "Lắp đặt" là **sau giao**: hiện riêng, không tính hạn giao.
+- Mỗi công đoạn BOM nối tới **một công đoạn quét tiến độ** (bảng `stages`); cách quét không đổi.
+- Sửa ở Nền tảng → Danh mục → Công đoạn BOM (quyền `danhmuc.cong_doan_bom`); mọi tính toán đọc bảng này.
