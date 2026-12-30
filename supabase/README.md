@@ -33,6 +33,7 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 5r | `migrations/0048_dong_san_pham.sql` | Dòng sản phẩm bắt buộc, chặn LSX khác dòng, cảnh báo hạn giao |
 | 5s | `migrations/0049_lap_va_trinh.sql` | Lập LSX rồi trình / duyệt trong một giao dịch (`lsx_lap`), tên hạng mục ở bảng PO của lệnh gom |
 | 5t | `migrations/0050_lenh_f.sql` | Lệnh F làm lại hàng lỗi: lập và phát hành ngay, trừ / cộng trả số LSX gốc, báo cáo lỗi (demo `seed/12_demo_f.sql`) |
+| 5u | `migrations/0051_f_sua_tu_cong_doan.sql` | Lệnh F: "Sửa từ công đoạn" không được sau công đoạn gây lỗi |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
 | 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` → `seed/05_don_hang_demo_them.sql` → `seed/06_demo_po_vong_doi.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 

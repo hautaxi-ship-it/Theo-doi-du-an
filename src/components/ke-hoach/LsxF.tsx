@@ -143,8 +143,8 @@ export function LsxFForm({ origin, itemId, onClose, onDone }: { origin?: string;
             ? 'Nhập số lượng lỗi'
             : q > bGay.da
               ? `Số lỗi vượt số đã làm tại ${bGay.stage} (${fmtNum(bGay.da)})`
-              : !bTu || bTu.k > bPh.k
-                ? 'Công đoạn bắt đầu sửa không được sau công đoạn phát hiện'
+              : !bTu || bTu.k > bGay.k
+                ? 'Công đoạn bắt đầu sửa không được sau công đoạn gây lỗi'
                 : !nhom
                   ? 'Chọn nhóm nguyên nhân'
                   : !moTa.trim()
@@ -287,7 +287,7 @@ export function LsxFForm({ origin, itemId, onClose, onDone }: { origin?: string;
             <>
               <div className="grid sm:grid-cols-2 gap-2">
                 {chonBuoc('Công đoạn phát hiện lỗi', ph, (v) => (setPh(v), setGay(''), setTu('')), it.buoc)}
-                {chonBuoc('Công đoạn gây lỗi', gay, setGay, it.buoc.filter((b) => !bPh || b.k <= bPh.k))}
+                {chonBuoc('Công đoạn gây lỗi', gay, (v) => (setGay(v), setTu('')), it.buoc.filter((b) => !bPh || b.k <= bPh.k))}
                 <Field label="Số lượng lỗi" required hint={bGay ? `Tối đa ${fmtNum(bGay.da)} (đã làm tại công đoạn gây lỗi)` : undefined}>
                   <input className={inputCls} inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} />
                 </Field>
@@ -307,7 +307,7 @@ export function LsxFForm({ origin, itemId, onClose, onDone }: { origin?: string;
                   ))}
                 </div>
               </fieldset>
-              {cach === 'SUA' && chonBuoc('Sửa từ công đoạn', tu || gay, setTu, it.buoc.filter((b) => !bPh || b.k <= bPh.k))}
+              {cach === 'SUA' && chonBuoc('Sửa từ công đoạn', tu || gay, setTu, it.buoc.filter((b) => !bGay || b.k <= bGay.k))}
               {buocF.length > 0 && (
                 <div className="text-xs text-slate-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
                   Các bước phải quét của lệnh F: <b>{buocF.map(tenBuoc).join(' → ')}</b>

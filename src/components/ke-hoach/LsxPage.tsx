@@ -54,11 +54,17 @@ type Tab = 'tt' | 'po' | 'dot' | 'lich' | 'td' | 'io' | 'nk';
 
 function buoc(x: Lsx): Step[] {
   const trinh = x.duyet !== 'NHAP';
+  const sx: Step[] = [
+    { label: 'Sản xuất', state: x.tt === 'HOAN_THANH' ? 'xong' : x.tt === 'DANG_SX' ? 'dang' : x.tt === 'DUNG' || x.tt === 'HUY' ? 'tu_choi' : 'cho', who: x.tt === 'DUNG' ? 'Đang dừng' : x.tt === 'HUY' ? 'Đã hủy' : null },
+    { label: 'Hoàn thành', state: x.tt === 'HOAN_THANH' ? 'xong' : 'cho' },
+  ];
+  // lệnh F cấp số và phát hành ngay: không có bước nháp / duyệt
+  if (x.kind === 'F')
+    return [{ label: 'Lập', state: 'xong', who: x.created_name, at: x.created_at }, { label: 'Phát hành ngay', state: 'xong', at: x.approved_at }, ...sx];
   return [
     { label: 'Lập (nháp)', state: trinh ? 'xong' : x.reject_reason ? 'tu_choi' : 'dang', who: x.created_name, at: x.created_at },
     { label: 'TP kế hoạch duyệt', state: x.duyet === 'PHAT_HANH' ? 'xong' : x.duyet === 'CHO_DUYET' ? 'dang' : 'cho', who: x.approved_name ? `Duyệt bởi ${x.approved_name}` : null, at: x.approved_at },
-    { label: 'Sản xuất', state: x.tt === 'HOAN_THANH' ? 'xong' : x.tt === 'DANG_SX' ? 'dang' : x.tt === 'DUNG' || x.tt === 'HUY' ? 'tu_choi' : 'cho', who: x.tt === 'DUNG' ? 'Đang dừng' : x.tt === 'HUY' ? 'Đã hủy' : null },
-    { label: 'Hoàn thành', state: x.tt === 'HOAN_THANH' ? 'xong' : 'cho' },
+    ...sx,
   ];
 }
 
@@ -282,8 +288,12 @@ export function LsxPage({ code }: { code: string }) {
                 ...(x.purpose ? [['Mục đích (BLĐ)', x.purpose]] : []),
                 ['Ghi chú', x.note || '—'],
                 ['Người lập', x.created_name || '—'],
-                ['Người trình', x.submitted_name || '—'],
-                ['Người duyệt', x.approved_name || '—'],
+                ...(x.kind === 'F'
+                  ? []
+                  : [
+                      ['Người trình', x.submitted_name || '—'],
+                      ['Người duyệt', x.approved_name || '—'],
+                    ]),
               ] as [string, React.ReactNode][]
             ).map(([k, v]) => (
               <React.Fragment key={k}>

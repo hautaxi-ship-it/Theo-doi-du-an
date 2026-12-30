@@ -74,6 +74,7 @@ begin
 
   -- ===== 4. Sửa từ công đoạn; cảnh báo trễ; không đổi SL; hủy thì cộng trả =====
   f2 := public.lsx_f_tao(jsonb_build_object('origin', o, 'item_id', it, 'qty', 5, 'stage_ph', c3, 'stage_gay', c2, 'cach', 'SUA', 'tu_stage', c2, 'nhom', 'CON_NGUOI', 'mo_ta', 'sửa', 'due_date', td + 200)) ->> 'code';
+  perform pg_temp.phai_loi(format($q$select public.lsx_f_tao('%s'::jsonb)$q$, jsonb_build_object('origin', o, 'item_id', it, 'qty', 1, 'stage_ph', c3, 'stage_gay', c2, 'cach', 'SUA', 'tu_stage', c3, 'nhom', 'KHAC', 'mo_ta', 'x')), 'sau công đoạn gây lỗi', 'sửa từ công đoạn sau công đoạn gây lỗi');
   assert (select steps = jsonb_build_array(c2) from public.items where lsx = f2), 'sửa từ công đoạn: chỉ các bước phải làm lại: ' || (select steps::text from public.items where lsx = f2);
   assert pg_temp.da(it, c1) = 50 and pg_temp.da(it, c2) = 25, 'chỉ trừ từ công đoạn sửa';
   assert public.lsx_canh_bao(o)::text like '%làm trễ LSX gốc%', public.lsx_canh_bao(o)::text;

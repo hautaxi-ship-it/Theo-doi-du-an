@@ -270,11 +270,11 @@ Theo quy trình thực tế:
 - **Lập từ:** nút "Lập lệnh làm lại (F)" ở trang LSX gốc, hoặc thẻ "Lệnh F – làm lại hàng lỗi" ở form Tạo LSX (chọn F ở ô Loại lệnh cũng vào form này). Phiếu lỗi QC sau này dùng chung hàm `lsx_f_tao` (khi đó QC **không được trừ số lần nữa**).
 - **LSX gốc:** L hoặc M đã phát hành, đang chạy. Lệnh F lấy theo LSX gốc: nhà máy đầu mối, PO, nguồn, dòng sản phẩm.
 - **Chi tiết lỗi:** một chi tiết trong BOM LSX gốc (chọn, tìm hoặc quét QR). Với cụm, chỉ làm lại đúng dòng được chọn, không kéo theo chi tiết con.
-- **Công đoạn:** phát hiện lỗi và gây lỗi (gây lỗi không sau phát hiện). **SL lỗi ≤ số đã làm tại công đoạn gây lỗi.**
-- **Cách làm lại:** làm mới từ phôi, hoặc sửa từ công đoạn X. Các bước quét của lệnh F đi từ bước bắt đầu đến công đoạn xa nhất phải làm lại.
+- **Công đoạn:** phát hiện lỗi và gây lỗi (gây lỗi đứng trước hoặc trùng phát hiện trong chuỗi bước của chi tiết). **SL lỗi ≤ số đã làm tại công đoạn gây lỗi.**
+- **Cách làm lại:** làm mới từ phôi, hoặc sửa từ công đoạn X (X không được sau công đoạn gây lỗi). Các bước quét của lệnh F đi từ bước bắt đầu đến công đoạn xa nhất phải làm lại.
 - **Nguyên nhân:** Con người / Máy móc, đồ gá / Vật tư / Phương pháp / Bản vẽ, thiết kế / Khác; kèm mô tả, tệp đính kèm, ghi chú chi phí.
 - **Hạn:** mặc định là ngày LSX gốc cần chi tiết cho bước kế tiếp (không trước hôm nay).
-- **Cấp số và phát hành ngay**, không qua đề xuất hay duyệt. TP kế hoạch nhà máy đầu mối thấy thông báo ở danh sách LSX.
+- **Cấp số và phát hành ngay**, không qua đề xuất hay duyệt (thanh tiến trình: Lập → Phát hành ngay → Sản xuất → Hoàn thành). TP kế hoạch nhà máy đầu mối thấy thông báo ở danh sách LSX.
 - **Ưu tiên cao:** đứng đầu Gantt, đánh dấu "Ưu tiên" ở cân tải.
 - **SL của lệnh F không sửa được.** Lập nhầm thì hủy và lập lại.
 
