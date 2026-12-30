@@ -31,6 +31,7 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 5p | `migrations/0046_lsx_gom.sql` | LSX gom nhiều PO theo tuần, mốc khóa kế hoạch |
 | 5q | `migrations/0047_chuyen_cont.sql` | Chuyến cont, lập BBGH theo chuyến (demo `seed/11`) |
 | 5r | `migrations/0048_dong_san_pham.sql` | Dòng sản phẩm bắt buộc, chặn LSX khác dòng, cảnh báo hạn giao |
+| 5s | `migrations/0049_lap_va_trinh.sql` | Lập LSX rồi trình / duyệt trong một giao dịch (`lsx_lap`), tên hạng mục ở bảng PO của lệnh gom |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
 | 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` → `seed/05_don_hang_demo_them.sql` → `seed/06_demo_po_vong_doi.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 

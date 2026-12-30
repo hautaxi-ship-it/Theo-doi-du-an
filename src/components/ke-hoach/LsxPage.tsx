@@ -12,7 +12,7 @@ import { useAuth } from '@/context/AuthContext';
 import { moTep, taiTepLsx, xoaTepLsx } from '@/lib/dh-files';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
-import { CanhBao, DN, DN_TT, HangMuc, HopLyDo, LOAI, LoaiDn, Lsx, DeNghi, NGUON, TtChip, slLsx, NhanVuot, SlDong, lyDoVuot, chuVuot } from './common';
+import { CanhBao, DN, DN_TT, HangMuc, HopLyDo, LOAI, LoaiDn, Lsx, DeNghi, NGUON, TtChip, slLsx, NhanVuot, SlDong, lyDoVuot, chuVuot, NutLap, BuocLap } from './common';
 import { BangPhanBo, DongPb, HopVuot, LyDo, dongVuot } from './PhanBo';
 import { DotNhap, DotSua, dotGui } from './DotSua';
 import { DaiKhoa, GomCt, PoTrongLenh, SuaGom, congNgay } from './gom';
@@ -781,28 +781,28 @@ function ChuyenL({ d, onClose, onDone }: { d: ChiTiet; onClose: () => void; onDo
           <button type="button" className={btnSecondary} onClick={onClose}>
             Bỏ qua
           </button>
-          <button
-            type="button"
-            className={btnPrimary}
+          <NutLap
             disabled={act.busy || !han || (vuot.length > 0 && (!lyDo.vuot_ly_do || !lyDo.vuot_ghi_chu.trim())) || (d.lines.length ? !Object.values(sl).some((v) => so(v.qty) > 0) : !qty)}
-            onClick={() =>
+            onLap={(buocLuu: BuocLap) =>
               act.run(async () => {
                 const lines = Object.entries(sl)
                   .filter(([, v]) => so(v.qty) > 0)
                   .map(([id, v]) => ({ line_id: Number(id), qty: so(v.qty) }));
-                const r = await rpc<{ code: string }>('lsx_chuyen_l', { p_code: d.lsx.code, p: { ...(d.lines.length ? {} : { qty }), due_date: han, lines, ...(vuot.length ? lyDo : {}) } });
+                const r = await rpc<{ code: string }>('lsx_lap', {
+                  p_loai: 'CHUYEN_L',
+                  p_buoc: buocLuu,
+                  p: { code: d.lsx.code, ...(d.lines.length ? {} : { qty }), due_date: han, lines, ...(vuot.length ? lyDo : {}) },
+                });
                 onDone(r.code);
               })
             }
-          >
-            Tạo lệnh L
-          </button>
+          />
         </>
       }
     >
       <ErrorBox message={act.error} onClose={() => act.setError(null)} />
       <DauLsx x={d.lsx} />
-      <div className="text-xs text-slate-600">Cấp mã mới, chép chi tiết / công đoạn, ghi liên kết về lệnh mẫu. Lệnh L vẫn phải trình duyệt.</div>
+      <div className="text-xs text-slate-600">Cấp mã mới, chép chi tiết / công đoạn, ghi liên kết về lệnh mẫu. Lệnh L vẫn phải được duyệt.</div>
       <div className="grid sm:grid-cols-2 gap-2">
         {!d.lines.length && (
           <Field label="Số lượng" required>

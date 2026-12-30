@@ -4,8 +4,34 @@
 import React, { useEffect, useState } from 'react';
 import { PlantBadge, ProgressBar, StatusChip, WarningChip, type Tone } from '@/components/chung';
 import { ErrorBox, Field, Modal, btnDanger, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
-import { useAction } from '@/components/don-hang/common';
+import { useAction, useRpc } from '@/components/don-hang/common';
+import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
+
+/** Bước lưu khi lập LSX (hàm lsx_lap, 0049) */
+export type BuocLap = 'NHAP' | 'TRINH' | 'DUYET';
+/** Nút lưu dùng chung của mọi form lập LSX; đề xuất BLĐ không có bản nháp */
+export function NutLap({ disabled, onLap, deXuat }: { disabled: boolean; onLap: (b: BuocLap) => void; deXuat?: boolean }) {
+  const { isAdmin } = useAuth();
+  const qtv = useRpc<boolean>(isAdmin ? 'qtv_duyet_get' : null);
+  return (
+    <>
+      {!deXuat && (
+        <button type="button" className={btnSecondary} disabled={disabled} onClick={() => onLap('NHAP')}>
+          Lưu nháp
+        </button>
+      )}
+      {isAdmin && qtv.data && (
+        <button type="button" className={btnSecondary} disabled={disabled} title="Quản trị viên duyệt thay TP kế hoạch" onClick={() => onLap('DUYET')}>
+          Tạo và duyệt luôn
+        </button>
+      )}
+      <button type="button" className={btnPrimary} disabled={disabled} onClick={() => onLap('TRINH')}>
+        {deXuat ? 'Gửi đề xuất' : 'Tạo và trình duyệt'}
+      </button>
+    </>
+  );
+}
 
 export type Tt = 'NHAP' | 'CHO_DUYET' | 'PHAT_HANH' | 'DANG_SX' | 'HOAN_THANH' | 'DUNG' | 'HUY';
 /** Một hạng mục PO trong LSX: SL, hạn, tiến độ và cảnh báo riêng */

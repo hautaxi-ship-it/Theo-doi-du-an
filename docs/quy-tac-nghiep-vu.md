@@ -614,6 +614,10 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - Đầu trang LSX gom ghi riêng “Tuần sản xuất” và “Hạn giao PO sớm nhất · muộn nhất”.
 - Hạn LSX = hạn giao sớm nhất; chưa có PO thì Chủ nhật của tuần. Đợt sản xuất: mỗi hạn giao một đợt, ghi phục vụ PO nào.
 
+- Form lập lệnh gom: đổi nhà máy, dòng sản phẩm hoặc khách hàng · sản phẩm thì xóa hết bảng PO, ô chọn, số lượng, tên LSX, gợi ý lệnh còn dư rồi tải lại. Tên trên dòng PO lấy từ hạng mục PO, thiếu thì lấy tên trong danh mục Sản phẩm.
+- Dòng sản phẩm không có sản phẩm nào có PO / dự báo: báo rõ và gợi ý các dòng đang có.
+- Mọi form lập LSX cần duyệt (kể cả "Chuyển thành lệnh L") có hai nút **Lưu nháp** và **Tạo và trình duyệt** (chuyển thẳng sang Chờ duyệt). Quản trị viên có thêm **Tạo và duyệt luôn** khi công tắc duyệt thay (12.8) đang bật. Lập và trình / duyệt trong cùng một giao dịch: một bước lỗi thì không sinh lệnh, không mất số. Đề xuất BLĐ không có bản nháp: "Gửi đề xuất".
+
 ### 13.4. Mốc khóa kế hoạch
 | Vùng | Tuần | Sửa LSX đã phát hành |
 |---|---|---|

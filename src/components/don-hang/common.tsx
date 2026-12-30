@@ -145,6 +145,7 @@ export function useRpc<T>(fn: string | null, args?: Record<string, unknown>) {
   const [loading, setLoading] = useState(false);
   const key = JSON.stringify(args ?? {});
   const lan = useRef(0);
+  const [cua, setCua] = useState(''); // dữ liệu đang giữ thuộc lời gọi nào
   const reload = useCallback(async () => {
     if (!fn) return;
     const so = ++lan.current; // đổi bộ lọc liên tiếp: bỏ kết quả của lần gọi cũ về sau
@@ -153,6 +154,7 @@ export function useRpc<T>(fn: string | null, args?: Record<string, unknown>) {
       const r = await rpc<T>(fn, JSON.parse(key));
       if (so !== lan.current) return;
       setData(r);
+      setCua(`${fn}|${key}`);
       setError(null);
     } catch (e) {
       if (so === lan.current) setError((e as Error).message);
@@ -163,7 +165,8 @@ export function useRpc<T>(fn: string | null, args?: Record<string, unknown>) {
   useEffect(() => {
     reload();
   }, [reload]);
-  return { data, error, loading, reload, setError };
+  // moi = dữ liệu đúng với tham số hiện tại (không phải của lần chọn trước)
+  return { data, error, loading, reload, setError, moi: cua === `${fn}|${key}` };
 }
 
 /** Chạy một thao tác ghi: chống bấm đúp, gom lỗi */

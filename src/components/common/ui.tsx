@@ -126,7 +126,7 @@ export function Modal({
           </button>
         </div>
         <div className="px-5 py-4 overflow-y-auto space-y-3">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-slate-100 flex justify-end gap-2">{footer}</div>}
+        {footer && <div className="px-5 py-3 border-t border-slate-100 flex flex-wrap justify-end gap-2">{footer}</div>}
       </div>
     </div>
   );

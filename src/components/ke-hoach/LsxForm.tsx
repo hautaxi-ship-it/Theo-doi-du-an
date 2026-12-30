@@ -9,7 +9,7 @@ import { NhanPhapNhan, useAction } from '@/components/don-hang/common';
 import { taiTepLsx } from '@/lib/dh-files';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
-import { DONG_SP, LOAI, NGUON, SlDong } from './common';
+import { BuocLap, DONG_SP, LOAI, NGUON, NutLap, SlDong } from './common';
 import { BangPhanBo, DongPb, HopVuot, LyDo, dongVuot } from './PhanBo';
 import { DotNhap, DotSua, dotGui, hangCd, soHopLe } from './DotSua';
 import { GomForm } from './gom';
@@ -173,9 +173,11 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
 
   const theoHm = src === 'PO';
 
-  const gui = () =>
+  const gui = (buocLuu: BuocLap) =>
     run(async () => {
-      const r = await rpc<KqTao>('lsx_tao', {
+      const r = await rpc<KqTao>('lsx_lap', {
+        p_loai: 'THUONG',
+        p_buoc: buocLuu,
         p: {
           src,
           plant,
@@ -240,9 +242,7 @@ export function LsxForm({ poId, onClose, onDone }: { poId?: number; onClose: () 
             </button>
           )}
           {((buoc === 1 && src === 'BLD') || buoc === 2) && (
-            <button type="button" className={btnPrimary} disabled={busy || !!loi1 || (src === 'PHIEU' && (!qty || !han))} onClick={gui}>
-              {src === 'BLD' ? 'Gửi đề xuất' : 'Tạo LSX (nháp)'}
-            </button>
+            <NutLap disabled={busy || !!loi1 || (src === 'PHIEU' && (!qty || !han))} onLap={gui} deXuat={src === 'BLD'} />
           )}
         </>
       }

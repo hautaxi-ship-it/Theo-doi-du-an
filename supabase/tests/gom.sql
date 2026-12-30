@@ -206,6 +206,37 @@ begin
   perform public.chuyen_list();
   perform public.chuyen_goi_y(kh, 'THCK');
   raise notice 'ĐẠT 7: hủy PO, số theo nhà máy, các màn kế hoạch';
+  -- ===== 8. Lưu nháp / trình / duyệt luôn trong một lần (0049) =====
+  perform public.sp_save('{"code":"T5C-C","name":"Sản phẩm C","line":"LKPT","bo_kien":10,"kien_20":40,"kien_40":100}');
+  p4 := pg_temp.po('T5C-8', kh, 40, t0 + 30, 'T5C-C');
+  r := public.lsx_gom_ung(jsonb_build_object('plant', 'THCK', 'customer_id', kh, 'sp_code', 'T5C-C', 'tuan', t0 + 14));
+  assert exists (select 1 from jsonb_array_elements(r -> 'lines') z where z ->> 'name' = 'Bộ T5C-C'), 'dòng PO có tên hạng mục: ' || (r -> 'lines')::text;
+  declare pj jsonb := jsonb_build_object('nguon', 'PO', 'plant', 'THCK', 'customer_id', kh, 'sp_code', 'T5C-C', 'tuan', t0 + 14,
+      'lines', jsonb_build_array(jsonb_build_object('line_id', pg_temp.dong(p4), 'qty', 10)));
+    pt jsonb := jsonb_build_object('src', 'PO', 'plant', 'THCK', 'line', 'LKPT', 'kind', 'M', 'start_date', td,
+      'lines', jsonb_build_array(jsonb_build_object('line_id', pg_temp.dong(p4), 'qty', 1, 'due', t0 + 30)));
+    m1 text;
+  begin
+    m1 := public.lsx_lap('GOM', pj, 'NHAP') ->> 'code';
+    assert (select duyet from public.lsx_plan where code = m1) = 'NHAP', 'lưu nháp';
+    m1 := public.lsx_lap('GOM', pj, 'TRINH') ->> 'code';
+    assert (select duyet from public.lsx_plan where code = m1) = 'CHO_DUYET', 'tạo và trình';
+    m1 := public.lsx_lap('GOM', pj, 'DUYET') ->> 'code';
+    assert (select duyet from public.lsx_plan where code = m1) = 'PHAT_HANH', 'tạo và duyệt luôn';
+    m1 := public.lsx_lap('THUONG', pt, 'DUYET') ->> 'code';
+    assert (select duyet from public.lsx_plan where code = m1) = 'PHAT_HANH', 'lệnh thường duyệt luôn';
+    m1 := public.lsx_lap('CHUYEN_L', jsonb_build_object('code', m1, 'due_date', t0 + 30,
+        'lines', jsonb_build_array(jsonb_build_object('line_id', pg_temp.dong(p4), 'qty', 5))), 'TRINH') ->> 'code';
+    assert (select duyet from public.lsx_plan where code = m1) = 'CHO_DUYET', 'chuyển L và trình';
+    r := public.lsx_lap('THUONG', jsonb_build_object('src', 'BLD', 'plant', 'THCK', 'line', 'LKPT', 'kind', 'L', 'purpose', 'thử 0049'), 'DUYET');
+    assert (select duyet from public.lsx_plan where code = r ->> 'code') is not null, 'đề xuất duyệt luôn cấp số: ' || r::text;
+    update public.app_settings set value = '{"on": false}' where key = 'qtv_duyet';
+    select count(*) into n from public.lsx_plan;
+    perform pg_temp.phai_loi(format($q$select public.lsx_lap('GOM', '%s'::jsonb, 'DUYET')$q$, pj), 'duyệt thay', 'tắt công tắc thì không duyệt luôn');
+    assert (select count(*) from public.lsx_plan) = n, 'bị chặn thì không sinh lệnh nháp';
+    update public.app_settings set value = '{"on": true}' where key = 'qtv_duyet';
+  end;
+  raise notice 'ĐẠT 8: lưu nháp / trình / duyệt luôn đúng';
 end $$;
 
 rollback;

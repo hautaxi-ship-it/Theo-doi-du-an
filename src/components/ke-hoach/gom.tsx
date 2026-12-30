@@ -9,7 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { td, th, useAction, useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
-import { DONG_SP, LY_DO_VUOT, Lsx, SlDong } from './common';
+import { BuocLap, DONG_SP, LY_DO_VUOT, Lsx, NutLap, SlDong } from './common';
 import { BangPhanBo, ChonPb, DongPb } from './PhanBo';
 import { hangCd, soHopLe } from './DotSua';
 
@@ -56,6 +56,7 @@ interface DongUng {
   con: number;
   unit: string;
   sl: SlDong;
+  name: string | null;
 }
 interface Ung {
   tuan: string;
@@ -78,7 +79,7 @@ export interface GomSan {
 }
 
 const dongPbGom = (lines: DongUng[], ten: string): DongPb[] =>
-  lines.map((l) => ({ line_id: l.line_id, name: ten, unit: l.unit, po_no: l.po_no, po_qty: l.qty, po_due: l.due, sl: l.sl }));
+  lines.map((l) => ({ line_id: l.line_id, name: l.name || ten, unit: l.unit, po_no: l.po_no, po_qty: l.qty, po_due: l.due, sl: l.sl }));
 
 export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () => void; onDone: (r: { code: string }) => void }) {
   const pv = usePhamVi();
@@ -89,8 +90,10 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
   const [cus, sp] = khoa.split('|');
   const chon = useRpc<Chon[]>(plant ? 'lsx_gom_chon' : null, { p_plant: plant });
   const ung = useRpc<Ung>(khoa ? 'lsx_gom_ung' : null, { p: { plant, customer_id: Number(cus), sp_code: sp, tuan } });
-  const c = chon.data?.find((x) => `${x.customer_id}|${x.sp_code}` === khoa);
-  const u = ung.data;
+  // chỉ dùng dữ liệu đúng với lựa chọn hiện tại, không giữ của lần chọn trước
+  const dsChon = chon.moi ? chon.data : null;
+  const c = dsChon?.find((x) => `${x.customer_id}|${x.sp_code}` === khoa);
+  const u = khoa && ung.moi ? ung.data : null;
   const [pb, setPb] = useState<ChonPb>({});
   const [qty, setQty] = useState('');
   const [qtyTay, setQtyTay] = useState(false);
@@ -102,7 +105,20 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
   const std = useRpc<{ stages: { stage: string; plant: string | null }[]; std: { stage: string; line: string; hours_unit: number }[] }>('std_list');
   const act = useAction();
   const dongSp = dong || c?.line || '';
-  const chonDs = chon.data?.filter((x) => !dongSp || x.line === dongSp);
+  const chonDs = dsChon?.filter((x) => !dongSp || x.line === dongSp);
+  const dongCo = DONG_SP.map((d) => ({ d, n: new Set(dsChon?.filter((x) => x.line === d).map((x) => x.sp_code)).size })).filter((x) => x.n > 0);
+  // đổi nhà máy / dòng / sản phẩm: xóa hết phần đã chọn và đã nhập của lựa chọn cũ
+  const datLai = () => {
+    setPb({});
+    setQty('');
+    setQtyTay(false);
+    setTen('');
+    setNote('');
+    setLyDo({ vuot_ly_do: '', vuot_ghi_chu: '' });
+    setCd(cdGoiY);
+    act.setError(null);
+    ung.setError(null);
+  };
 
   // gợi ý: PO có hạn giao trong cửa sổ (kể cả đã quá hạn); theo dự báo thì lấy SL dự báo tuần trừ phần đã lập
   useEffect(() => {
@@ -149,9 +165,11 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
                   ? 'Chọn lý do làm dư và ghi chú'
                   : null;
 
-  const tao = () =>
+  const tao = (buocLuu: BuocLap) =>
     act.run(async () => {
-      const r = await rpc<{ code: string }>('lsx_gom_tao', {
+      const r = await rpc<{ code: string }>('lsx_lap', {
+        p_loai: 'GOM',
+        p_buoc: buocLuu,
         p: {
           nguon,
           plant,
@@ -181,9 +199,7 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
           <button type="button" className={btnSecondary} onClick={onClose}>
             Bỏ qua
           </button>
-          <button type="button" className={btnPrimary} disabled={act.busy || !!loi} onClick={tao}>
-            Tạo LSX (nháp)
-          </button>
+          <NutLap disabled={act.busy || !!loi} onLap={tao} />
         </>
       }
     >
@@ -194,6 +210,7 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
             className={inputCls}
             value={plant}
             onChange={(e) => {
+              datLai();
               setPlant(e.target.value);
               setKhoa('');
               setDong('');
@@ -209,8 +226,9 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
             className={inputCls}
             value={dongSp}
             onChange={(e) => {
+              datLai();
               setDong(e.target.value);
-              if (c && c.line !== e.target.value) setKhoa('');
+              if (c?.line !== e.target.value) setKhoa('');
             }}
           >
             <option value="">Chọn…</option>
@@ -219,13 +237,14 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
             ))}
           </select>
         </Field>
-        <Field label="Khách hàng · Sản phẩm" required hint={chonDs && !chonDs.length ? 'Không có PO hay dự báo nào của sản phẩm thuộc dòng này' : 'Chọn trước thì tự điền dòng'}>
+        <Field label="Khách hàng · Sản phẩm" required hint="Chọn trước thì tự điền dòng">
           <select
             className={inputCls}
             value={khoa}
             onChange={(e) => {
+              datLai();
               setKhoa(e.target.value);
-              const x = chon.data?.find((z) => `${z.customer_id}|${z.sp_code}` === e.target.value);
+              const x = dsChon?.find((z) => `${z.customer_id}|${z.sp_code}` === e.target.value);
               if (x?.line) setDong(x.line);
             }}
           >
@@ -242,6 +261,30 @@ export function GomForm({ san, onClose, onDone }: { san?: GomSan; onClose: () =>
         </Field>
       </div>
 
+      {chonDs && !chonDs.length && (
+        <div role="status" className="text-xs text-slate-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          <div className="font-semibold">{dongSp ? `Dòng ${dongSp}` : `Nhà máy ${plant}`} chưa có sản phẩm nào có PO hay dự báo</div>
+          {dongCo.length > 0 && (
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              Dòng đang có:
+              {dongCo.map((x) => (
+                <button
+                  key={x.d}
+                  type="button"
+                  className={cn(btnSecondary, 'whitespace-nowrap')}
+                  onClick={() => {
+                    datLai();
+                    setKhoa('');
+                    setDong(x.d);
+                  }}
+                >
+                  {x.d}: {x.n} sản phẩm
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {khoa && !u && !ung.error && <Skeleton />}
       {u && (
         <>
