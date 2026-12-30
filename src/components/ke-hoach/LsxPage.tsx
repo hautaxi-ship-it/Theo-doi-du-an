@@ -112,6 +112,11 @@ export function LsxPage({ code }: { code: string }) {
         subtitle={x.order_name || NGUON[x.src]}
         actions={
           <>
+            {x.kind !== 'F' && x.status !== 'HUY' && (
+              <Link href={`/ke-hoach/lsx/${encodeURIComponent(x.code)}/bom`} className={btnSecondary}>
+                Import BOM
+              </Link>
+            )}
             {suaDuoc && (
               <button type="button" className={btnSecondary} onClick={() => setSua(true)}>
                 Sửa kế hoạch

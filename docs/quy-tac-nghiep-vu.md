@@ -686,3 +686,15 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - **Hai cột về cùng một điểm quét:** tạo 2 lượt (visit 1, 2) đúng thứ tự trong BOM.
 - **Tiến độ giai đoạn:** lấy từ điểm quét, phân về cột BOM / giai đoạn theo ánh xạ; điểm quét gom nhiều giai đoạn thì ghi rõ trong báo cáo.
 - Sửa ở Nền tảng → Danh mục → Công đoạn BOM (quyền `danhmuc.cong_doan_bom`); mọi tính toán đọc bảng này.
+
+### Import BOM (0055)
+
+- Import ở trang chi tiết LSX (nút "Import BOM"), quyền `bom.import`; một file dùng được cho nhiều LSX cùng PO. Không import cho lệnh F (lấy chi tiết từ LSX gốc) và lệnh đã hủy.
+- LSX nhiều hạng mục: mỗi hạng mục một BOM, Mục tự thêm số hạng mục ("2.1.3"). LSX gom: một BOM cho cả lệnh.
+- **SL chi tiết = SL lệnh (hoặc hạng mục) × SL/bộ.** SL/ĐH trong file khác thì cảnh báo, không dùng. Khối lượng quy đổi theo cùng tỷ lệ. SL/bộ trống tính là 1.
+- Công đoạn quét theo danh mục "Công đoạn BOM". Ô nhiều số ("2,4") là nhiều lượt; ô chỉ có "x" lấy thứ tự theo cột (lẫn với ô có số thì xếp sau, có cảnh báo).
+- Cột mua ngoài / ngoài phạm vi không tạo công đoạn. Dòng chỉ mua ngoài hoặc khách cấp không tạo chi tiết quét (vẫn lưu trong phiên bản BOM).
+- **Lỗi nặng, không ghi:** thiếu Mục, thiếu mã, thiếu hoặc sai SL, trùng Mục, trùng mã trong cùng cụm, không có công đoạn nào, cột chưa có trong danh mục, cột ngừng sử dụng, cột chưa có điểm quét (tạo hoặc nối ngay trên màn hình nếu có quyền `danhmuc.cong_doan_bom`).
+- **Phiên bản v1, v2…** lưu người import, thời điểm, thay đổi (thêm / bớt / đổi SL / đổi công đoạn). Ghép chi tiết theo Mục + mã, rồi theo mã.
+- **Không làm mất số đã quét:** không được bỏ công đoạn (lượt) đã quét hoặc giảm SL dưới số đã làm của chi tiết được giữ. Chi tiết bị bỏ thì hủy (không xóa), lịch sử quét còn.
+- **Cân đối vật tư:** theo vật liệu + quy cách của chi tiết không có chi tiết con; tồn kho (kg) và ngày dự kiến về nhập tay đến khi có phân hệ Kho.
