@@ -30,6 +30,10 @@ create function pg_temp.xong(c text, n numeric) returns void language sql as $$
   select id, 'Hàn THCK', 1, 0, n from public.items where lsx = c limit 1
   on conflict (item_id, stage, visit) do update set qty = excluded.qty $$;
 
+-- cảnh báo hạn giao (bỏ cảnh báo "chưa có người quét", 0054)
+create function pg_temp.cb(p text) returns jsonb language sql as
+$f$ select coalesce(jsonb_agg(e order by o), '[]'::jsonb) from jsonb_array_elements(public.lsx_canh_bao(p)) with ordinality t(e, o) where e::text not like '%người quét%' $f$;
+
 do $$
 declare a uuid; td date := public.v8_today(); t0 date := public.tuan_dau(public.v8_today()); kh bigint; kh2 bigint; p1 bigint; p2 bigint; p3 bigint; p4 bigint; p5 bigint;
   pk bigint; psp bigint; c text; c2 text; f4 text; f2 text; r jsonb; h bigint; h2 bigint; n int; w date; m date; m2 date; fc numeric; x public.lsx_plan;
@@ -79,12 +83,12 @@ begin
   perform pg_temp.phai_loi(format($q$select public.lsx_tao(jsonb_build_object('src','PO','plant','THCK','line','CHAS','kind','L',
     'lines', jsonb_build_array(jsonb_build_object('line_id',%s,'qty',100,'due','%s')), 'start_date','%s'))$q$, pg_temp.dong(psp), t0 + 18, td), 'thuộc dòng', 'lệnh thường khác dòng');
   perform pg_temp.phai_loi($q$select public.sp_save('{"code":"T5C-A","name":"Sản phẩm A","line":"CHAS"}')$q$, 'không đổi sang dòng', 'đổi dòng khi đã có LSX');
-  assert jsonb_array_length(public.lsx_canh_bao(c)) = 0, public.lsx_canh_bao(c)::text;
+  assert jsonb_array_length(pg_temp.cb(c)) = 0, pg_temp.cb(c)::text;
   update public.lsx_plan set tuan = t0 + 21 where code = c;      -- hạn sớm nhất t0 + 16
-  assert public.lsx_canh_bao(c) ->> 0 like 'Tuần sản xuất bắt đầu%sau hạn giao%', public.lsx_canh_bao(c)::text;
+  assert pg_temp.cb(c) ->> 0 like 'Tuần sản xuất bắt đầu%sau hạn giao%', pg_temp.cb(c)::text;
   update public.lsx_plan set tuan = t0 + 7 where code = c;
   update public.po_line set due = t0 + 45 where id = pg_temp.dong(p3);
-  assert public.lsx_canh_bao(c) ->> 0 like '%cách nhau 29 ngày%', public.lsx_canh_bao(c)::text;
+  assert pg_temp.cb(c) ->> 0 like '%cách nhau 29 ngày%', pg_temp.cb(c)::text;
   update public.po_line set due = t0 + 24 where id = pg_temp.dong(p3);
   r := public.lsx_gom_ung(jsonb_build_object('plant', 'THCK', 'customer_id', kh, 'sp_code', 'T5C-A', 'tuan', t0 + 7, 'code', c));
   assert (select count(*) from jsonb_array_elements(r -> 'lines') z where (z ->> 'cua_lenh')::boolean and (z ->> 'con')::numeric = (z ->> 'qty')::numeric and (z -> 'sl' ->> 'da')::numeric = 0) = 3,

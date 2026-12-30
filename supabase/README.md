@@ -36,6 +36,7 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 5u | `migrations/0051_f_sua_tu_cong_doan.sql` | Lệnh F: "Sửa từ công đoạn" không được sau công đoạn gây lỗi |
 | 5v | `migrations/0052_cong_doan_bom.sql` | Mốc 5B phần 1: 13 giai đoạn, danh mục công đoạn BOM (cột AY–FX), quyền `danhmuc.cong_doan_bom` |
 | 5w | `migrations/0053_anh_xa_diem_quet.sql` | Nhật ký ánh xạ Cột BOM → Điểm quét |
+| 5x | `migrations/0054_diem_quet.sql` | Cột ngừng sử dụng, 7 điểm quét cũ, gán người quét, cảnh báo điểm chưa có người quét |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
 | 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` → `seed/05_don_hang_demo_them.sql` → `seed/06_demo_po_vong_doi.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 

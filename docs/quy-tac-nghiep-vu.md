@@ -676,6 +676,12 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - SMRM và Xưởng TBDD thuộc nhà máy THCK. EO "Lắp đặt" là **sau giao**: hiện riêng, không tính hạn giao.
 - **Tách hai khái niệm (0053):** "Cột BOM" (130 cột: khối lượng, giai đoạn, lập kế hoạch) và "Điểm quét" (nơi xưởng thật sự quét: tổ / máy / khu vực, bảng `stages`). Ánh xạ **nhiều-một** Cột BOM → Điểm quét, sửa được, có nhật ký; mọi chỗ tạo bước quét khi import BOM đọc bảng này. Cách quét không đổi.
 - **Ánh xạ ban đầu** theo 23 công đoạn quét của hệ thống cũ. Điểm chung (một điểm nhiều cột) phải được duyệt trước khi lưu.
+- **Quy tắc đã duyệt (0054):**
+  - Mỗi cột BOM loại "Trong nhà máy" và "Gia công ngoài" là **một điểm quét riêng**, tên "Công đoạn – Xưởng/Nhà máy", không trùng. Cột đã nối giữ điểm hiện có. Danh sách tên mới phải được duyệt trước khi tạo.
+  - Cột kho giữ điểm quét kho. Mua ngoài, khách cấp, NM khác: không tạo điểm quét sản xuất (ghi nhận khi nhận hàng). Ngoài phạm vi: không tạo.
+  - **Ngừng sử dụng:** EW, EX (xưởng sơn TBDD đã hủy): không xóa, không điểm quét, không giai đoạn; BOM đánh dấu 2 cột này thì báo lỗi cho Kỹ thuật. Bật lại được.
+  - **7 điểm quét cũ gộp** (Hàn THCK, Sơn THCK, Hàn Dân dụng, Lắp ráp Dân dụng, Cắt Plasma TBCD, Gia công SMRM, Khung thân vỏ KTV): LSX cũ quét tiếp; không dùng cho BOM mới; có giai đoạn để báo cáo cộng được.
+  - **Người quét** gán theo điểm quét (Nền tảng → Gán người quét, quản trị viên), dùng cơ chế quyền quét công đoạn cũ. LSX có chi tiết đi qua điểm chưa có người quét thì cảnh báo.
 - **Cột chưa có điểm quét:** không tạo hàng loạt; import BOM báo "Chưa có điểm quét" để người có quyền tạo mới hoặc gán vào điểm có sẵn ngay trên màn import.
 - **Hai cột về cùng một điểm quét:** tạo 2 lượt (visit 1, 2) đúng thứ tự trong BOM.
 - **Tiến độ giai đoạn:** lấy từ điểm quét, phân về cột BOM / giai đoạn theo ánh xạ; điểm quét gom nhiều giai đoạn thì ghi rõ trong báo cáo.
