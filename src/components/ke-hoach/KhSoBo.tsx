@@ -205,7 +205,7 @@ export function KhSoBoTab({ code }: { code: string }) {
                       {(g.gd === 1 || g.gd === 5) && (
                         <tr>
                           <td colSpan={7} className="px-2 py-1 text-[10px] font-bold uppercase text-slate-600 bg-slate-100">
-                            {g.gd === 1 ? 'Chuẩn bị (nối tiếp, xong mới làm bước sau)' : 'Sản xuất'}
+                            <span className="sticky left-2">{g.gd === 1 ? 'Chuẩn bị (nối tiếp, xong mới làm bước sau)' : 'Sản xuất'}</span>
                           </td>
                         </tr>
                       )}
