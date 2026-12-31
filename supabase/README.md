@@ -40,6 +40,7 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 5y | `migrations/0055_import_bom.sql` | Import BOM (phiên bản), tạo chi tiết theo danh mục công đoạn, cân đối vật tư |
 | 5z | `migrations/0056_tao_diem_quet.sql` | Tạo 84 điểm quét cho các cột BOM còn lại (một lần), điểm quét SMRM đúng nhà máy |
 | 5z1 | `migrations/0057_tong_quan_sx.sql` | Tổng quan sản xuất theo LSX, tồn đọng công đoạn, chi tiết cản tiến độ |
+| 5z2 | `migrations/0058_kh_tree_nhanh.sql` | Cây khách hàng nhanh hơn: một truy vấn gộp, thêm chỉ mục (kiểm thử `tests/kh_tree.sql`; demo cụm cha – con `seed/13_demo_cum_han.sql`) |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
 | 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` → `seed/05_don_hang_demo_them.sql` → `seed/06_demo_po_vong_doi.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 
