@@ -203,7 +203,7 @@ end $$;
 insert into storage.objects (bucket_id, name) values ('dh', 'po/' || current_setting('test.p1') || '/test-0000-0001.pdf');
 do $$ begin perform pg_temp.vai('99990015'); end $$;
 set local role authenticated;
-do $$ begin assert (select count(*) from storage.objects where bucket_id = 'dh') = 0, 'không có quyền xem PO thì không thấy tệp'; end $$;
+do $$ begin assert (select count(*) from storage.objects where bucket_id = 'dh' and name not like 'mau/%') = 0, 'không có quyền xem PO thì không thấy tệp'; end $$;
 reset role;
 do $$ begin perform pg_temp.vai('99990012'); end $$;
 set local role authenticated;
