@@ -87,7 +87,7 @@ export function KpiCard({ label, value, sub, tone, active, onClick, href, tach, 
 
 export function KpiStrip({ items, loading }: { items: Kpi[]; loading?: boolean }) {
   return (
-    <div className={cn('grid grid-cols-2 gap-2 mb-3', items.length === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
+    <div className={cn('grid grid-cols-2 gap-2 mb-3', items.length === 5 ? 'lg:grid-cols-5' : items.length === 6 ? 'lg:grid-cols-3' : 'lg:grid-cols-4')}>
       {items.map(({ id, ...k }) => (
         <KpiCard key={id} id={id} {...k} loading={loading} />
       ))}

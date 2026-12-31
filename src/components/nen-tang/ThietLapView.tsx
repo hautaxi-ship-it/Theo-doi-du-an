@@ -54,6 +54,7 @@ export function ThietLapView() {
   const qtv = useRpc<boolean>('qtv_duyet_get');
   const act = useAction();
   const form = useRpc<{ lech_ngay: number }>('lsx_cfg_get');
+  const cho = useRpc<{ cho_nhan_ngay: number }>('sx_rules_get');
   return (
     <div className="max-w-3xl">
       <PageHeader title="Thiết lập" subtitle="Cấu hình chung của phần mềm." />
@@ -102,6 +103,27 @@ export function ThietLapView() {
             <span>ngày</span>
           </label>
           <div className="text-slate-600 mt-1">Chỉ cảnh báo ở form Tạo LSX, không chặn.</div>
+        </Card>
+      )}
+      {cho.data && (
+        <Card className="p-3 mb-3 text-xs">
+          <label className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-slate-800">Chi tiết chờ nhận quá</span>
+            <input
+              key={cho.data.cho_nhan_ngay}
+              type="number"
+              min={0}
+              max={90}
+              className={cn(inputCls, 'w-20')}
+              defaultValue={cho.data.cho_nhan_ngay}
+              disabled={act.busy}
+              onBlur={(e) => {
+                const v = Number(e.target.value);
+                if (e.target.value !== '' && v !== cho.data!.cho_nhan_ngay) act.run(() => rpc('sx_rules_put', { p_cho_nhan: v })).then(() => cho.reload());
+              }}
+            />
+            <span>ngày thì nêu ở “Chi tiết cản tiến độ”</span>
+          </label>
         </Card>
       )}
       <CaiGom />

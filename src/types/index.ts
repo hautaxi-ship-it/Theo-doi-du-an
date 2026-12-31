@@ -393,24 +393,54 @@ export interface BcTienDo {
   today: string;
 }
 
-/** tq_nha_may() */
-export interface TqPlant {
-  plant: string;
-  name: string | null;
-  internal: boolean | null;
-  total: number;
-  done: number;
-  doing: number;
-  late: number;
-  todo: number;
-  ho_wait: number;
+/** sx_tong_quan() (0057): khối lượng, giờ công chuẩn, lượt công đoạn của một LSX (toàn lệnh hoặc phần của một nhà máy) */
+export interface SxSo {
+  kg: number;
+  kg_xong: number;
+  thieu_kg: number;
+  gio: number;
+  gio_xong: number;
+  thieu_gio: number;
+  luot: number;
+  luot_xong: number;
+  /** giai đoạn sản xuất sớm nhất còn việc; null = đã xong */
+  gd: number | null;
 }
-export interface TqNhaMay {
-  plants: TqPlant[];
-  items: { total: number; done: number; doing: number; late: number; todo: number };
-  handover: { plant: string; kind: CgKind; n: number; qty: number }[];
-  tracked: string[];
+export interface SxLsx {
+  code: string;
+  plant: string;
+  order_name: string | null;
+  kind: string;
+  tt: 'CHAY' | 'DUNG';
+  delay: string | null;
+  due: string | null;
+  pct_kh: number;
+  /** được mở trang chi tiết LSX */
+  xem: boolean;
+  n_items: number;
+  tong: SxSo | null;
+  nm: Record<string, SxSo>;
+}
+export interface SxBuoc {
+  stage: string;
+  plant: string;
+  xuong: string | null;
+  gd: number | null;
+  cho_luot: number;
+  cho_kg: number;
+  cho_thieu_kg: number;
+  nhan_luot: number;
+  nhan_kg: number;
+  nhan_thieu_kg: number;
+  gio: number;
+  thieu_gio: number;
+  nang_luc: number | null;
+}
+export interface SxTongQuan {
   today: string;
+  ds: SxLsx[];
+  buoc: SxBuoc[];
+  gd: { id: number; ten: string }[];
 }
 
 /** ovw_stats() của hệ thống cũ */

@@ -16,6 +16,7 @@ import { CanhBao, DN, DN_TT, HangMuc, HopLyDo, LOAI, LoaiDn, Lsx, DeNghi, NGUON,
 import { BangPhanBo, DongPb, HopVuot, LyDo, dongVuot } from './PhanBo';
 import { DotNhap, DotSua, dotGui } from './DotSua';
 import { KhoiF, LsxFForm } from './LsxF';
+import { CanTienDo } from './CanTienDo';
 import { DaiKhoa, GomCt, PoTrongLenh, SuaGom, congNgay } from './gom';
 
 type Line = HangMuc & { po_no: string; sl: SlDong };
@@ -486,19 +487,23 @@ export function LsxPage({ code }: { code: string }) {
               Số liệu từ quét QR. % hạng mục tính theo giờ công chuẩn (công đoạn chưa khai giờ chuẩn thì theo số chi tiết); % LSX là bình quân theo giờ công.
             </div>
           </Card>
-          <Bang
-            rong="Chưa có chi tiết (BOM nhập ở mốc Vật tư & định mức)"
-            cot={[...(data.lines.length > 1 && !x.gom ? ['Hạng mục'] : []), 'Mục', 'Mã chi tiết', 'Tên', 'Định mức', 'SL cần', 'Công đoạn']}
-            dong={data.items.map((i) => [
-              ...(data.lines.length > 1 && !x.gom ? [data.lines.find((l) => l.line_id === i.po_line_id)?.name || 'Chưa gắn'] : []),
-              i.item_no,
-              i.part_code,
-              i.part_name,
-              fmtNum(i.qty_per_product, 2),
-              fmtNum(i.qty_required, 2),
-              (i.steps || []).join(' → '),
-            ])}
-          />
+          <CanTienDo code={x.code} />
+          <details className="group">
+            <summary className="cursor-pointer text-xs font-bold text-slate-800 py-2">Xem toàn bộ {fmtNum(data.items.length)} chi tiết và công đoạn</summary>
+            <Bang
+              rong="Chưa có chi tiết (bấm Import BOM để nạp)"
+              cot={[...(data.lines.length > 1 && !x.gom ? ['Hạng mục'] : []), 'Mục', 'Mã chi tiết', 'Tên', 'Định mức', 'SL cần', 'Công đoạn']}
+              dong={data.items.map((i) => [
+                ...(data.lines.length > 1 && !x.gom ? [data.lines.find((l) => l.line_id === i.po_line_id)?.name || 'Chưa gắn'] : []),
+                i.item_no,
+                i.part_code,
+                i.part_name,
+                fmtNum(i.qty_per_product, 2),
+                fmtNum(i.qty_required, 2),
+                (i.steps || []).join(' → '),
+              ])}
+            />
+          </details>
         </>
       )}
 

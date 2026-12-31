@@ -328,7 +328,7 @@ Làm **giống hệt hệ thống cũ** (bản vá 0021 PHẦN 2 "Bước trư�
   - Hoàn tác bước sau thì bước trước **tự trở về số của nó** (lũy kế hiệu lực tính lại), dòng chờ nhận đã tự đóng sẽ mở lại. Vì vậy không có chặn thêm theo trình tự.
 - **Nhãn QR cũ quét được:** nhãn ghi mã LSX cũ (`items.lsx_old`, dạng `HẠNG_MỤC.STT/THÁNG`) được đổi sang mã mới (`scan_code_new`) khi khớp đúng một chi tiết theo LSX cũ + mục + mã chi tiết.
 - **Đơn vị đếm trễ hạn:**
-  - Tổng quan đếm **chi tiết trễ hạn**: chi tiết có ít nhất một công đoạn (của nhà máy đó) đã quá hạn mà chưa xong.
+  - Tổng quan sản xuất đếm theo **LSX** (mục “Tổng quan sản xuất 3 tầng” ở cuối tài liệu), không đếm theo mã chi tiết.
   - Báo cáo đếm **lượt công đoạn trễ hạn**: mỗi chi tiết ở mỗi công đoạn là một lượt.
   - Hạn của công đoạn là hạn công đoạn, nếu không có thì là hạn giao.
 
@@ -698,3 +698,19 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - **Phiên bản v1, v2…** lưu người import, thời điểm, thay đổi (thêm / bớt / đổi SL / đổi công đoạn). Ghép chi tiết theo Mục + mã, rồi theo mã.
 - **Không làm mất số đã quét:** không được bỏ công đoạn (lượt) đã quét hoặc giảm SL dưới số đã làm của chi tiết được giữ. Chi tiết bị bỏ thì hủy (không xóa), lịch sử quét còn.
 - **Cân đối vật tư:** theo vật liệu + quy cách của chi tiết không có chi tiết con; tồn kho (kg) và ngày dự kiến về nhập tay đến khi có phân hệ Kho.
+
+## Tổng quan sản xuất 3 tầng (chốt 31/12/2026, 0057)
+
+- **Tầng tổng quan** (Tiến độ SX › Tổng quan sản xuất): đơn vị chính là **LSX**.
+  - Đang chạy: đã phát hành hoặc được sản xuất trước, chưa hoàn thành, không dừng.
+  - Trễ / nguy cơ trễ: cùng công thức với màn hình Lệnh sản xuất (`lsx_gon`). Sắp giao: hạn trong 7 / 14 ngày tới. Đang dừng đếm riêng.
+  - Theo nhà máy: LSX được tính ở mọi nhà máy có công đoạn (hoặc chủ trì); Toàn khối đếm mỗi LSX một lần.
+  - % tiến độ: theo khối lượng (`items.kl_dh`); có LSX thiếu kg thì theo giờ công chuẩn; thiếu cả giờ chuẩn thì theo lượt công đoạn (SL × số công đoạn). Thẻ ghi rõ đang tính theo cách nào. Một nhà máy chỉ tính công đoạn của nhà máy đó.
+  - “LSX đang ở giai đoạn nào”: mỗi LSX đang chạy đứng ở giai đoạn sản xuất sớm nhất còn việc chưa xong.
+- **Tầng công đoạn**: chờ làm (công đoạn trước đã xong, trừ phần đang chờ nhận) và chờ nhận, tính bằng kg và lượt. Số tuần tồn = giờ công chuẩn ÷ năng lực giờ / tuần; trên 1 tuần là nghẽn (đỏ), từ 0,7 tuần là sắp nghẽn (vàng). Lệnh đang dừng không tính.
+- **Tầng LSX** (chi tiết LSX › Tiến độ), “Chi tiết cản tiến độ”, chỉ nêu ngoại lệ:
+  - Trễ hạn: công đoạn đầu tiên quá hạn mà chưa đủ số (hạn công đoạn, không có thì hạn giao).
+  - Thiếu đồng bộ: cụm có bước Hàn / Lắp ráp chưa xong, còn chi tiết con (`parent_id`) chưa xong, và đã có con xong đang chờ, hoặc cụm đã làm dở, hoặc đã tới ngày bắt đầu / quá hạn.
+  - Chờ nhận quá X ngày (Thiết lập, mặc định 2).
+  - Đang có lệnh F làm lại.
+  - “Chưa có phiếu giao việc”: bật khi có giai đoạn Giao việc máy.
