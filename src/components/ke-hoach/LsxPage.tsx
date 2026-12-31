@@ -9,6 +9,7 @@ import { ApprovalStepper, Card, EmptyState, PlantBadge, ProgressBar, Skeleton, S
 import { ErrorBox, Field, Modal, PageHeader, btnDanger, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { fmtTime, td, th, useAction, useRpc } from '@/components/don-hang/common';
 import { useAuth } from '@/context/AuthContext';
+import { KhSoBoTab } from './KhSoBo';
 import { moTep, taiTepLsx, xoaTepLsx } from '@/lib/dh-files';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
@@ -51,7 +52,7 @@ interface ChiTiet {
   files: { id: number; path: string; name: string; size: number; at: string; by_name: string; xoa: boolean }[];
   them_file: boolean;
 }
-type Tab = 'tt' | 'po' | 'dot' | 'lich' | 'td' | 'io' | 'nk';
+type Tab = 'tt' | 'po' | 'dot' | 'kh' | 'lich' | 'td' | 'io' | 'nk';
 
 function buoc(x: Lsx): Step[] {
   const trinh = x.duyet !== 'NHAP';
@@ -256,6 +257,7 @@ export function LsxPage({ code }: { code: string }) {
           { id: 'tt', label: 'Thông tin' },
           { id: 'po', label: x.gom ? 'PO trong lệnh' : 'Hạng mục', count: data.lines.length },
           { id: 'dot', label: 'Đợt', count: data.dots.length },
+          ...(can('kh.xem') ? [{ id: 'kh' as const, label: 'Kế hoạch' }] : []),
           { id: 'lich', label: 'Lịch công đoạn', count: data.stages.length },
           { id: 'td', label: 'Tiến độ' },
           { id: 'io', label: 'IO' },
@@ -413,6 +415,8 @@ export function LsxPage({ code }: { code: string }) {
           ])}
         />
       )}
+
+      {tab === 'kh' && <KhSoBoTab code={x.code} />}
 
       {tab === 'lich' && (
         <>

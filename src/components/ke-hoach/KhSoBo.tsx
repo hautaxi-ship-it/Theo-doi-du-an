@@ -1,0 +1,268 @@
+'use client';
+
+// Tab “Kế hoạch” của LSX: kế hoạch sơ bộ theo giai đoạn (0061). Máy chủ lùi lịch; màn hình chỉ nhập số ngày.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { rpc } from '@/lib/supabase';
+import { Card, EmptyState, Skeleton, StatusChip } from '@/components/chung';
+import { ErrorBox, Field, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
+import { GD_MAU } from './gd-mau';
+import { cn } from '@/lib/utils';
+
+interface Gd { gd: number; ten: string; chuan_bi: boolean; ngay: number; bd: string | null; kt: string | null; khong_can: boolean; ly_do: string; tai: number | null }
+interface KhSoBo {
+  code: string; kind: 'L' | 'M' | 'F'; gom: boolean; qty: number | null; uu_tien: boolean; trang_thai: 'CHUA_CO' | 'SO_BO'; da_luu: boolean;
+  luu_luc: string | null; luu_boi: string | null; ghi_chu: string;
+  han_giao: string | null; han_tu: string; han_tinh: string | null; han_tinh_tu: string | null;
+  gap: number; du_phong: number; tu: string; gd: Gd[]; bd: string | null; kt: string | null; thieu: number; today: string; duoc_sua: boolean; tt: string; pct: number;
+  tuong_tu: { code: string; order_name: string }[];
+}
+interface Nhap { han_giao: string; gap: string; du_phong: string; tu: string; ghi_chu: string; gd: { gd: number; ngay: string; khong_can: boolean; ly_do: string }[] }
+
+const tuKetQua = (r: KhSoBo): Nhap => ({
+  han_giao: r.han_giao || '', gap: String(r.gap), du_phong: String(r.du_phong), tu: r.tu, ghi_chu: r.ghi_chu,
+  gd: r.gd.map((g) => ({ gd: g.gd, ngay: String(g.ngay), khong_can: g.khong_can, ly_do: g.ly_do })),
+});
+const thamSo = (n: Nhap) => ({
+  han_giao: n.han_giao || null, gap: Number(n.gap) || 0, du_phong: Number(n.du_phong) || 0, tu: n.tu, ghi_chu: n.ghi_chu,
+  gd: n.gd.map((g) => ({ gd: g.gd, ngay: Math.max(0, Math.round(Number(g.ngay) || 0)), khong_can: g.khong_can, ly_do: g.ly_do })),
+});
+const soNgay = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+const th = 'px-2 py-2 text-left text-[10px] font-bold text-slate-600 uppercase tracking-wide bg-slate-50 border-b border-slate-200 whitespace-nowrap';
+const td = 'px-2 py-1.5 text-xs text-slate-800 border-b border-slate-100 align-middle';
+
+export function KhSoBoTab({ code }: { code: string }) {
+  const [kq, setKq] = useState<KhSoBo | null>(null);
+  const [nhap, setNhap] = useState<Nhap | null>(null);
+  const [doi, setDoi] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const lan = useRef(0);
+
+  const goi = useCallback(async (p: Record<string, unknown> | null, napLai: boolean) => {
+    const id = ++lan.current;
+    setErr(null);
+    try {
+      const r = await rpc<KhSoBo>('kh_so_bo', { p_code: code, p });
+      if (id !== lan.current) return;
+      setKq(r);
+      if (napLai) setNhap(tuKetQua(r));
+    } catch (e) {
+      if (id === lan.current) setErr((e as Error).message);
+    }
+  }, [code]);
+
+  useEffect(() => {
+    setDoi(false);
+    void goi(null, true);
+  }, [goi]);
+
+  // sửa số ngày / hạn giao → máy chủ tính thử (chưa lưu)
+  const hen = useRef<ReturnType<typeof setTimeout>>();
+  const sua = (f: (n: Nhap) => Nhap) => {
+    if (!nhap) return;
+    const moi = f(nhap);
+    setNhap(moi);
+    setDoi(true);
+    setMsg(null);
+    clearTimeout(hen.current);
+    hen.current = setTimeout(() => void goi(thamSo(moi), false), 400);
+  };
+  useEffect(() => () => clearTimeout(hen.current), []);
+  const suaGd = (gd: number, v: Partial<Nhap['gd'][number]>) => sua((n) => ({ ...n, gd: n.gd.map((g) => (g.gd === gd ? { ...g, ...v } : g)) }));
+
+  const chep = async (che: string) => {
+    if (!nhap || !che) return;
+    clearTimeout(hen.current);
+    setDoi(true);
+    setMsg(null);
+    await goi({ han_giao: nhap.han_giao || null, gap: Number(nhap.gap) || 0, du_phong: Number(nhap.du_phong) || 0, chep: che }, true);
+  };
+
+  const luu = async () => {
+    if (!nhap) return;
+    clearTimeout(hen.current);
+    lan.current++;
+    setBusy(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      const r = await rpc<KhSoBo>('kh_so_bo_luu', { p_code: code, p: thamSo(nhap) });
+      setKq(r);
+      setNhap(tuKetQua(r));
+      setDoi(false);
+      setMsg('Đã lưu kế hoạch sơ bộ.');
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!kq || !nhap) return err ? <ErrorBox message={err} /> : <Skeleton />;
+  const sd = kq.duoc_sua;
+  const dau = [kq.bd, kq.today].filter(Boolean).sort()[0] as string;
+  const cuoi = [kq.kt, kq.han_giao, kq.today].filter(Boolean).sort().pop() as string;
+  const tong = Math.max(1, soNgay(dau, cuoi) + 1);
+  const vt = (d: string) => (soNgay(dau, d) / tong) * 100;
+
+  const o = (nhan: string, gia: React.ReactNode, phu: React.ReactNode, mau = 'text-slate-900') => (
+    <Card className="p-3">
+      <div className="text-[10px] font-bold uppercase text-slate-500">{nhan}</div>
+      <div className={cn('text-lg font-black', mau)}>{gia}</div>
+      <div className="text-[11px] text-slate-600">{phu}</div>
+    </Card>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {kq.da_luu ? <StatusChip tone="cam">KH sơ bộ</StatusChip> : <StatusChip tone="xam">Chưa có KH</StatusChip>}
+        {kq.uu_tien && <StatusChip tone="do">Ưu tiên cao · lệnh làm lại</StatusChip>}
+        {doi && <StatusChip tone="xanh">Đang xem thử, chưa lưu</StatusChip>}
+        <span className="text-[11px] text-slate-600">
+          {nhap.tu}
+          {kq.da_luu && kq.luu_luc ? ` · lưu ${fmtDate(kq.luu_luc)}${kq.luu_boi ? ` (${kq.luu_boi})` : ''}` : ''}
+          {kq.gom ? ` · khối lượng theo tổng SL lệnh ${fmtNum(kq.qty)}` : ''}
+        </span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {o('Hạn giao', kq.han_giao ? fmtDate(kq.han_giao) : 'Chưa có', kq.han_giao ? kq.han_tu : 'Nhập hạn giao để lùi lịch')}
+        {o('Bắt đầu chậm nhất', kq.bd ? fmtDate(kq.bd) : '—', kq.bd ? `Kết thúc ${fmtDate(kq.kt)}` : '')}
+        {kq.tt === 'HOAN_THANH' || kq.tt === 'HUY'
+          ? o('So với hôm nay', kq.tt === 'HUY' ? 'LSX đã hủy' : 'Đã hoàn thành', 'Không lập thêm kế hoạch', 'text-slate-900')
+          : kq.thieu > 0
+          ? o('So với hôm nay', `Thiếu ${fmtNum(kq.thieu)} ngày`, `Ngày làm việc đã qua kể từ lúc phải bắt đầu${kq.pct > 0 ? ` (đã quét ${fmtNum(kq.pct, 1)}%)` : ''}. Hạn giao không tự dời.`, 'text-rose-700')
+          : o('So với hôm nay', kq.bd ? 'Còn kịp' : '—', kq.bd ? 'Tính theo ngày làm việc' : '', 'text-emerald-700')}
+      </div>
+      {kq.da_luu && kq.han_tinh && kq.han_tinh !== kq.han_giao && (
+        <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          Hạn theo dữ liệu hiện tại là {fmtDate(kq.han_tinh)} ({kq.han_tinh_tu}), khác hạn trong kế hoạch.
+        </div>
+      )}
+      <ErrorBox message={err} />
+      {msg && <div role="status" className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">{msg}</div>}
+
+      {sd && (
+        <Card className="p-3 space-y-2">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <Field label="Hạn giao dùng để lùi lịch">
+              <input type="date" className={inputCls} value={nhap.han_giao} onChange={(e) => sua((n) => ({ ...n, han_giao: e.target.value }))} />
+            </Field>
+            <Field label="Gối đầu (%)">
+              <input type="number" min={0} max={90} className={inputCls} value={nhap.gap} onChange={(e) => sua((n) => ({ ...n, gap: e.target.value }))} />
+            </Field>
+            <Field label="Dự phòng trước hạn (ngày)">
+              <input type="number" min={0} max={30} className={inputCls} value={nhap.du_phong} onChange={(e) => sua((n) => ({ ...n, du_phong: e.target.value }))} />
+            </Field>
+            <Field label="Chép thời gian từ LSX tương tự">
+              <select className={inputCls} value="" onChange={(e) => void chep(e.target.value)} disabled={!kq.tuong_tu.length}>
+                <option value="">{kq.tuong_tu.length ? 'Chọn LSX đã hoàn thành…' : 'Chưa có LSX hoàn thành cùng dòng'}</option>
+                {kq.tuong_tu.map((t) => (
+                  <option key={t.code} value={t.code}>{t.code} · {t.order_name}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <Field label="Ghi chú">
+            <input className={inputCls} value={nhap.ghi_chu} onChange={(e) => sua((n) => ({ ...n, ghi_chu: e.target.value }))} />
+          </Field>
+          <div className="flex flex-wrap gap-2 justify-end">
+            <button type="button" className={btnSecondary} onClick={() => void chep('MAU')}>Lấy lại theo mẫu dòng sản phẩm</button>
+            <button type="button" className={btnPrimary} disabled={busy || (!doi && kq.da_luu) || !kq.bd} onClick={() => void luu()}>Lưu kế hoạch sơ bộ</button>
+          </div>
+        </Card>
+      )}
+
+      <Card className="overflow-hidden">
+        {!kq.gd.length ? (
+          <EmptyState text="Chưa lùi lịch được" hint="LSX chưa có hạn giao: nhập hạn giao ở trên." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr>
+                  <th className={cn(th, 'sticky left-0 z-10')}>Giai đoạn</th>
+                  <th className={th}>Số ngày</th>
+                  <th className={th}>Không cần</th>
+                  <th className={th}>Bắt đầu</th>
+                  <th className={th}>Kết thúc</th>
+                  <th className={th} title="Số LSX khác của cùng nhà máy chạy giai đoạn này trong cùng khoảng ngày">Cùng tải</th>
+                  <th className={cn(th, 'w-2/5 min-w-[220px]')}>
+                    <div className="flex justify-between font-normal normal-case">
+                      <span>{fmtDate(dau)}</span>
+                      <span>{fmtDate(cuoi)}</span>
+                    </div>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {kq.gd.map((g) => {
+                  const n = nhap.gd.find((x) => x.gd === g.gd);
+                  if (!n) return null;
+                  return (
+                    <React.Fragment key={g.gd}>
+                      {(g.gd === 1 || g.gd === 5) && (
+                        <tr>
+                          <td colSpan={7} className="px-2 py-1 text-[10px] font-bold uppercase text-slate-600 bg-slate-100">
+                            {g.gd === 1 ? 'Chuẩn bị (nối tiếp, xong mới làm bước sau)' : 'Sản xuất'}
+                          </td>
+                        </tr>
+                      )}
+                      <tr className={cn(!g.bd && 'bg-slate-50/60')}>
+                        <td className={cn(td, 'whitespace-nowrap font-semibold sticky left-0 z-10 bg-white')}>
+                          <span aria-hidden="true" className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style={{ background: GD_MAU[g.gd] }} />
+                          {g.gd}. {g.ten}
+                        </td>
+                        <td className={td}>
+                          <input
+                            type="number" min={0} max={365} aria-label={`Số ngày ${g.ten}`} disabled={!sd || n.khong_can}
+                            value={n.khong_can ? '' : n.ngay} onChange={(e) => suaGd(g.gd, { ngay: e.target.value })}
+                            className={cn(inputCls, 'w-16 text-right')}
+                          />
+                        </td>
+                        <td className={td}>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="checkbox" aria-label={`Không cần ${g.ten}`} disabled={!sd} checked={n.khong_can}
+                              onChange={(e) => suaGd(g.gd, { khong_can: e.target.checked, ngay: e.target.checked ? '0' : '1' })}
+                            />
+                            {n.khong_can && (
+                              <input
+                                aria-label={`Lý do không cần ${g.ten}`} placeholder="Lý do (bắt buộc)" disabled={!sd} value={n.ly_do}
+                                onChange={(e) => suaGd(g.gd, { ly_do: e.target.value })} className={cn(inputCls, 'w-40', !n.ly_do.trim() && 'border-rose-400')}
+                              />
+                            )}
+                          </div>
+                        </td>
+                        <td className={cn(td, 'whitespace-nowrap')}>{g.bd ? fmtDate(g.bd) : '—'}</td>
+                        <td className={cn(td, 'whitespace-nowrap')}>{g.kt ? fmtDate(g.kt) : '—'}</td>
+                        <td className={cn(td, 'whitespace-nowrap')}>{g.tai ? `${fmtNum(g.tai)} LSX` : '—'}</td>
+                        <td className={td}>
+                          <div className="relative h-4">
+                            {g.bd && g.kt && (
+                              <div
+                                title={`${g.ten}: ${fmtDate(g.bd)} – ${fmtDate(g.kt)} (kế hoạch sơ bộ)`}
+                                className="absolute top-0.5 h-3 rounded-sm border-2 border-dashed"
+                                style={{ left: `${vt(g.bd)}%`, width: `${Math.max(1.5, ((soNgay(g.bd, g.kt) + 1) / tong) * 100)}%`, borderColor: GD_MAU[g.gd], background: `${GD_MAU[g.gd]}40` }}
+                              />
+                            )}
+                            <div className="absolute inset-y-0 border-l border-slate-500" style={{ left: `${vt(kq.today)}%` }} title="Hôm nay" />
+                            {kq.han_giao && <div className="absolute inset-y-0 border-l-2 border-rose-600" style={{ left: `${Math.min(99.5, vt(kq.han_giao) + 100 / tong)}%` }} title="Hạn giao" />}
+                          </div>
+                        </td>
+                      </tr>
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="px-3 py-2 text-[11px] text-slate-600 border-t border-slate-100">
+          Thanh nét đứt = kế hoạch sơ bộ · vạch xám = hôm nay · vạch đỏ = hạn giao. Bỏ Chủ nhật và ngày nghỉ. Định hình và Cắt gọt chạy song song; mua ngoài phải về trước Lắp ráp.
+        </div>
+      </Card>
+    </div>
+  );
+}

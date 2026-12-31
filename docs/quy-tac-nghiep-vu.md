@@ -719,3 +719,11 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 
 - LSX **Nháp** hoặc **Chờ duyệt** (kể cả chờ duyệt lại vì tăng SL) không in được nhãn, trừ khi đã “Cho phép sản xuất trước”. Đây là cùng điều kiện đang chặn quét tiến độ; máy chủ kiểm.
 - Cột PO ở trang Tiến độ SX: LSX gom ghi “Gom n PO” (xem được danh sách), lệnh theo dự báo ghi “Theo dự báo”.
+
+### Kế hoạch sơ bộ (0061)
+
+- Số ngày theo mẫu của dòng sản phẩm (không có thì mẫu mặc định): chuẩn bị 4 / 1 / 2 / 1 ngày; sản xuất khởi điểm Tạo phôi 2, Định hình 1, Cắt gọt 2, Hàn 2, Bề mặt 2, Mua ngoài 15, Lắp ráp 2, Đóng kiện 1, Giao hàng 1. Hoặc chép thời gian thực tế của LSX đã hoàn thành cùng dòng.
+- Lùi lịch từ hạn giao, dự phòng 2 ngày, gối đầu 30% giữa các giai đoạn sản xuất (tính trên giai đoạn ngắn hơn trong hai bước liền nhau, làm tròn xuống); chuẩn bị nối cứng; Định hình và Cắt gọt song song; mua ngoài về trước Lắp ráp và chỉ đặt sau khi kiểm tra vật tư. Bỏ Chủ nhật và ngày nghỉ.
+- Hạn: lệnh F theo ngày LSX gốc cần; lệnh khác lấy sớm nhất trong hạn PO chưa giao đủ và ngày đóng cont; không có thì hạn của LSX. Người lập sửa được. Không tự dời hạn.
+- Lệnh F chỉ có các giai đoạn của bước làm lại, gắn ưu tiên cao. Giai đoạn “Không cần” phải ghi lý do. LSX đã hoàn thành / hủy không lập thêm.
+- “Cùng tải” mới là số LSX cùng chạy giai đoạn trong khoảng ngày, chưa so với năng lực (làm ở kế hoạch chi tiết).

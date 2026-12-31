@@ -265,6 +265,7 @@ export const MENU: MenuModule[] = [
     items: [
       { id: 'danh-muc', group: 'Danh mục', icon: Tags, label: 'Danh mục sản xuất', href: '/danh-muc', right: 'cat.x' },
       { id: 'thoi-gian-chuan', group: 'Danh mục', icon: Timer, label: 'Thời gian chuẩn & năng lực', href: '/danh-muc/thoi-gian-chuan', right: 'danhmuc.x' },
+      { id: 'mau-ke-hoach', group: 'Danh mục', icon: CalendarClock, label: 'Mẫu kế hoạch giai đoạn', href: '/danh-muc/mau-ke-hoach', right: 'kh.xem' },
       { id: 'cong-doan-bom', group: 'Danh mục', icon: ListTree, label: 'Công đoạn BOM', href: '/danh-muc/cong-doan-bom', right: 'danhmuc.x' },
       { id: 'nhan-su', group: 'Danh mục', icon: Users, label: 'Nhân sự', href: '/nhan-su', right: 'admin' },
       { id: 'nguoi-quet', group: 'Danh mục', icon: ScanLine, label: 'Gán người quét', href: '/danh-muc/nguoi-quet', right: 'admin' },
