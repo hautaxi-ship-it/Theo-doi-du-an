@@ -743,3 +743,12 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - Dùng cho kế hoạch sơ bộ, lịch công đoạn, cân tải và cảnh báo “Nguy cơ trễ” (số ngày còn lại và tỷ lệ thời gian đã qua đều tính theo ngày làm việc; “Trễ hạn” vẫn là quá ngày hạn).
 - Giai đoạn đang làm: còn lại = khối lượng còn lại ÷ tốc độ (kg, không đủ kg thì lượt, chia số ngày làm việc từ lần quét đầu tính cả hôm nay). Mới có 1 ngày thì lấy số ngày mẫu × phần còn lại. Tối thiểu 1 ngày.
 - Giai đoạn không áp dụng được ẩn (LSX có BOM: giai đoạn 5–11 không có chi tiết; lệnh F: ngoài các bước làm lại); Hồ sơ → Giao việc máy, Đóng kiện, Giao hàng của lệnh thường không ẩn. Có nút “Hiện tất cả giai đoạn”.
+
+### Đề xuất kế hoạch từ BOM (0064)
+
+- Cần LSX có chi tiết (import BOM hoặc chi tiết đang có). Chuẩn bị theo mẫu dòng sản phẩm; giai đoạn đã có tiến độ giữ thực tế.
+- Số ngày = lớn hơn giữa tối thiểu và khối lượng ÷ năng suất (chỉnh theo nhà máy ở Mẫu kế hoạch giai đoạn). Hàn theo mét đường hàn khi mọi chi tiết hàn đều có số, thiếu thì theo cụm; Bề mặt theo m² (sơn, không có thì ED), thiếu thì theo lượt; mạ kẽm nhúng nóng +7 ngày; Lắp ráp, Đóng kiện theo số sản phẩm; Mua ngoài 15 ngày.
+- Cột đường hàn và diện tích trong BOM hiểu là tổng của cả dòng (theo SL/ĐH), quy đổi theo số lượng của lệnh. Năng suất mặc định theo mét (200 m/ngày) và m² (400 m²/ngày) là số tạm, cần xưởng xác nhận.
+- Tải: chỉ cộng các LSX đã lưu kế hoạch. Còn chỗ trước hạn thì dời giai đoạn để không vượt 100%, hết chỗ thì cảnh báo. Không tự dời hạn giao.
+- Vật tư thiếu có ngày về: Nesting xong sau ngày về, Tạo phôi bắt đầu sau đó.
+- Ngày sửa tay được giữ khi tính lại; “Tính lại theo đề xuất” bỏ hết sửa tay. Lưu đề xuất giữ bản sơ bộ để so sánh; trạng thái “Đề xuất chờ xác nhận”.
