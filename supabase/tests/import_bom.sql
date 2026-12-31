@@ -8,6 +8,8 @@ begin
   select p.code, p.qty into c, sl from public.lsx_plan p where p.kind = 'L' and p.status = 'DANG_CHAY' and not p.gom and p.qty > 0
      and (select count(*) from public.lsx_po_line k where k.lsx_code = p.code) < 2 order by p.code limit 1;
   delete from public.items where lsx = c;
+  update public.bom_cd set stage = null where cot in ('BN', 'BO', 'BP');          -- dựng cột chưa có điểm quét
+  delete from public.stages where name = 'Đúc nhôm – Cắt gọt THCK';
 
   -- dòng lỗi
   rows := '[{"row":8,"item_no":"1","part_code":"A","sp":"1","qty":"2","cells":{"AZ":"1","BK":"1"}},

@@ -16,6 +16,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
   r := public.bom_cd_list();
   assert (r ->> 'can_edit')::boolean and jsonb_array_length(r -> 'ds') = 130, 'quản trị viên xem và sửa';
+  update public.bom_cd set stage = null where cot in ('BV', 'BW', 'BY');          -- dựng cột chưa nối
   perform public.bom_cd_put('BV', '{"ten":"Hàn thùng tải","plant":"THCK","gd":"8","loai":"TRONG","stage":"Cắt Laser THCK"}');
   assert (select stage = 'Cắt Laser THCK' from public.bom_cd where cot = 'BV'), 'nối công đoạn quét';
   r := public.bom_cd_lich_su('BV');
