@@ -1,7 +1,7 @@
 'use client';
 
 // Kế hoạch sản xuất (đặc tả F.1): KPI theo nhà máy, LSX đang ở giai đoạn nào, ma trận LSX × 13 giai đoạn.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { FileSpreadsheet, RefreshCw } from 'lucide-react';
 import { Card, EmptyState, FilterBar, KpiStrip, PageHeader, PlantBadge, ScopeSwitcher, Skeleton, StatusChip, useFilters, usePhamVi, type Kpi } from '@/components/chung';
@@ -35,7 +35,8 @@ const TRANG = 50;
 export function KhSanXuatView() {
   const pv = usePhamVi();
   const { data, error, nap } = useKhBang();
-  const tai = useRpc<Tai>('kh_tai_tuan', { p_so: 2 });
+  // tải đọc sau bảng (và đọc lại khi tính bù xong) để không tranh máy chủ lúc mở trang
+  const tai = useRpc<Tai>(data ? 'kh_tai_tuan' : null, { p_so: 2 });
   const loc = useFilters('kh-san-xuat', { q: '', line: '', tt: '', kh: '', xuong: '', gd: '', giao: '' });
   const f = loc.filters;
   const [so, setSo] = useState(TRANG);
@@ -43,7 +44,14 @@ export function KhSanXuatView() {
   // thẻ và bảng tải đọc cùng bộ đệm: tính xong kế hoạch thì đọc lại tải
   const du = !!data && !data.con;
   const napTai = tai.reload;
-  useEffect(() => void (du && napTai()), [du, data, napTai]);
+  const tungThieu = useRef(false);
+  useEffect(() => {
+    if (data?.con) tungThieu.current = true;
+    else if (du && tungThieu.current) {
+      tungThieu.current = false;
+      void napTai();
+    }
+  }, [du, data, napTai]);
   const today = data?.today || '';
   const trongPv = (data?.rows || []).filter((x) => pv.trongPv(x.plant));
   const q = f.q.trim().toLowerCase();
@@ -60,7 +68,7 @@ export function KhSanXuatView() {
     onClick: k ? () => loc.set(k, f[k] === v ? '' : v) : () => loc.reset(),
   });
   const taiSau = (tai.data?.rows || []).filter((o) => o.w === 1 && pv.trongPv(o.plant));
-  const that = [...taiSau].sort((a, b) => b.tai - a.tai)[0];
+  const that = [...taiSau].sort((a, b) => b.tai - a.tai).find((o) => o.tai >= 0.85); // dưới 85% thì không coi là nút thắt
   const kpi: Kpi[] = [
     the('tong', 'LSX trong kế hoạch', trongPv, null, ''),
     the('dung', 'Đúng kế hoạch', trongPv.filter((x) => tinhTrang(x) === 'DUNG_KH'), 'tt', 'DUNG_KH', 'xong'),
@@ -68,8 +76,8 @@ export function KhSanXuatView() {
     the('tre', 'Trễ', trongPv.filter((x) => tinhTrang(x) === 'TRE'), 'tt', 'TRE', 'do'),
     the('giao', 'Giao trong 14 ngày', trongPv.filter((x) => !!x.han && x.han <= han14), 'giao', '1'),
     {
-      id: 'that', label: 'Nút thắt tuần tới', value: that ? GD_NGAN[that.gd] : '—', tone: that && that.tai > 1 ? 'do' : undefined,
-      sub: that ? `${that.plant} · ${fmtNum(that.tai * 100, 0)}% năng lực` : 'Chưa có tải',
+      id: 'that', label: 'Nút thắt tuần tới', value: that ? GD_NGAN[that.gd] : 'Không có nút thắt', tone: that && that.tai > 1 ? 'do' : undefined,
+      sub: that ? `${that.plant} · ${fmtNum(that.tai * 100, 0)}% năng lực` : 'Không giai đoạn nào đạt 85%',
       href: '/ke-hoach/can-tai',
     },
   ];
@@ -81,7 +89,9 @@ export function KhSanXuatView() {
   const tre = trongPv.filter((x) => tinhTrang(x) === 'TRE').sort((a, b) => (a.du ?? 0) - (b.du ?? 0));
   const quaHan = trongPv.flatMap((x) => GDS.filter((g) => kieuO(x, g, today) === 'tre').slice(0, 1).map((g) => ({ x, g })));
   const chuaKh = trongPv.filter((x) => x.kh === 'CHUA_CO' && !!x.han && x.han <= han14);
+  const dai = trongPv.flatMap((x) => GDS.filter((g) => x.gd[g]?.dai).map((g) => ({ x, g })));
   const viec = [
+    ...dai.map(({ x, g }) => ({ x, text: `${GD_TEN[g]} kéo hơn 60 ngày: kiểm tra năng suất / đơn vị` })),
     ...tre.map((x) => ({ x, text: x.du != null && x.du < 0 ? `Trễ, thiếu ${fmtNum(-x.du)} ngày so với hạn giao` : 'Đang trễ so với hạn' })),
     ...quaHan.map(({ x, g }) => ({ x, text: `${GD_TEN[g]} quá ngày kế hoạch ${fmtDate(x.gd[g].kt_kh!)}` })),
     ...chuaKh.map((x) => ({ x, text: `Giao ${fmtDate(x.han!)} mà chưa lập kế hoạch` })),
@@ -120,7 +130,7 @@ export function KhSanXuatView() {
         }
       />
       <ErrorBox message={error || tai.error} />
-      {!!data?.con && <div role="status" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">Đang tính kế hoạch, còn {data.con} LSX…</div>}
+      {!!data?.con && <div role="status" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">Đang tính lại ở nền, còn {data.con} LSX. Số đang hiện là của lần tính trước.</div>}
       <KpiStrip items={kpi} loading={!data} />
 
       <Card className="p-2 mb-3">

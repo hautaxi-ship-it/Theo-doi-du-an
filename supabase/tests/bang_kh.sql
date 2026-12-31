@@ -30,8 +30,9 @@ begin
 
   -- 3. bảng kế hoạch: mọi LSX đang chạy, 13 giai đoạn, % theo số quét
   t0 := clock_timestamp();
+  while kh_tinh() > 0 loop null; end loop;
   r := kh_bang();
-  while (r ->> 'con')::int > 0 loop r := kh_bang(); end loop;
+  if (r ->> 'con')::int <> 0 then raise exception 'KHÔNG ĐẠT 3: còn % LSX', r ->> 'con'; end if;
   select count(*) into n from lsx_plan x, lsx_gon(array[x.code]) g where x.status in ('DANG_CHAY', 'TAM_DUNG') and g.tt not in ('HOAN_THANH', 'HUY');
   if jsonb_array_length(r -> 'rows') <> n then raise exception 'KHÔNG ĐẠT 3: % dòng / % LSX', jsonb_array_length(r -> 'rows'), n; end if;
   select z into a from jsonb_array_elements(r -> 'rows') z where z ->> 'code' = c;
@@ -42,10 +43,17 @@ begin
   raise notice 'ĐẠT 3b: đọc lại % giây', round(extract(epoch from clock_timestamp() - t0)::numeric, 2);
 
   -- 4. tải theo tuần khớp phần tải của từng LSX
+  while kh_tinh() > 0 loop null; end loop;
   r := kh_tai_tuan(null, 8);
   if jsonb_array_length(r -> 'rows') = 0 then raise exception 'KHÔNG ĐẠT 4: không có tải'; end if;
   select max((z ->> 'tai')::numeric) into k from jsonb_array_elements(r -> 'rows') z;
   raise notice 'ĐẠT 4: % ô tải, cao nhất % %% năng lực tuần', jsonb_array_length(r -> 'rows'), round(k * 100);
+
+  -- 4b. quét một ngày, mới vài phần trăm: không lấy làm tốc độ thực tế
+  r := kh_so_bo('TBCD-SMRM-202612-0014-L', '{"che_do":"DE_XUAT","khong_tai":true}');
+  if exists (select 1 from jsonb_array_elements(r -> 'gd') z where z ->> 'theo' = 'TOC_DO' and (z ->> 'pct')::numeric < 10) or public.kh_so_ngay(v8_today(), (r ->> 'kt')::date) > 60 then
+    raise exception 'KHÔNG ĐẠT 4b: %', r ->> 'kt'; end if;
+  raise notice 'ĐẠT 4b: 0014 xong dự kiến %', r ->> 'kt';
 
   -- 5. chỉ thấy nhà máy được xem
   update profiles set role = 'user', perms = '{"r":["kh.xem"]}', plant = 'NMK', xem_nm = null where id = adm;

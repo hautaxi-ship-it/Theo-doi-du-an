@@ -773,3 +773,10 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - Đóng kiện: số kiện = SL ÷ bộ/kiện của danh mục Sản phẩm, năng suất theo kiện/ngày (20 kiện/ngày là số tạm); thiếu quy cách ở bất kỳ dòng nào thì tính theo sản phẩm.
 - Người gửi rút lại được kế hoạch khi còn chờ kiểm tra.
 - Trang Kế hoạch sản xuất: ✓ xong, % theo số quét, ngày bắt đầu kế hoạch nếu chưa làm, ô đỏ khi quá ngày của kế hoạch đã lưu. Trễ = lịch hiện tại vượt hạn giao hoặc hạn đã trễ; Nguy cơ = hết dự phòng.
+
+### Tốc độ thực tế, cảnh báo và tính sẵn (0069)
+
+- Chỉ lấy tốc độ thực tế để dự kiến ngày xong khi giai đoạn đã quét ít nhất 2 ngày khác nhau và đạt từ 10%; chưa đủ thì theo số ngày kế hoạch × phần còn lại.
+- Giai đoạn kéo quá 60 ngày làm việc: cảnh báo “Kiểm tra năng suất / đơn vị”.
+- “Nút thắt tuần tới” chỉ hiện khi tải từ 85% năng lực.
+- Trang Kế hoạch sản xuất, Gantt, Cân tải đọc kết quả tính sẵn (máy chủ tính mỗi 5 phút, trang tính bù ở nền); số có thể là của lần tính trước cho tới khi tính xong.

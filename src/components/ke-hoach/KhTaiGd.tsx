@@ -8,7 +8,7 @@ import { ErrorBox, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/
 import { useRpc } from '@/components/don-hang/common';
 import { cn } from '@/lib/utils';
 import { GD_MAU } from './gd-mau';
-import { GDS, GD_TEN, mauTai, type Tai } from './kh-bang';
+import { GDS, GD_TEN, mauTai, tinhBu, type Tai } from './kh-bang';
 
 const cong = (d: string, n: number) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
 
@@ -17,14 +17,16 @@ export function KhTaiGd({ chonKieu }: { chonKieu: React.ReactNode }) {
   const [tu, setTu] = useState('');
   const [so, setSo] = useState(8);
   const { data, error, reload } = useRpc<Tai>('kh_tai_tuan', { ...(tu ? { p_tu: tu } : {}), p_so: so });
-  // máy chủ tính dần từng đợt: còn thiếu và vẫn đang giảm thì đọc tiếp
-  const truoc = useRef(Infinity);
+  // phần chưa tính xong được tính bù ở nền rồi đọc lại
+  const daTinh = useRef('');
   useEffect(() => {
-    if (data?.con && data.con < truoc.current) {
-      truoc.current = data.con;
-      void reload();
-    }
-  }, [data, reload]);
+    const khoa = `${tu}|${so}`;
+    if (!data?.con || daTinh.current === khoa) return;
+    daTinh.current = khoa;
+    let song = true;
+    void tinhBu(data.con, () => song, reload).catch(() => {});
+    return () => void (song = false);
+  }, [data, reload, tu, so]);
   const plants = pv.duoc.filter(pv.trongPv);
   const weeks = data ? Array.from({ length: data.so }, (_, i) => cong(data.tu, i * 7)) : [];
   const tim = (g: number, p: string, w: number) => data?.rows.find((o) => o.gd === g && o.plant === p && o.w === w);
@@ -44,7 +46,7 @@ export function KhTaiGd({ chonKieu }: { chonKieu: React.ReactNode }) {
       <ScopeSwitcher />
       <PageHeader
         title="Cân tải"
-        subtitle="% năng lực = khối lượng theo kế hoạch ÷ năng suất, bình quân các ngày làm việc trong tuần (LSX đã phát hành và kế hoạch đề xuất đã lưu)."
+        subtitle="% năng lực theo tuần. Cộng mọi LSX đã phát hành / đang sản xuất: theo đề xuất đã lưu, chưa lưu thì đề xuất tự động."
         actions={
           <button type="button" className={btnSecondary} disabled={!hang.length} onClick={() => void xuat()}>
             <FileSpreadsheet className="w-3.5 h-3.5" /> Xuất Excel
@@ -65,7 +67,8 @@ export function KhTaiGd({ chonKieu }: { chonKieu: React.ReactNode }) {
           <span className="inline-flex items-center gap-1"><span className="w-3 h-3 rounded bg-amber-100 border border-amber-500" /> 85–100%</span>
         </span>
       </div>
-      {!!data?.con && <div role="status" className="text-xs text-amber-800 mb-2">Đang tính tải, còn {data.con} LSX…</div>}
+      {!!data?.con && <div role="status" className="text-xs text-amber-800 mb-2">Đang tính lại ở nền, còn {data.con} LSX. Số đang hiện là của lần tính trước.</div>}
+      {!!data?.khong_ct && <div className="text-xs text-amber-800 mb-2">{data.khong_ct} LSX đang chạy chưa có chi tiết (BOM) nên chưa tính được vào tải.</div>}
       {!data ? (
         <Skeleton />
       ) : !hang.length ? (

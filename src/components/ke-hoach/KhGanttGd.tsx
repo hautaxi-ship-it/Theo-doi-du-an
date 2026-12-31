@@ -67,7 +67,7 @@ export function KhGanttGd({ px, q, trongPv }: { px: number; q: string; trongPv: 
         ))}
         <span className="inline-flex items-center gap-1"><span className="w-0.5 h-3 bg-rose-600" /> Hạn giao</span>
       </div>
-      {!!data.con && <div role="status" className="text-xs text-amber-800 mb-2">Đang tính kế hoạch, còn {data.con} LSX…</div>}
+      {!!data.con && <div role="status" className="text-xs text-amber-800 mb-2">Đang tính lại ở nền, còn {data.con} LSX.</div>}
       <Card>
         <div ref={khung} className="overflow-auto max-h-[68vh] [--nhan:150px] sm:[--nhan:250px]">
           <div style={{ width: `calc(var(--nhan) + ${rong}px)` }}>

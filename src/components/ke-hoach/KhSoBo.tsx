@@ -10,7 +10,7 @@ import { KH_TT, KhDuyet, type Duyet } from './KhDuyet';
 import { GD_MAU } from './gd-mau';
 import { cn } from '@/lib/utils';
 
-interface Gd { gd: number; ten: string; chuan_bi: boolean; ngay: number; bd: string | null; kt: string | null; khong_can: boolean; ly_do: string; tai: number | null; nguon: 'KH' | 'THUC_TE' | 'DA_QUA'; dang_lam: boolean; pct: number | null; theo: 'TOC_DO' | 'MAU' | null; an: boolean; tay: boolean }
+interface Gd { gd: number; ten: string; chuan_bi: boolean; ngay: number; bd: string | null; kt: string | null; khong_can: boolean; ly_do: string; tai: number | null; nguon: 'KH' | 'THUC_TE' | 'DA_QUA'; dang_lam: boolean; pct: number | null; theo: 'TOC_DO' | 'MAU' | null; an: boolean; tay: boolean; dai: boolean }
 interface KhSoBo {
   code: string; kind: 'L' | 'M' | 'F'; gom: boolean; qty: number | null; uu_tien: boolean; trang_thai: 'CHUA_CO' | 'SO_BO'; da_luu: boolean;
   luu_luc: string | null; luu_boi: string | null; ghi_chu: string;
@@ -192,6 +192,11 @@ export function KhSoBoTab({ code }: { code: string }) {
         <div role="alert" className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
           Khoảng lịch đi qua tháng có Tết Nguyên đán {kq.thieu_tet.join(', ')} nhưng chưa nhập ngày nghỉ Tết, nên các ngày này đang được tính là ngày làm việc.{' '}
           <Link href="/thiet-lap/lich-lam-viec" className="underline">Nhập ở Lịch làm việc</Link>
+        </div>
+      )}
+      {kq.gd.some((g) => g.dai) && (
+        <div role="alert" className="text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+          Kiểm tra năng suất / đơn vị: {kq.gd.filter((g) => g.dai).map((g) => g.ten).join(', ')} kéo hơn 60 ngày làm việc.
         </div>
       )}
       <ErrorBox message={err} />

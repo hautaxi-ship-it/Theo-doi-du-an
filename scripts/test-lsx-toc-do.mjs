@@ -71,11 +71,12 @@ async function nap() {
 }
 
 async function don() {
+  await db.query("set statement_timeout = '300s'"); // xóa hàng trăm nghìn dòng: vượt giới hạn mặc định
   const t = Date.now();
   const codes = (await db.query("select code from public.lsx_plan where yyyymm = '209901'")).rows.map((r) => r.code);
   const ids = (await db.query(`select id::text from public.items where po like '${TAG}-%'`)).rows.map((r) => r.id);
-  for (let a = 0; a < ids.length; a += 2000) {
-    const lo = ids.slice(a, a + 2000);
+  for (let a = 0; a < ids.length; a += 500) {
+    const lo = ids.slice(a, a + 500);
     await voiQuanTri(db, async () => {
       await db.query('delete from public.progress where item_id = any($1::uuid[])', [lo]);
       await db.query('delete from public.items where id = any($1::uuid[])', [lo]);

@@ -9,7 +9,7 @@ export const GD_TEN = ['', 'Hồ sơ kỹ thuật SX', 'Kiểm tra vật tư', '
 export const GD_NGAN = ['', 'Hồ sơ', 'KT vật tư', 'Nesting', 'Giao máy', 'Tạo phôi', 'Định hình', 'Cắt gọt', 'Hàn', 'Bề mặt', 'Mua ngoài', 'Lắp ráp', 'Đóng kiện', 'Giao hàng'];
 export const GDS = Array.from({ length: 13 }, (_, i) => i + 1);
 
-export interface OGd { bd?: string | null; kt?: string | null; qua?: boolean; pct?: number; xong?: boolean; kt_kh?: string }
+export interface OGd { bd?: string | null; kt?: string | null; qua?: boolean; pct?: number; xong?: boolean; kt_kh?: string; dai?: boolean }
 export interface Hang {
   code: string; plant: string; line: string; kind: string; name: string; dd: boolean; tt: string; delay: string | null; pct: number;
   han: string | null; kt: string | null; du: number | null; kh: Duyet['tt']; gd: Record<string, OGd>;
@@ -39,25 +39,37 @@ export function gdHienTai(x: Hang, today: string): number | null {
   return lam.length ? lam[lam.length - 1] : (chua[0] ?? null);
 }
 
-/** Đọc bảng; máy chủ tính dần từng đợt nên gọi lại đến khi đủ */
+/** Tính bù ở nền từng đợt; vai đợt báo một lần để đọc lại, dừng khi không giảm được nữa */
+export async function tinhBu(con: number, conSong: () => boolean, nap: (con: number) => Promise<void>) {
+  let truoc = con;
+  for (let dot = 1; conSong() && truoc > 0; dot++) {
+    const c = await rpc<number>('kh_tinh');
+    const het = c === 0 || c >= truoc;
+    if (het || dot % 5 === 0) await nap(c);
+    if (het) return;
+    truoc = c;
+  }
+}
+
+/** Trang đọc ngay kết quả đã tính sẵn (kể cả của hôm trước), phần còn thiếu tính bù ở nền */
 export function useKhBang() {
   const [data, setData] = useState<Bang | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lan = useRef(0);
   const nap = useCallback(async (moi = false) => {
     const id = ++lan.current;
+    const conSong = () => id === lan.current;
     setError(null);
     try {
-      let r = await rpc<Bang>('kh_bang', { p_moi: moi });
-      let truoc = Infinity;
-      while (id === lan.current) {
-        setData(r);
-        if (!r.con || r.con >= truoc) break;
-        truoc = r.con;
-        r = await rpc<Bang>('kh_bang', { p_moi: false });
-      }
+      const doc = async (p: boolean) => {
+        const r = await rpc<Bang>('kh_bang', { p_moi: p });
+        if (conSong()) setData(r);
+        return r;
+      };
+      const r = await doc(moi);
+      await tinhBu(r.con, conSong, async () => void (await doc(false)));
     } catch (e) {
-      if (id === lan.current) setError((e as Error).message);
+      if (conSong()) setError((e as Error).message);
     }
   }, []);
   useEffect(() => {
@@ -68,5 +80,5 @@ export function useKhBang() {
 }
 
 export interface OTai { plant: string; gd: number; w: number; tai: number; lsx: number }
-export interface Tai { tu: string; so: number; con: number; rows: OTai[] }
+export interface Tai { tu: string; so: number; con: number; khong_ct: number; rows: OTai[] }
 export const mauTai = (p: number) => (p > 1 ? 'bg-rose-100 text-rose-700 font-bold' : p >= 0.85 ? 'bg-amber-100 text-amber-800 font-bold' : 'text-slate-800');

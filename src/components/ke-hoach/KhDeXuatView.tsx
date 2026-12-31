@@ -17,7 +17,7 @@ interface Kl {
 }
 interface Gd {
   gd: number; ten: string; chuan_bi: boolean; ngay: number; bd: string | null; kt: string | null; khong_can: boolean; ly_do: string;
-  nguon: 'KH' | 'THUC_TE' | 'DA_QUA'; an: boolean; tay: boolean; kl: Kl | null; tai_ds: { code: string; tai: number; luu: boolean }[] | null; pt: number | null; qua_tai: boolean;
+  nguon: 'KH' | 'THUC_TE' | 'DA_QUA'; an: boolean; tay: boolean; kl: Kl | null; tai_ds: { code: string; tai: number; luu: boolean }[] | null; pt: number | null; qua_tai: boolean; dai: boolean;
 }
 interface Kq {
   code: string; plant: string; order_name: string; trang_thai: string; cach: 'SOM' | 'MUON'; han_giao: string | null; han_tu: string;
@@ -197,6 +197,7 @@ export function KhDeXuatView({ code }: { code: string }) {
       {kq.du != null && kq.du < 0 && canhBao('do', <><b>Vượt hạn giao: thiếu {fmtNum(-kq.du)} ngày làm việc.</b> Gợi ý: tăng ca, chia đợt giao, chuyển bớt sang nhà máy khác, thuê ngoài. Phần mềm không tự dời hạn giao.</>)}
       {hang.some((g) => g.kl?.tam) && canhBao('cam', <><b>Số tạm – chưa xác nhận:</b> năng suất {hang.filter((g) => g.kl?.tam).map((g) => `${g.ten} ${fmtNum(g.kl!.ns)} ${DV[g.kl!.dv]}/ngày`).join(' · ')}. <Link href="/danh-muc/mau-ke-hoach" className="underline font-bold">Xác nhận ở Mẫu kế hoạch giai đoạn</Link></>)}
       {kq.tai_con > 0 && canhBao('cam', `Còn ${kq.tai_con} LSX chưa kịp tính vào tải xưởng. Tải lại trang để tính tiếp.`)}
+      {hang.some((g) => g.dai) && canhBao('do', <><b>Kiểm tra năng suất / đơn vị:</b> {hang.filter((g) => g.dai).map((g) => g.ten).join(', ')} kéo hơn 60 ngày làm việc.</>)}
       {quaTai.length > 0 && canhBao('do', <><b>Quá tải xưởng:</b> {quaTai.map((g) => `${g.ten} ${fmtNum((g.pt || 0) * 100, 0)}% năng lực`).join(' · ')}. Không còn chỗ trống trước hạn. Gợi ý: tăng ca, chia đợt, chuyển nhà máy, thuê ngoài.</>)}
       {kq.vat_tu.thieu > 0 && canhBao('cam', <><b>Thiếu {kq.vat_tu.thieu} loại vật tư.</b> {kq.vat_tu.ve ? `Nesting và Tạo phôi xếp sau ngày vật tư về ${fmtDate(kq.vat_tu.ve)}.` : ''} {kq.vat_tu.chua_ngay > 0 ? `${kq.vat_tu.chua_ngay} loại chưa có ngày về nên chưa tính được.` : ''}</>)}
       {thieuSo.length > 0 && canhBao('cam', thieuSo.map((g) => (g.gd === 8 ? `Hàn tính theo cụm vì ${g.kl!.thieu} chi tiết hàn thiếu chiều dài đường hàn.` : `Xử lý bề mặt tính theo lượt vì ${g.kl!.thieu} chi tiết thiếu diện tích.`)).join(' '))}

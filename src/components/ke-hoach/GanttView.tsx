@@ -175,7 +175,7 @@ export function GanttView() {
     setKhoaCu(khoa);
     setTrang(0);
   }
-  const { data, error, reload, setError, loading } = useRpc<GData>('lsx_gantt', { p: { ...loc, trang: khoa !== khoaCu ? 0 : trang } });
+  const { data, error, reload, setError, loading } = useRpc<GData>(che === 'gd' ? null : 'lsx_gantt', { p: { ...loc, trang: khoa !== khoaCu ? 0 : trang } });
   const [dong, setDong] = useState<Set<string>>(new Set());
   const [keo, setKeo] = useState<{ key: string; d: number; mep: boolean } | null>(null);
   const [ok, setOk] = useState<string | null>(null);

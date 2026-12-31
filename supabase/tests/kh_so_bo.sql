@@ -120,6 +120,8 @@ begin
     then raise exception 'HỎNG 8: lệnh F còn giai đoạn thừa'; end if;
   -- lùi lần quét đầu 5 ngày (rollback): bắt đầu = ngày quét đầu, xong theo tốc độ
   update progress p set created_at = p.created_at - interval '5 days' from items i where i.id = p.item_id and i.lsx = 'THCK-SMRM-202612-0008-L';
+  -- thêm một ngày quét nữa (đủ 2 ngày khác nhau mới lấy tốc độ thực tế)
+  update progress p set created_at = p.created_at + interval '3 days' where p.id in (select distinct on (public.sx_gd(q.stage)) q.id from progress q join items i on i.id = q.item_id where i.lsx = 'THCK-SMRM-202612-0008-L' and q.qty > 0 order by public.sx_gd(q.stage), q.id) and (select count(*) from progress q join items i on i.id = q.item_id where i.lsx = 'THCK-SMRM-202612-0008-L' and public.sx_gd(q.stage) = public.sx_gd(p.stage) and q.qty > 0) > 1;
   if found then
     r := kh_so_bo('THCK-SMRM-202612-0008-L');
     select z ->> 'bd' as bd, z ->> 'theo' as theo, z ->> 'kt' as kt, (z ->> 'pct')::numeric as pct into x from jsonb_array_elements(r -> 'gd') z where (z ->> 'dang_lam')::boolean limit 1;
