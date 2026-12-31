@@ -20,7 +20,7 @@ Hệ thống cũ "Tiến độ SX" (`BaoCaoTienDoSanXuat/web/modules`, quyền �
 | Lệnh & In QR: import lệnh / BOM | `data.t` | 3 · Up BOM, Phát hành BOM | có (`import_items`, `import_bom`) + 0031 đang làm dở | đang làm dở (nhánh `moc-3-dang-lam`) | Dở |
 | Lệnh & In QR: sửa / xóa chi tiết | `data.s`, `data.d` | 3 · So sánh / đổi BOM; 2 · Dừng / hủy | có (SQL cũ) | — | Chưa |
 | Lệnh & In QR: báo hủy / khôi phục | `data.huy` | 6 · Báo hủy chi tiết | có (0018) + giảm SL 0031 dở | đang làm dở (nhánh `moc-3-dang-lam`) | Dở |
-| Lệnh & In QR: in nhãn QR | `data.qr` | 6 · Lệnh & In QR | có (`app_settings.label`) + nhật ký in 0031 dở | đang làm dở (nhánh `moc-3-dang-lam`) | Dở |
+| Lệnh & In QR: in nhãn QR | `data.qr` | 6 · Lệnh & In QR | có (`app_settings.label`) + nhật ký in (0059) | `/lenh` | **Xong** (chỉ QR; barcode Code 128 chưa đưa lại) |
 | Lệnh & In QR: công nghệ máy | `data.cn`, `data.cfg` | 3 · Công nghệ máy | có (0003, 0011) | đang làm dở (nhánh `moc-3-dang-lam`) | Dở |
 | Kiểm tra BOM (`bom-check`) | — | 3 · Kiểm tra cấu trúc BOM | có (0022) | — | Chưa |
 | Nesting (`nesting`) | `nest.*` | 3 · Nesting (+ gợi ý remnant) | có (0020) | — | Chưa |

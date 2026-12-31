@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, RefreshCw, Search, X } from 'lucide-react';
+import { Loader2, Printer, RefreshCw, Search, X } from 'lucide-react';
 import { rpc } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { NhanChoIo } from '@/components/don-hang/common';
+import { InNhan } from '@/components/lenh/InNhan';
+import type { LabelCfgRaw, LabelItem } from '@/lib/qr-label';
 import {
   DataPage,
   DataRow,
@@ -16,7 +18,7 @@ import {
   STEP_STATUS_LABEL,
   StepStatus,
 } from '@/types';
-import { Badge, Card, Empty, ErrorBox, Loading, PageHeader, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
+import { Badge, Card, Empty, ErrorBox, Loading, PageHeader, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { cn } from '@/lib/utils';
 
 const PAGE = 100;
@@ -99,7 +101,8 @@ function buildFilter(f: Filters): Record<string, unknown> {
 }
 
 export function LenhView() {
-  const { boot } = useAuth();
+  const { boot, can, isAdmin } = useAuth();
+  const duocIn = can('data.qr');
   const stages = boot?.stages || [];
 
   // --- Danh sách LSX ---
@@ -186,6 +189,34 @@ export function LenhView() {
     }
   };
 
+  // --- In nhãn QR: chi tiết đã chọn giữ nguyên khi đổi bộ lọc ---
+  const [chon, setChon] = useState<Map<string, DataRow>>(new Map());
+  const [moIn, setMoIn] = useState(false);
+  const [dangChon, setDangChon] = useState(false);
+  const [cfgNhan, setCfgNhan] = useState<LabelCfgRaw>();
+  const nhan = useMemo<LabelItem[]>(
+    () => Array.from(chon.values()).map((r) => ({ ...(r as unknown as LabelItem), rem: r.lbl_qty, steps: (r.steps || []).map((x) => x.stage) })),
+    [chon],
+  );
+  const doiChon = (ds: DataRow[], them: boolean) =>
+    setChon((o) => {
+      const m = new Map(o);
+      ds.forEach((r) => (them ? m.set(r.id, r) : m.delete(r.id)));
+      return m;
+    });
+  const chonHetLoc = async () => {
+    setDangChon(true);
+    try {
+      const r = await rpc<DataPage>('data_page', { p_f: buildFilter(f), p_after: null, p_limit: 1000 });
+      doiChon(r.rows || [], true);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setDangChon(false);
+    }
+  };
+  const hetTrang = rows.length > 0 && rows.every((r) => chon.has(r.id));
+
   const toggleLsx = (code: string) => setF((o) => ({ ...o, lsx: o.lsx.includes(code) ? o.lsx.filter((x) => x !== code) : [...o.lsx, code] }));
   const planMap = useMemo(() => new Map((plans || []).map((p) => [p.code, p])), [plans]);
   const st = meta?.facets?.st;
@@ -194,7 +225,7 @@ export function LenhView() {
     <div className="space-y-4">
       <PageHeader
         title="Lệnh & In QR"
-        subtitle="Danh sách lệnh sản xuất và chi tiết theo công đoạn (chỉ xem). Tạo LSX, import BOM, in QR làm ở Mốc 3."
+        subtitle="Danh sách lệnh sản xuất, chi tiết theo công đoạn và in nhãn QR chi tiết."
         actions={
           <button
             type="button"
@@ -353,13 +384,39 @@ export function LenhView() {
             </span>
           </div>
         </div>
+        {duocIn && (
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-slate-100 bg-slate-50">
+            <span className="text-xs text-slate-600">
+              Đã chọn <b className="text-slate-900">{fmtNum(chon.size)}</b> chi tiết để in nhãn
+            </span>
+            {meta && meta.total > 0 && (
+              <button type="button" className={btnSecondary} disabled={dangChon} onClick={() => void chonHetLoc()}>
+                {dangChon && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {meta.total > 1000 ? 'Chọn 1.000 chi tiết đầu đang lọc' : `Chọn cả ${fmtNum(meta.total)} chi tiết đang lọc`}
+              </button>
+            )}
+            {chon.size > 0 && (
+              <button type="button" className={btnSecondary} onClick={() => setChon(new Map())}>
+                Bỏ chọn
+              </button>
+            )}
+            <button type="button" className={cn(btnPrimary, 'ml-auto')} disabled={!chon.size} onClick={() => setMoIn(true)}>
+              <Printer className="w-3.5 h-3.5" /> In nhãn QR
+            </button>
+          </div>
+        )}
         <ErrorBox message={err} />
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr>
+                {duocIn && (
+                  <th className={th}>
+                    <input type="checkbox" aria-label="Chọn các chi tiết đang hiện" checked={hetTrang} onChange={() => doiChon(rows, !hetTrang)} />
+                  </th>
+                )}
                 <th className={th}>LSX</th>
-                <th className={th}>STT</th>
+                <th className={th}>Mục</th>
                 <th className={th}>Mã chi tiết</th>
                 <th className={th}>Tên chi tiết</th>
                 <th className={th}>SL</th>
@@ -373,7 +430,12 @@ export function LenhView() {
               {rows.map((r) => {
                 const p = planMap.get(r.lsx);
                 return (
-                  <tr key={r.id} className="hover:bg-slate-50/60">
+                  <tr key={r.id} className={cn('hover:bg-slate-50/60', chon.has(r.id) && 'bg-blue-50')}>
+                    {duocIn && (
+                      <td className={td}>
+                        <input type="checkbox" aria-label={`Chọn ${r.part_code}`} checked={chon.has(r.id)} onChange={() => doiChon([r], !chon.has(r.id))} />
+                      </td>
+                    )}
                     <td className={cn(td, 'whitespace-nowrap')}>
                       <div className="font-mono font-bold text-slate-900">{r.lsx}</div>
                       <div className="text-[10px] text-slate-400">
@@ -421,6 +483,11 @@ export function LenhView() {
           </div>
         )}
       </Card>
+      {moIn && nhan.length > 0 && (
+        <div>
+          <InNhan items={nhan} cfgLuu={cfgNhan ?? boot?.settings?.label} isAdmin={isAdmin} onSaved={setCfgNhan} onClose={() => setMoIn(false)} />
+        </div>
+      )}
     </div>
   );
 }

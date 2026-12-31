@@ -260,7 +260,7 @@ Mỗi phân hệ ghi bốn ý: các mục con, dashboard hiện gì, bảng dữ
   - Quét QR tiến độ. **Đã có.**
   - Nhập tiến độ từ Excel.
   - Chuyển giao. **Đã có.**
-  - Lệnh & In QR. **Đã có**, hiện chỉ xem; In QR làm ở Mốc 3.
+  - Lệnh & In QR. **Đã có**: xem lệnh và in nhãn QR chi tiết (0059).
   - Báo hủy chi tiết.
   - Lịch sử. **Đã có.**
   - Báo cáo tiến độ. **Đã có.**
