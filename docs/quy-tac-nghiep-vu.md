@@ -727,3 +727,11 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - Hạn: lệnh F theo ngày LSX gốc cần; lệnh khác lấy sớm nhất trong hạn PO chưa giao đủ và ngày đóng cont; không có thì hạn của LSX. Người lập sửa được. Không tự dời hạn.
 - Lệnh F chỉ có các giai đoạn của bước làm lại, gắn ưu tiên cao. Giai đoạn “Không cần” phải ghi lý do. LSX đã hoàn thành / hủy không lập thêm.
 - “Cùng tải” mới là số LSX cùng chạy giai đoạn trong khoảng ngày, chưa so với năng lực (làm ở kế hoạch chi tiết).
+
+### Xếp kế hoạch sơ bộ theo tiến độ (0062)
+
+- Giai đoạn đã có số quét: lấy ngày bắt đầu (và kết thúc nếu đủ số) thực tế, không xếp lại. Đang làm: ngày xong dự kiến = hôm nay + phần ngày còn lại theo % đã quét (ít nhất 1 ngày).
+- Đã có sản xuất chạy thì 4 giai đoạn chuẩn bị là “Đã qua” (ngày nhập tay được, không sau hôm nay).
+- Phần còn lại xếp từ hôm nay. “Sớm nhất” (mặc định): làm ngay khi giai đoạn trước cho phép. “Muộn nhất”: lùi từ hạn giao, không còn dự phòng. Lưu cách xếp theo LSX.
+- Dự phòng = số ngày làm việc từ ngày xong dự kiến đến hạn giao (dư) hoặc vượt hạn (thiếu).
+- Ngày của phần chưa làm được tính lại theo hôm nay mỗi lần mở, kể cả kế hoạch đã lưu (lưu giữ số ngày, cách xếp, hạn giao).

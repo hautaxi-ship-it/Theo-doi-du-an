@@ -80,6 +80,25 @@ begin
     raise notice 'ĐẠT 5b: LSX % đã hoàn thành thì không lập kế hoạch', x.code;
   end if;
 
+  -- ĐẠT 7: theo tiến độ thực tế, hai cách xếp
+  for x in select y.code from lsx_plan y where (select g.tt from lsx_gon(array[y.code]) g) = 'DANG_SX' loop
+    delete from kh_lsx where lsx_code = x.code;
+    r := kh_so_bo(x.code, '{"cach":"SOM"}'); r2 := kh_so_bo(x.code, '{"cach":"MUON"}');
+    if exists (select 1 from jsonb_array_elements((r -> 'gd') || (r2 -> 'gd')) z where z ->> 'nguon' = 'KH' and (z ->> 'bd')::date < v8_today())
+      then raise exception 'HỎNG 7: % xếp trước hôm nay', x.code; end if;
+    if exists (select 1 from jsonb_each(kh_tien_do(x.code)) t join jsonb_array_elements(r -> 'gd') z on z ->> 'gd' = t.key where z ->> 'nguon' = 'KH')
+      then raise exception 'HỎNG 7: % giai đoạn có tiến độ bị xếp lại', x.code; end if;
+    if exists (select 1 from jsonb_array_elements(r -> 'gd') z join jsonb_array_elements(r2 -> 'gd') m on m ->> 'gd' = z ->> 'gd'
+                where z ->> 'nguon' = 'KH' and (z ->> 'bd')::date > (m ->> 'bd')::date)
+      then raise exception 'HỎNG 7: % sớm nhất lại muộn hơn muộn nhất', x.code; end if;
+    if (r ->> 'du')::int < (r2 ->> 'du')::int then raise exception 'HỎNG 7: % dự phòng', x.code; end if;
+  end loop;
+  r := kh_so_bo(c, jsonb_build_object('han_giao', (v8_today() + 90)::text, 'cach', 'SOM'));
+  if (r ->> 'du')::int <= 0 then raise exception 'HỎNG 7: hạn xa mà không dư'; end if;
+  r := kh_so_bo_luu(c, jsonb_build_object('han_giao', (v8_today() + 90)::text, 'cach', 'MUON', 'gd', v_gd));
+  if r ->> 'cach' <> 'MUON' or kh_so_bo(c) ->> 'cach' <> 'MUON' then raise exception 'HỎNG 7: không lưu cách xếp'; end if;
+  raise notice 'ĐẠT 7: theo tiến độ thực tế; sớm nhất dư % ngày, muộn nhất dư % (hạn +90)', r ->> 'du_som', r ->> 'du';
+
   -- ĐẠT 6: quyền và phạm vi
   select id into u from profiles where role <> 'admin' order by id limit 1;
   update profiles set perms = '{"r":["lsx.x","kh.xem"]}', xem_nm = array['THCK','NMK','TBCD'], locked = false, must_change_pw = false where id = u;
