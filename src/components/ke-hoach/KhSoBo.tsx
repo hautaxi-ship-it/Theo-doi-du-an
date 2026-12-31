@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { rpc } from '@/lib/supabase';
 import { Card, EmptyState, Skeleton, StatusChip } from '@/components/chung';
 import { ErrorBox, Field, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
+import { KH_TT, KhDuyet, type Duyet } from './KhDuyet';
 import { GD_MAU } from './gd-mau';
 import { cn } from '@/lib/utils';
 
@@ -14,7 +15,7 @@ interface KhSoBo {
   code: string; kind: 'L' | 'M' | 'F'; gom: boolean; qty: number | null; uu_tien: boolean; trang_thai: 'CHUA_CO' | 'SO_BO'; da_luu: boolean;
   luu_luc: string | null; luu_boi: string | null; ghi_chu: string;
   han_giao: string | null; han_tu: string; han_tinh: string | null; han_tinh_tu: string | null;
-  gap: number; du_phong: number; tu: string; gd: Gd[]; bd: string | null; kt: string | null; thieu: number; today: string; duoc_sua: boolean; tt: string; pct: number; cach: Cach; du: number | null; du_som: number | null; thieu_tet: number[]; che_do: CheDo; co_bom: boolean; bom: { ver: number } | null; bom_ver_kh: number | null;
+  gap: number; du_phong: number; tu: string; gd: Gd[]; bd: string | null; kt: string | null; thieu: number; today: string; duoc_sua: boolean; tt: string; pct: number; cach: Cach; du: number | null; du_som: number | null; thieu_tet: number[]; che_do: CheDo; co_bom: boolean; bom: { ver: number } | null; bom_ver_kh: number | null; duyet: Duyet; goc: { gd: number; bd: string | null; kt: string | null }[] | null;
   tuong_tu: { code: string; order_name: string }[];
 }
 type Cach = 'SOM' | 'MUON';
@@ -43,6 +44,7 @@ export function KhSoBoTab({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);
   const lan = useRef(0);
   const [hetGd, setHetGd] = useState(false);
+  const [lyDoDc, setLyDoDc] = useState('');
 
   const goi = useCallback(async (p: Record<string, unknown> | null, napLai: boolean) => {
     const id = ++lan.current;
@@ -97,7 +99,8 @@ export function KhSoBoTab({ code }: { code: string }) {
     setErr(null);
     setMsg(null);
     try {
-      const r = await rpc<KhSoBo>('kh_so_bo_luu', { p_code: code, p: thamSo(nhap) });
+      const r = await rpc<KhSoBo>('kh_so_bo_luu', { p_code: code, p: { ...thamSo(nhap), ly_do_dc: lyDoDc } });
+      setLyDoDc('');
       setKq(r);
       setNhap(tuKetQua(r));
       setDoi(false);
@@ -145,7 +148,7 @@ export function KhSoBoTab({ code }: { code: string }) {
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {kq.da_luu ? <StatusChip tone="cam">{dx ? 'Đề xuất chờ xác nhận' : 'KH sơ bộ'}</StatusChip> : <StatusChip tone="xam">Chưa có KH</StatusChip>}
+        <StatusChip tone={KH_TT[kq.duyet.tt].tone}>{KH_TT[kq.duyet.tt].ten}</StatusChip>
         {kq.uu_tien && <StatusChip tone="do">Ưu tiên cao · lệnh làm lại</StatusChip>}
         {doi && <StatusChip tone="xanh">Đang xem thử, chưa lưu</StatusChip>}
         <span className="text-[11px] text-slate-600">
@@ -154,11 +157,12 @@ export function KhSoBoTab({ code }: { code: string }) {
           {kq.gom ? ` · khối lượng theo tổng SL lệnh ${fmtNum(kq.qty)}` : ''}
         </span>
       </div>
+      <KhDuyet<KhSoBo> code={code} duyet={kq.duyet} chuaLuu={doi} onDone={(r) => { setKq(r); setNhap(tuKetQua(r)); setDoi(false); setMsg(null); }} />
       {kq.co_bom && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
           <Link href={`/ke-hoach/lsx/${encodeURIComponent(code)}/de-xuat`} className={btnSecondary}>Đề xuất kế hoạch từ BOM</Link>
           {dx && <span>Số ngày sản xuất đang tính theo khối lượng BOM.</span>}
-          {dx && sd && <button type="button" className={btnSecondary} onClick={() => void veSoBo()}>Chuyển về kế hoạch sơ bộ</button>}
+          {dx && sd && !kq.duyet.co_goc && <button type="button" className={btnSecondary} onClick={() => void veSoBo()}>Chuyển về kế hoạch sơ bộ</button>}
           {kq.bom && kq.bom_ver_kh != null && kq.bom.ver > kq.bom_ver_kh && <StatusChip tone="do">BOM v{kq.bom.ver} mới, cần đề xuất lại</StatusChip>}
         </div>
       )}
@@ -218,7 +222,10 @@ export function KhSoBoTab({ code }: { code: string }) {
             <input className={inputCls} value={nhap.ghi_chu} onChange={(e) => sua((n) => ({ ...n, ghi_chu: e.target.value }))} />
           </Field>
           <div className="flex flex-wrap gap-2 justify-end">
-            <button type="button" className={btnSecondary} onClick={() => void (dx ? veSoBo() : chep('MAU'))}>{dx ? 'Lấy số ngày theo mẫu (về sơ bộ)' : 'Lấy lại theo mẫu dòng sản phẩm'}</button>
+            {sd && kq.duyet.co_goc && (
+              <input aria-label="Lý do điều chỉnh" placeholder="Lý do điều chỉnh kế hoạch gốc (bắt buộc)" value={lyDoDc} onChange={(e) => setLyDoDc(e.target.value)} className={cn(inputCls, 'flex-1 min-w-[220px]')} />
+            )}
+            {!kq.duyet.co_goc && <button type="button" className={btnSecondary} onClick={() => void (dx ? veSoBo() : chep('MAU'))}>{dx ? 'Lấy số ngày theo mẫu (về sơ bộ)' : 'Lấy lại theo mẫu dòng sản phẩm'}</button>}
             <button type="button" className={btnPrimary} disabled={busy || (!doi && kq.da_luu) || !kq.gd.some((g) => g.ngay > 0)} onClick={() => void luu()}>{dx ? 'Lưu kế hoạch' : 'Lưu kế hoạch sơ bộ'}</button>
           </div>
         </Card>
@@ -233,6 +240,7 @@ export function KhSoBoTab({ code }: { code: string }) {
               <thead>
                 <tr>
                   <th className={cn(th, 'sticky left-0 z-10')}>Giai đoạn</th>
+                  {kq.goc && <th className={th} title="Bản được duyệt đầu tiên">KH gốc</th>}
                   <th className={th}>Số ngày</th>
                   <th className={th}>Không cần</th>
                   <th className={th}>Bắt đầu</th>
@@ -256,7 +264,7 @@ export function KhSoBoTab({ code }: { code: string }) {
                     <React.Fragment key={g.gd}>
                       {(vi === 0 || g.chuan_bi !== hien[vi - 1].chuan_bi) && (
                         <tr>
-                          <td colSpan={7} className="px-2 py-1 text-[10px] font-bold uppercase text-slate-600 bg-slate-100">
+                          <td colSpan={kq.goc ? 8 : 7} className="px-2 py-1 text-[10px] font-bold uppercase text-slate-600 bg-slate-100">
                             <span className="sticky left-2">{g.chuan_bi ? 'Chuẩn bị (nối tiếp, xong mới làm bước sau)' : 'Sản xuất'}</span>
                           </td>
                         </tr>
@@ -268,6 +276,11 @@ export function KhSoBoTab({ code }: { code: string }) {
                           {thucTe && <span className="ml-1.5"><StatusChip tone="xanh">{g.dang_lam ? `Thực tế · ${fmtNum(g.pct, 0)}%` : 'Thực tế'}</StatusChip></span>}
                           {daQua && <span className="ml-1.5"><StatusChip tone="xam">Đã qua</StatusChip></span>}
                         </td>
+                        {kq.goc && (
+                          <td className={cn(td, 'whitespace-nowrap text-slate-600')}>
+                            {(() => { const o = kq.goc!.find((x) => x.gd === g.gd); return o?.bd && o.kt ? `${fmtDate(o.bd).slice(0, 5)} – ${fmtDate(o.kt).slice(0, 5)}` : '—'; })()}
+                          </td>
+                        )}
                         <td className={td}>
                           <input
                             type="number" min={0} max={365} aria-label={`Số ngày ${g.ten}`} disabled={!sd || dx || n.khong_can || daQua || (thucTe && !g.dang_lam)}

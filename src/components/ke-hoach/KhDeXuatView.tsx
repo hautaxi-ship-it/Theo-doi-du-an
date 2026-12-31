@@ -7,22 +7,23 @@ import { ArrowLeft, ChevronDown, ChevronRight, RotateCcw } from 'lucide-react';
 import { rpc } from '@/lib/supabase';
 import { Card, PageHeader, Skeleton, StatusChip } from '@/components/chung';
 import { ErrorBox, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
+import { KH_TT, KhDuyet, type Duyet } from './KhDuyet';
 import { GD_MAU } from './gd-mau';
 import { cn } from '@/lib/utils';
 
 interface Kl {
-  dv: 'LUOT' | 'CUM' | 'MET' | 'M2' | 'SP'; sl: number; luot: number | null; kg: number | null; ns: number; them: number; thieu: number;
+  dv: 'LUOT' | 'CUM' | 'MET' | 'M2' | 'SP'; sl: number; luot: number | null; kg: number | null; ns: number; them: number; thieu: number; tam: boolean;
   cd: { stage: string; sl: number; luot: number; kg: number | null; ngay: number }[];
 }
 interface Gd {
   gd: number; ten: string; chuan_bi: boolean; ngay: number; bd: string | null; kt: string | null; khong_can: boolean; ly_do: string;
-  nguon: 'KH' | 'THUC_TE' | 'DA_QUA'; an: boolean; tay: boolean; kl: Kl | null; pt: number | null; qua_tai: boolean;
+  nguon: 'KH' | 'THUC_TE' | 'DA_QUA'; an: boolean; tay: boolean; kl: Kl | null; tai_ds: { code: string; tai: number; luu: boolean }[] | null; pt: number | null; qua_tai: boolean;
 }
 interface Kq {
   code: string; plant: string; order_name: string; trang_thai: string; cach: 'SOM' | 'MUON'; han_giao: string | null; han_tu: string;
   kt: string | null; du: number | null; duoc_sua: boolean; co_bom: boolean; gd: Gd[]; thieu_tet: number[];
   bom: { ver: number; at: string; by: string; n: number; n_mua: number; file: string; diff: Record<string, unknown[]> } | null;
-  bom_ver_kh: number | null; so_bo: Gd[] | null;
+  bom_ver_kh: number | null; so_bo: Gd[] | null; duyet: Duyet; goc: { gd: number; bd: string | null; kt: string | null }[] | null; tai_con: number;
   tom_tat: { chi_tiet: number; kg: number | null; chua_gd: number };
   vat_tu: { thieu: number; chua_ngay: number; ve: string | null };
 }
@@ -54,6 +55,7 @@ export function KhDeXuatView({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [lyDoDc, setLyDoDc] = useState('');
   const lan = useRef(0);
 
   const nap = useCallback(async () => {
@@ -110,7 +112,8 @@ export function KhDeXuatView({ code }: { code: string }) {
     setBusy(true);
     setErr(null);
     try {
-      const r = await rpc<Kq>('kh_so_bo_luu', { p_code: code, p: thamSo(tay, cach) });
+      const r = await rpc<Kq>('kh_so_bo_luu', { p_code: code, p: { ...thamSo(tay, cach), ly_do_dc: lyDoDc } });
+      setLyDoDc('');
       setKq(r);
       setSoBo(r.so_bo || soBo);
       setTay(layTay(r));
@@ -156,7 +159,7 @@ export function KhDeXuatView({ code }: { code: string }) {
         }
       />
       <div className="flex flex-wrap items-center gap-2">
-        <StatusChip tone={kq.trang_thai === 'DE_XUAT' ? 'cam' : 'xam'}>{kq.trang_thai === 'DE_XUAT' ? 'Đề xuất chờ xác nhận' : kq.trang_thai === 'SO_BO' ? 'Đang dùng KH sơ bộ' : 'Chưa có KH'}</StatusChip>
+        <StatusChip tone={KH_TT[kq.duyet.tt].tone}>{KH_TT[kq.duyet.tt].ten}</StatusChip>
         {doi && <StatusChip tone="xanh">Đang xem thử, chưa lưu</StatusChip>}
         <div role="group" aria-label="Cách xếp lịch" className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-white p-0.5">
           {CACH.map((c) => (
@@ -169,6 +172,11 @@ export function KhDeXuatView({ code }: { code: string }) {
           ))}
         </div>
       </div>
+
+      {kq.trang_thai === 'DE_XUAT' && <KhDuyet<Kq> code={code} duyet={kq.duyet} chuaLuu={doi} onDone={(r) => { setKq(r); setTay(layTay(r)); setDoi(false); setMsg(null); }} />}
+      {kq.duoc_sua && kq.duyet.co_goc && (
+        <input aria-label="Lý do điều chỉnh" placeholder="Lý do điều chỉnh kế hoạch gốc (bắt buộc khi lưu thay đổi)" value={lyDoDc} onChange={(e) => setLyDoDc(e.target.value)} className={cn(inputCls, 'w-full max-w-xl')} />
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {[
@@ -187,7 +195,9 @@ export function KhDeXuatView({ code }: { code: string }) {
 
       {bomMoi && canhBao('cam', <><b>BOM v{kq.bom!.ver} mới hơn kế hoạch đã lưu (v{kq.bom_ver_kh}).</b> So với bản trước: thêm {vb('them')}, bớt {vb('bot')}, đổi số lượng {vb('doi_sl')}, đổi công đoạn {vb('doi_cd')}. Số dưới đây đã tính theo v{kq.bom!.ver}; kiểm tra rồi lưu lại.</>)}
       {kq.du != null && kq.du < 0 && canhBao('do', <><b>Vượt hạn giao: thiếu {fmtNum(-kq.du)} ngày làm việc.</b> Gợi ý: tăng ca, chia đợt giao, chuyển bớt sang nhà máy khác, thuê ngoài. Phần mềm không tự dời hạn giao.</>)}
-      {quaTai.length > 0 && canhBao('do', <><b>Quá tải so với các kế hoạch đã lưu:</b> {quaTai.map((g) => `${g.ten} ${fmtNum((g.pt || 0) * 100, 0)}% năng lực`).join(' · ')}. Không còn chỗ trống trước hạn. Gợi ý: tăng ca, chia đợt, chuyển nhà máy, thuê ngoài.</>)}
+      {hang.some((g) => g.kl?.tam) && canhBao('cam', <><b>Số tạm – chưa xác nhận:</b> năng suất {hang.filter((g) => g.kl?.tam).map((g) => `${g.ten} ${fmtNum(g.kl!.ns)} ${DV[g.kl!.dv]}/ngày`).join(' · ')}. <Link href="/danh-muc/mau-ke-hoach" className="underline font-bold">Xác nhận ở Mẫu kế hoạch giai đoạn</Link></>)}
+      {kq.tai_con > 0 && canhBao('cam', `Còn ${kq.tai_con} LSX chưa kịp tính vào tải xưởng. Tải lại trang để tính tiếp.`)}
+      {quaTai.length > 0 && canhBao('do', <><b>Quá tải xưởng:</b> {quaTai.map((g) => `${g.ten} ${fmtNum((g.pt || 0) * 100, 0)}% năng lực`).join(' · ')}. Không còn chỗ trống trước hạn. Gợi ý: tăng ca, chia đợt, chuyển nhà máy, thuê ngoài.</>)}
       {kq.vat_tu.thieu > 0 && canhBao('cam', <><b>Thiếu {kq.vat_tu.thieu} loại vật tư.</b> {kq.vat_tu.ve ? `Nesting và Tạo phôi xếp sau ngày vật tư về ${fmtDate(kq.vat_tu.ve)}.` : ''} {kq.vat_tu.chua_ngay > 0 ? `${kq.vat_tu.chua_ngay} loại chưa có ngày về nên chưa tính được.` : ''}</>)}
       {thieuSo.length > 0 && canhBao('cam', thieuSo.map((g) => (g.gd === 8 ? `Hàn tính theo cụm vì ${g.kl!.thieu} chi tiết hàn thiếu chiều dài đường hàn.` : `Xử lý bề mặt tính theo lượt vì ${g.kl!.thieu} chi tiết thiếu diện tích.`)).join(' '))}
       {kq.tom_tat.chua_gd > 0 && canhBao('cam', `${kq.tom_tat.chua_gd} bước công đoạn chưa gán giai đoạn nên không tính vào kế hoạch.`)}
@@ -202,12 +212,13 @@ export function KhDeXuatView({ code }: { code: string }) {
               <tr>
                 <th className={cn(th, 'sticky left-0 z-10')}>Giai đoạn</th>
                 <th className={th}>Sơ bộ</th>
+                {kq.goc && <th className={th} title="Bản được duyệt đầu tiên">KH gốc</th>}
                 <th className={th}>Đề xuất từ</th>
                 <th className={th}>Đến</th>
                 <th className={cn(th, 'text-right')}>Số ngày</th>
                 <th className={th} title="Ngày kết thúc đề xuất so với sơ bộ, tính theo ngày lịch">Lệch xong</th>
                 <th className={th}>Khối lượng</th>
-                <th className={cn(th, 'text-right')} title="Phần năng lực mỗi ngày: LSX này cộng các kế hoạch đã lưu">Năng lực</th>
+                <th className={cn(th, 'text-right')} title="Phần năng lực mỗi ngày: LSX này cộng các LSX khác của nhà máy đang cùng chạy">Năng lực</th>
               </tr>
             </thead>
             <tbody>
@@ -215,12 +226,14 @@ export function KhDeXuatView({ code }: { code: string }) {
                 const s = soBo.find((x) => x.gd === g.gd);
                 const d = s?.kt && g.kt ? lech(s.kt, g.kt) : null;
                 const cd = g.kl?.cd || [];
+                const ct = g.tai_ds || [];
+                const goc = kq.goc?.find((x) => x.gd === g.gd);
                 const sua = kq.duoc_sua && g.nguon === 'KH' && !g.khong_can && g.ngay > 0;
                 return (
                   <React.Fragment key={g.gd}>
                     <tr>
                       <td className={cn(td, 'whitespace-nowrap font-semibold sticky left-0 z-10 bg-white')}>
-                        {cd.length ? (
+                        {cd.length || ct.length ? (
                           <button type="button" aria-expanded={!!mo[g.gd]} aria-label={`Công đoạn của ${g.ten}`} onClick={() => setMo((m) => ({ ...m, [g.gd]: !m[g.gd] }))} className="mr-1 align-middle text-slate-500 hover:text-blue-700">
                             {mo[g.gd] ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                           </button>
@@ -234,6 +247,7 @@ export function KhDeXuatView({ code }: { code: string }) {
                         {g.tay && <span className="ml-1.5"><StatusChip tone="cam">Sửa tay</StatusChip></span>}
                       </td>
                       <td className={cn(td, 'whitespace-nowrap text-slate-600')}>{g.khong_can ? 'Không cần' : khoang(s?.bd ?? null, s?.kt ?? null)}</td>
+                      {kq.goc && <td className={cn(td, 'whitespace-nowrap text-slate-600')}>{khoang(goc?.bd ?? null, goc?.kt ?? null)}</td>}
                       <td className={cn(td, 'whitespace-nowrap')}>
                         {sua ? <input type="date" aria-label={`Ngày bắt đầu ${g.ten}`} value={g.bd || ''} onChange={(e) => suaNgay(g, 'bd_tay', e.target.value)} className={cn(inputCls, 'w-32 px-1.5', g.tay && 'border-amber-500')} /> : g.bd ? fmtDate(g.bd) : '—'}
                       </td>
@@ -266,7 +280,7 @@ export function KhDeXuatView({ code }: { code: string }) {
                       cd.map((c) => (
                         <tr key={c.stage} className="bg-slate-50/60">
                           <td className={cn(td, 'sticky left-0 z-10 bg-slate-50 pl-9 whitespace-nowrap text-slate-700')}>{c.stage}</td>
-                          <td className={td} colSpan={3} />
+                          <td className={td} colSpan={kq.goc ? 4 : 3} />
                           <td className={cn(td, 'text-right text-slate-700')} title="Khối lượng ÷ năng suất của giai đoạn">{fmtNum(c.ngay)}</td>
                           <td className={td} />
                           <td className={cn(td, 'whitespace-nowrap text-slate-700')}>
@@ -276,6 +290,16 @@ export function KhDeXuatView({ code }: { code: string }) {
                           <td className={td} />
                         </tr>
                       ))}
+                    {mo[g.gd] && ct.length > 0 && (
+                      <tr className="bg-slate-50/60">
+                        <td className={cn(td, 'sticky left-0 z-10 bg-slate-50 pl-9 text-slate-700')}>Cùng tải</td>
+                        <td className={cn(td, 'text-slate-700')} colSpan={kq.goc ? 9 : 8}>
+                          {ct.map((t) => (
+                            <span key={t.code} className="inline-block mr-3">{t.code} {fmtNum(t.tai * 100, 0)}%{!t.luu && <span className="text-slate-500"> (chưa lưu)</span>}</span>
+                          ))}
+                        </td>
+                      </tr>
+                    )}
                   </React.Fragment>
                 );
               })}

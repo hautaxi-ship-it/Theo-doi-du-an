@@ -13,8 +13,8 @@ export type IoTitle = 'CV_KH' | 'TBP_KH' | 'TP_KH' | 'KE_TOAN' | 'LANH_DAO';
 
 export const IO_TITLE_OPTIONS: { code: IoTitle; label: string }[] = [
   { code: 'CV_KH', label: 'Chuyên viên KH (lập IO)' },
-  { code: 'TBP_KH', label: 'TBP Kế hoạch (ký nháy)' },
-  { code: 'TP_KH', label: 'TP Kế hoạch (kiểm tra)' },
+  { code: 'TBP_KH', label: 'TBP Kế hoạch (kiểm tra kế hoạch, ký nháy IO)' },
+  { code: 'TP_KH', label: 'TP Kế hoạch (duyệt LSX và kế hoạch, kiểm tra IO)' },
   { code: 'KE_TOAN', label: 'Kế toán nhà máy' },
   { code: 'LANH_DAO', label: 'Lãnh đạo (duyệt)' },
 ];

@@ -32,7 +32,7 @@ begin
   r := kh_so_bo(c, jsonb_build_object('che_do', 'DE_XUAT', 'han_giao', (v8_today() + 90)::text));
   select (z ->> 'bd')::date into bd8 from jsonb_array_elements(r -> 'gd') z where z ->> 'gd' = '8';
   select y.code into o from lsx_plan y where y.plant = 'THCK' and y.code <> c and y.status = 'DANG_CHAY' order by y.code limit 1;
-  insert into kh_lsx (lsx_code, han_giao, gap, du_phong) values (o, v8_today() + 60, 30, 2);
+  insert into kh_lsx (lsx_code, han_giao, gap, du_phong, trang_thai) values (o, v8_today() + 60, 30, 2, 'DE_XUAT');
   insert into kh_lsx_gd (lsx_code, gd, ngay, bd, kt, tai) values (o, 8, 5, bd8, bd8 + 6, 1);
   r2 := kh_so_bo(c, jsonb_build_object('che_do', 'DE_XUAT', 'han_giao', (v8_today() + 90)::text));
   select z into a from jsonb_array_elements(r2 -> 'gd') z where z ->> 'gd' = '8';

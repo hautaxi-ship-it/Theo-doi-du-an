@@ -74,7 +74,7 @@ export function LsxPage({ code }: { code: string }) {
   const router = useRouter();
   const { can } = useAuth();
   const { data, error, loading, reload, setError } = useRpc<ChiTiet>('lsx_chi_tiet', { p_code: code });
-  const [tab, setTab] = useState<Tab>('tt');
+  const [tab, setTab] = useState<Tab>(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'kh' ? 'kh' : 'tt'));
   const [hop, setHop] = useState<'DUNG' | 'TIEP_TUC' | 'HUY' | 'TU_CHOI' | null>(null);
   const [sua, setSua] = useState(false);
   const [chuyen, setChuyen] = useState(false);

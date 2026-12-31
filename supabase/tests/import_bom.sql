@@ -31,8 +31,8 @@ begin
 
   -- v1
   rows := '[{"row":8,"item_no":"1","lvl":1,"part_code":"KT-00","part_name":"Khung","sp":"1","qty":"2","kl":"900","cells":{"EC":"1","EG":"2"}},
-            {"row":9,"item_no":"1.1","parent_no":"1","lvl":2,"part_code":"KT-10","sp":"2","qty":"4","kl":"40","material":"SS400","dim_t":"8","cells":{"AZ":"1","BK":"2,4","CR":"3"}},
-            {"row":10,"item_no":"1.2","parent_no":"1","lvl":2,"part_code":"KT-20","sp":"1","qty":"2","material":"S45C","cells":{"CT":"x","CV":"x"}},
+            {"row":9,"item_no":"1.1","parent_no":"1","lvl":2,"part_code":"KT-10","paint_area":"1.5","weld_len":"0.5","sp":"2","qty":"4","kl":"40","material":"SS400","dim_t":"8","cells":{"AZ":"1","BK":"2,4","CR":"3"}},
+            {"row":10,"item_no":"1.2","parent_no":"1","lvl":2,"part_code":"KT-20","ed_area":"6","sp":"1","qty":"2","material":"S45C","cells":{"CT":"x","CV":"x"}},
             {"row":11,"item_no":"1.3","parent_no":"1","lvl":2,"part_code":"BL-M12","sp":"8","qty":"16","cells":{},"origin":{"mua":["THCK"]}}]';
   r := public.bom_nhap(jsonb_build_array(jsonb_build_object('lsx', c)), rows, '{"file_name":"v1.xlsx"}', 'write');
   t := r #> '{targets,0}';
@@ -42,6 +42,9 @@ begin
   assert (select qty_required = sl * 2 and qty_per_product = 2 and steps = '["Cắt Laser THCK","Chấn THCK","Kho THCK","Chấn THCK"]'::jsonb
             and parent_id = (select id from public.items where lsx = c and part_code = 'KT-00') and kl_dh = 40 * sl * 2 / 4
             from public.items where id = iid), 'SL theo lệnh, 2 lượt chấn, cụm cha, khối lượng';
+  -- đơn vị: sơn, đường hàn là m²/CT, m/CT; ED là m²/ĐH (file ghi SL/ĐH = 2)
+  assert (select dt_son = 1.5 * qty_required and m_han = 0.5 * qty_required from public.items where id = iid), 'đơn vị m²/CT, m/CT';
+  assert (select dt_son = 6.0 / 2 * qty_required from public.items where lsx = c and part_code = 'KT-20'), 'ED quy về /CT';
   assert (select steps = '["Tiện NMK","Phay CNC NMK"]'::jsonb from public.items where lsx = c and part_code = 'KT-20'), 'ô x theo thứ tự cột';
   raise notice 'ĐẠT 2: v1 tạo chi tiết đúng';
 

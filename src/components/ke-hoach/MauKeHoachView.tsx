@@ -9,6 +9,7 @@ import { Card, PageHeader, Skeleton } from '@/components/chung';
 import { ErrorBox, btnPrimary, btnSecondary, inputCls } from '@/components/common/ui';
 import { DONG_SP } from './common';
 import { GD_MAU } from './gd-mau';
+import { StatusChip } from '@/components/chung';
 import { cn } from '@/lib/utils';
 
 interface Mau { line: string; ngay: Record<string, number>; gap: number; du_phong: number; updated_name: string | null }
@@ -16,7 +17,7 @@ interface Ds { gd: { id: number; ten: string }[]; mau: Mau[]; duoc_sua: boolean 
 const th = 'px-2 py-2 text-left text-[10px] font-bold text-slate-600 bg-slate-50 border-b border-slate-200 align-bottom';
 const td = 'px-1.5 py-1.5 text-xs text-slate-800 border-b border-slate-100 align-middle';
 
-interface Ns { plant: string; gd: number; ten: string; dv: string; nang_suat: number; toi_thieu: number }
+interface Ns { plant: string; gd: number; ten: string; dv: string; nang_suat: number; toi_thieu: number; tam: boolean }
 const DV: Record<string, string> = { LUOT: 'lượt/ngày', CUM: 'cụm/ngày', MET: 'm hàn/ngày', M2: 'm²/ngày', SP: 'sản phẩm/ngày' };
 
 /** Năng suất và số ngày tối thiểu dùng khi đề xuất kế hoạch từ BOM (0064) */
@@ -71,13 +72,13 @@ function NangSuat() {
               );
               return (
                 <tr key={khoa(goc)}>
-                  <td className={cn(td, 'whitespace-nowrap font-semibold')}>{goc.ten}</td>
+                  <td className={cn(td, 'whitespace-nowrap font-semibold')}>{goc.ten}{goc.tam && <span className="ml-1.5"><StatusChip tone="cam">Số tạm – chưa xác nhận</StatusChip></span>}</td>
                   <td className={cn(td, 'whitespace-nowrap')}>{goc.plant === '*' ? 'Dùng chung' : goc.plant}</td>
                   <td className={td}>{coNs ? o('nang_suat') : '—'}</td>
                   <td className={cn(td, 'whitespace-nowrap')}>{coNs ? DV[goc.dv] : '—'}</td>
                   <td className={td}>{o('toi_thieu')}</td>
                   {ds.duoc_sua && (
-                    <td className={td}><button type="button" className={btnPrimary} disabled={!sua[khoa(goc)]} onClick={() => void luu(x)}>Lưu</button></td>
+                    <td className={td}><button type="button" className={btnPrimary} disabled={!sua[khoa(goc)] && !goc.tam} onClick={() => void luu(x)}>{goc.tam && !sua[khoa(goc)] ? 'Xác nhận' : 'Lưu'}</button></td>
                   )}
                 </tr>
               );

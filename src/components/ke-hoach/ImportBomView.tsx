@@ -138,12 +138,15 @@ function NhapFile({ code, d, onDone }: { code: string; d: Ds; onDone: () => Prom
         hidden: !!wb.Workbook?.Sheets?.[i]?.Hidden,
       }));
       const s = bomSheets(all);
+      // ô FZ tính bằng công thức có nhân SL/ĐH (cột AU) thì đang là m² cả đơn hàng, không phải m²/CT
+      setNhanSl(s.filter((x) => Object.entries(wb.Sheets[x.name]).some(([o, c]) => /^FZ\d+$/.test(o) && new RegExp(`\\*AU${o.slice(2)}(?!\\d)`).test((c as XLSX.CellObject).f || ''))).map((x) => x.name));
       if (!s.length) throw new Error('Không thấy sheet đúng mẫu BOM chuẩn (tiêu đề "Mã số chi tiết", "SL/bộ", "SL/ĐH" ở hàng 4–7).');
       setTen(f.name);
       setSheets(s);
       setBom(readBomSheet(s[0]));
     });
 
+  const [nhanSl, setNhanSl] = useState<string[]>([]);
   const cot = bom && dm.data ? ghepCot(bom, dm.data.ds) : null;
   const dung = new Set<string>();
   if (bom && cot) for (const r of bom.rows) for (const c of Object.keys(r.cells)) dung.add(cot.get(Number(c)) || '');
@@ -179,6 +182,9 @@ function NhapFile({ code, d, onDone }: { code: string; d: Ds; onDone: () => Prom
       <ErrorBox message={act.error || dm.error} onClose={() => (act.setError(null), dm.setError(null))} />
       <SuccessBox message={ok} onClose={() => setOk(null)} />
       <Card className="p-3 mb-3 space-y-2">
+        <div className="text-xs text-slate-700">
+          <b>Đơn vị trong file:</b> Chiều dài đường hàn (cột GB) là m/CT và Diện tích sơn (cột FZ) là m²/CT, phần mềm nhân số lượng. Diện tích ED / Phốt phát / Xi mạ (cột GA) là m²/ĐH, phần mềm chia SL/ĐH.
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className={cn(btnSecondary, 'cursor-pointer focus-within:ring-2 focus-within:ring-blue-500')}>
             Chọn file BOM (.xlsx)
@@ -217,6 +223,11 @@ function NhapFile({ code, d, onDone }: { code: string; d: Ds; onDone: () => Prom
                 </label>
               ))}
             </div>
+          </div>
+        )}
+        {bom && nhanSl.includes(bom.sheet) && (
+          <div role="alert" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            <b>Kiểm tra cột FZ (Diện tích sơn):</b> công thức trong file đang nhân sẵn SL/ĐH (cột AU), trong khi phần mềm hiểu là m²/CT và nhân số lượng lần nữa. Sửa công thức bỏ phần nhân AU trước khi ghi.
           </div>
         )}
         {bom && !bom.ok && <div className="text-xs font-semibold text-rose-700">{bom.err}</div>}

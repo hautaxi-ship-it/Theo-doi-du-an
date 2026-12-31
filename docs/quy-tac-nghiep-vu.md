@@ -752,3 +752,17 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - Tải: chỉ cộng các LSX đã lưu kế hoạch. Còn chỗ trước hạn thì dời giai đoạn để không vượt 100%, hết chỗ thì cảnh báo. Không tự dời hạn giao.
 - Vật tư thiếu có ngày về: Nesting xong sau ngày về, Tạo phôi bắt đầu sau đó.
 - Ngày sửa tay được giữ khi tính lại; “Tính lại theo đề xuất” bỏ hết sửa tay. Lưu đề xuất giữ bản sơ bộ để so sánh; trạng thái “Đề xuất chờ xác nhận”.
+
+### Bổ sung đề xuất kế hoạch (0065)
+
+- Trong file BOM: đường hàn (GB) là m/CT, diện tích sơn (FZ) là m²/CT, phần mềm nhân số lượng; ED / phốt phát / xi mạ (GA) là m²/ĐH, chia SL/ĐH.
+- Năng suất 200 m hàn/ngày và 400 m²/ngày là số tạm, hiện nhãn cho tới khi có người lưu.
+- Tải xưởng cộng mọi LSX đã phát hành hoặc cho sản xuất trước; LSX chưa lưu kế hoạch đề xuất dùng bản tính tự động (ghi “chưa lưu”).
+- Bước Kho là mốc, không thuộc giai đoạn.
+
+### Duyệt kế hoạch (0066)
+
+- CV lập và gửi → TBP kế hoạch kiểm tra → TP kế hoạch duyệt, cùng nhà máy đầu mối; áp dụng cho sơ bộ và chi tiết. Không tự xử lý kế hoạch mình gửi. Công tắc “Quản trị viên được duyệt thay” áp dụng cho cả hai bước.
+- Trả về ở bước nào cũng bắt buộc ghi lý do. Đang chờ thì không sửa được.
+- Duyệt kế hoạch chi tiết lần đầu = kế hoạch gốc (bản chụp, không sửa). Điều chỉnh sau đó ghi lý do, đi lại đủ 3 bước; mỗi lần duyệt lưu thêm một bản, cột “KH gốc” luôn là bản đầu tiên. Đã có kế hoạch gốc thì không quay về sơ bộ.
+- Trạng thái: Chưa có KH → Sơ bộ → Đề xuất chờ xác nhận → Chờ kiểm tra → Chờ duyệt → Đã duyệt → Điều chỉnh (sơ bộ được duyệt ghi “Sơ bộ đã duyệt”).

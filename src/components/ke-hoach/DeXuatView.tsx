@@ -6,6 +6,7 @@ import { Col, DataTable, PageHeader, PlantBadge, ScopeSwitcher, StatusChip, Tabs
 import { ErrorBox, SuccessBox, btnPrimary, btnSecondary, fmtDate, fmtNum } from '@/components/common/ui';
 import { fmtTime, useAction, useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
+import { KhChoDuyet } from './KhChoDuyet';
 import { DN_TT, HopLyDo, LOAI, LsxBang, NGUON, slLsx, trangLsx, chuVuot, lyDoVuot } from './common';
 
 interface Viec {
@@ -195,6 +196,7 @@ export function DeXuatView() {
       <PageHeader title="Đề xuất LSX chờ duyệt" subtitle="TP kế hoạch nhà máy đầu mối duyệt. Không tự duyệt mục do chính mình lập hoặc trình." />
       <ErrorBox message={act.error || error} onClose={() => (act.setError(null), setError(null))} />
       <SuccessBox message={ok} onClose={() => setOk(null)} />
+      <KhChoDuyet trongPv={pv.trongPv} />
       <Tabs
         value={tab}
         onChange={(t) => (setTab(t), setChon(new Set()))}
