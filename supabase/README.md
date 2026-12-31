@@ -42,6 +42,7 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 5z1 | `migrations/0057_tong_quan_sx.sql` | Tổng quan sản xuất theo LSX, tồn đọng công đoạn, chi tiết cản tiến độ |
 | 5z2 | `migrations/0058_kh_tree_nhanh.sql` | Cây khách hàng nhanh hơn: một truy vấn gộp, thêm chỉ mục (kiểm thử `tests/kh_tree.sql`; demo cụm cha – con `seed/13_demo_cum_han.sql`) |
 | 5z3 | `migrations/0059_in_nhan_qr.sql` | In nhãn QR chi tiết: nhật ký in / in lại, cài đặt nhãn dùng chung (kiểm thử `tests/in_nhan.sql`) |
+| 5z4 | `migrations/0060_lenh_trang_thai_po.sql` | Trang Lệnh & In QR: trạng thái LSX mới, cột PO, không in nhãn LSX chưa phát hành (kiểm thử `tests/lenh_trang_thai.sql`) |
 | 6 | `kiem_tra.sql` | `sql/kiem_tra.sql`, chỉ đọc |
 | 7 | `seed/01_danh_muc_lenh.sql` → `seed/02_nguon_lsx_demo.sql` → `seed/03_tien_do_demo.sql` → `seed/04_don_hang_demo.sql` → `seed/05_don_hang_demo_them.sql` → `seed/06_demo_po_vong_doi.sql` | Dữ liệu demo, CHỈ cho Supabase thử nghiệm. Xóa demo: `seed/xoa_demo.sql` |
 

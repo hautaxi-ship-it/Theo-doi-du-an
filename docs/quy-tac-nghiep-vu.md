@@ -714,3 +714,8 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
   - Chờ nhận quá X ngày (Thiết lập, mặc định 2).
   - Đang có lệnh F làm lại.
   - “Chưa có phiếu giao việc”: bật khi có giai đoạn Giao việc máy.
+
+## In nhãn QR chi tiết (0059, 0060)
+
+- LSX **Nháp** hoặc **Chờ duyệt** (kể cả chờ duyệt lại vì tăng SL) không in được nhãn, trừ khi đã “Cho phép sản xuất trước”. Đây là cùng điều kiện đang chặn quét tiến độ; máy chủ kiểm.
+- Cột PO ở trang Tiến độ SX: LSX gom ghi “Gom n PO” (xem được danh sách), lệnh theo dự báo ghi “Theo dự báo”.

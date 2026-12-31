@@ -284,10 +284,8 @@ export function buildLabels(box: HTMLElement, items: LabelItem[], n: LabelCfg, p
   return { cfg: n, W, n: plan.length, html, plan };
 }
 
-/** Mở cửa sổ in: mỗi trang đúng một nhãn (@page = cỡ nhãn, không lề) */
-export function printLabels(html: string, cfg: LabelCfg): boolean {
-  const w = window.open('', '_blank', 'width=900,height=700');
-  if (!w) return false;
+/** In vào cửa sổ đã mở (mở ngay trong lượt bấm): mỗi trang đúng một nhãn (@page = cỡ nhãn, không lề) */
+export function printLabels(w: Window, html: string, cfg: LabelCfg) {
   w.document.write(
     `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>In nhãn QR</title><style>@page{size:${cfg.w}mm ${cfg.h}mm;margin:0}html,body{margin:0;padding:0}${LABEL_CSS}.lbl{outline:none!important;margin:0!important}</style></head><body>${html}</body></html>`,
   );
@@ -296,5 +294,4 @@ export function printLabels(html: string, cfg: LabelCfg): boolean {
   setTimeout(() => {
     w.print();
   }, 300);
-  return true;
 }

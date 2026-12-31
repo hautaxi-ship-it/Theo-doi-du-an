@@ -6,13 +6,14 @@ import { rpc } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { NhanChoIo } from '@/components/don-hang/common';
 import { InNhan } from '@/components/lenh/InNhan';
+import { TtChip } from '@/components/ke-hoach/common';
 import type { LabelCfgRaw, LabelItem } from '@/lib/qr-label';
 import {
   DataPage,
   DataRow,
   LSX_KIND_LABEL,
   LSX_SRC_LABEL,
-  LSX_STATUS_LABEL,
+  LsxInTt,
   LsxPlanRow,
   LsxSrc,
   STEP_STATUS_LABEL,
@@ -54,6 +55,7 @@ const SRC_CLS: Record<LsxSrc, string> = {
   PO: 'bg-emerald-50 text-emerald-700',
   PHIEU: 'bg-amber-50 text-amber-700',
   BLD: 'bg-indigo-50 text-indigo-700',
+  DU_BAO: 'bg-slate-100 text-slate-700',
 };
 
 /** Cột "Nguồn" (0027): nguồn phát sinh và chi tiết của nguồn — chỉ xem */
@@ -83,6 +85,36 @@ function NguonCell({ p }: { p: LsxPlanRow }) {
       <Badge className={SRC_CLS[src]}>{LSX_SRC_LABEL[src]}</Badge>
       {detail && <div className="text-[10px] text-slate-500 leading-snug">{detail}</div>}
       {p.kind === 'F' && <div className="text-[10px] text-slate-400">lấy theo LSX gốc</div>}
+    </div>
+  );
+}
+
+/** Cột PO (0060): LSX gom / theo dự báo ghi đúng loại; rê chuột hoặc bấm để xem danh sách PO */
+function OPo({ x }: { x: Pick<LsxInTt, 'po_nhan' | 'pos'> }) {
+  const [mo, setMo] = useState(false);
+  const gom = x.pos.length > 1 || (x.pos.length === 1 && x.po_nhan !== x.pos[0]);
+  if (!gom) return <span>{x.po_nhan}</span>;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={mo}
+        title={x.pos.join('\n')}
+        onClick={(e) => {
+          e.stopPropagation();
+          setMo((v) => !v);
+        }}
+        className="font-semibold text-blue-700 underline decoration-dotted underline-offset-2 whitespace-nowrap"
+      >
+        {x.po_nhan}
+      </button>
+      {mo && (
+        <ul className="mt-0.5 text-[10px] text-slate-600">
+          {x.pos.map((p) => (
+            <li key={p} className="whitespace-nowrap">{p}</li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -189,14 +221,28 @@ export function LenhView() {
     }
   };
 
+  // trạng thái, cột PO, lý do chặn in của các LSX có chi tiết đang hiện
+  const [tt, setTt] = useState<Record<string, LsxInTt>>({});
+  const layTt = useCallback(async (codes: string[]) => {
+    if (!codes.length) return {};
+    const r = await rpc<Record<string, LsxInTt>>('lsx_in_tt', { p_codes: codes });
+    setTt((o) => ({ ...o, ...r }));
+    return r;
+  }, []);
+  useEffect(() => {
+    layTt(Array.from(new Set(rows.map((r) => r.lsx)))).catch((e) => setErr((e as Error).message));
+  }, [rows, layTt]);
+  const inDuoc = (r: DataRow) => !!tt[r.lsx] && !tt[r.lsx].chan;
+  const [boQua, setBoQua] = useState(0);
+
   // --- In nhãn QR: chi tiết đã chọn giữ nguyên khi đổi bộ lọc ---
   const [chon, setChon] = useState<Map<string, DataRow>>(new Map());
   const [moIn, setMoIn] = useState(false);
   const [dangChon, setDangChon] = useState(false);
   const [cfgNhan, setCfgNhan] = useState<LabelCfgRaw>();
   const nhan = useMemo<LabelItem[]>(
-    () => Array.from(chon.values()).map((r) => ({ ...(r as unknown as LabelItem), rem: r.lbl_qty, steps: (r.steps || []).map((x) => x.stage) })),
-    [chon],
+    () => Array.from(chon.values()).map((r) => ({ ...(r as unknown as LabelItem), po: r.po || tt[r.lsx]?.po_nhan || '', rem: r.lbl_qty, steps: (r.steps || []).map((x) => x.stage) })),
+    [chon, tt],
   );
   const doiChon = (ds: DataRow[], them: boolean) =>
     setChon((o) => {
@@ -208,14 +254,20 @@ export function LenhView() {
     setDangChon(true);
     try {
       const r = await rpc<DataPage>('data_page', { p_f: buildFilter(f), p_after: null, p_limit: 1000 });
-      doiChon(r.rows || [], true);
+      const ds = r.rows || [];
+      const info = await layTt(Array.from(new Set(ds.map((x) => x.lsx))));
+      const duoc = ds.filter((x) => info[x.lsx] && !info[x.lsx].chan);
+      doiChon(duoc, true);
+      setBoQua(ds.length - duoc.length);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       setDangChon(false);
     }
   };
-  const hetTrang = rows.length > 0 && rows.every((r) => chon.has(r.id));
+  const rowsIn = rows.filter(inDuoc);
+  const hetTrang = rowsIn.length > 0 && rowsIn.every((r) => chon.has(r.id));
+  const lyDoChan = Array.from(new Set(rows.map((r) => tt[r.lsx]?.chan).filter(Boolean))) as string[];
 
   const toggleLsx = (code: string) => setF((o) => ({ ...o, lsx: o.lsx.includes(code) ? o.lsx.filter((x) => x !== code) : [...o.lsx, code] }));
   const planMap = useMemo(() => new Map((plans || []).map((p) => [p.code, p])), [plans]);
@@ -288,17 +340,16 @@ export function LenhView() {
                       <NguonCell p={p} />
                     </td>
                     <td className={cn(td, 'whitespace-nowrap')}>
-                      {p.po || <span className="text-slate-400">Chưa có</span>}
-                      {p.src !== 'PO' && p.po && <div className="text-[10px] text-slate-400">PO bổ sung</div>}
+                      <OPo x={p} />
+                      {p.src !== 'PO' && p.src !== 'DU_BAO' && p.po && <div className="text-[10px] text-slate-500">PO bổ sung</div>}
                     </td>
                     <td className={td}>{p.order_name || '—'}</td>
                     <td className={cn(td, 'font-mono text-[11px]')}>{p.origin_code || '—'}</td>
                     <td className={td}>{p.n_items}</td>
                     <td className={td}>{p.pct === null || p.pct === undefined ? '—' : `${p.pct}%`}</td>
                     <td className={td}>
-                      <Badge className={p.status === 'HUY' ? 'bg-rose-50 text-rose-700' : p.status === 'HOAN_THANH' ? 'bg-emerald-50 text-emerald-700' : undefined}>
-                        {LSX_STATUS_LABEL[p.status] || p.status}
-                      </Badge>
+                      <TtChip tt={p.tt} />
+                      {p.sx_truoc && p.tt !== 'PHAT_HANH' && p.tt !== 'DANG_SX' && <div className="text-[10px] text-slate-500">Cho sản xuất trước</div>}
                     </td>
                     <td className={cn(td, 'whitespace-nowrap')}>{p.created_name || '—'}</td>
                   </tr>
@@ -396,13 +447,23 @@ export function LenhView() {
               </button>
             )}
             {chon.size > 0 && (
-              <button type="button" className={btnSecondary} onClick={() => setChon(new Map())}>
+              <button type="button" className={btnSecondary} onClick={() => {
+                setChon(new Map());
+                setBoQua(0);
+              }}>
                 Bỏ chọn
               </button>
             )}
+            {boQua > 0 && <span className="text-[11px] text-amber-800">Bỏ qua {fmtNum(boQua)} chi tiết của LSX chưa phát hành</span>}
             <button type="button" className={cn(btnPrimary, 'ml-auto')} disabled={!chon.size} onClick={() => setMoIn(true)}>
               <Printer className="w-3.5 h-3.5" /> In nhãn QR
             </button>
+          </div>
+        )}
+        {duocIn && lyDoChan.length > 0 && (
+          <div className="px-3 py-2 text-[11px] text-amber-800 bg-amber-50 border-b border-amber-200">
+            Không in được nhãn: {lyDoChan.slice(0, 3).join(' · ')}
+            {lyDoChan.length > 3 ? ` · và ${lyDoChan.length - 3} LSX khác` : ''}
           </div>
         )}
         <ErrorBox message={err} />
@@ -412,7 +473,7 @@ export function LenhView() {
               <tr>
                 {duocIn && (
                   <th className={th}>
-                    <input type="checkbox" aria-label="Chọn các chi tiết đang hiện" checked={hetTrang} onChange={() => doiChon(rows, !hetTrang)} />
+                    <input type="checkbox" aria-label="Chọn các chi tiết đang hiện" checked={hetTrang} disabled={!rowsIn.length} onChange={() => doiChon(rowsIn, !hetTrang)} />
                   </th>
                 )}
                 <th className={th}>LSX</th>
@@ -433,15 +494,16 @@ export function LenhView() {
                   <tr key={r.id} className={cn('hover:bg-slate-50/60', chon.has(r.id) && 'bg-blue-50')}>
                     {duocIn && (
                       <td className={td}>
-                        <input type="checkbox" aria-label={`Chọn ${r.part_code}`} checked={chon.has(r.id)} onChange={() => doiChon([r], !chon.has(r.id))} />
+                        <input type="checkbox" aria-label={`Chọn ${r.part_code}`} checked={chon.has(r.id)} disabled={!inDuoc(r)} title={tt[r.lsx]?.chan || undefined} onChange={() => doiChon([r], !chon.has(r.id))} />
                       </td>
                     )}
                     <td className={cn(td, 'whitespace-nowrap')}>
                       <div className="font-mono font-bold text-slate-900">{r.lsx}</div>
                       <div className="text-[10px] text-slate-400">
-                        {r.po}
+                        {tt[r.lsx]?.po_nhan || r.po}
                         {p ? ` · ${LSX_KIND_LABEL[p.kind]}` : ''}
                       </div>
+                      {tt[r.lsx] && <div className="mt-0.5"><TtChip tt={tt[r.lsx].tt} /></div>}
                     </td>
                     <td className={td}>{r.item_no}</td>
                     <td className={cn(td, 'font-semibold whitespace-nowrap')}>{r.part_code}</td>

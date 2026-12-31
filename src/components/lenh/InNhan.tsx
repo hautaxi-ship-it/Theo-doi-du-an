@@ -62,8 +62,9 @@ export function InNhan({ items, cfgLuu, isAdmin, onSaved, onClose }: {
     if (!kq?.cfg || !kq.n) return;
     setErr(null);
     setMsg(null);
-    // mở cửa sổ in ngay trong lượt bấm (chờ máy chủ trước thì trình duyệt chặn cửa sổ)
-    if (!printLabels(kq.html, kq.cfg)) {
+    // mở cửa sổ ngay trong lượt bấm (chờ máy chủ xong mới mở thì trình duyệt chặn), máy chủ đồng ý mới đổ nhãn vào
+    const w = window.open('', '_blank', 'width=900,height=700');
+    if (!w) {
       setErr('Trình duyệt chặn cửa sổ in. Hãy cho phép cửa sổ bật lên cho trang này rồi bấm lại.');
       return;
     }
@@ -73,10 +74,12 @@ export function InNhan({ items, cfgLuu, isAdmin, onSaved, onClose }: {
     });
     try {
       const r = await rpc<{ n: number; reprint: number }>('qr_log_add', { p_rows: rows });
+      printLabels(w, kq.html, kq.cfg);
       setMsg(`Đã mở cửa sổ in ${fmtNum(kq.n)} nhãn và ghi nhật ký ${fmtNum(r.n)} chi tiết${r.reprint ? ` (${fmtNum(r.reprint)} chi tiết in lại)` : ''}.`);
       await taiLichSu();
     } catch (e) {
-      setErr(`Cửa sổ in đã mở nhưng chưa ghi được nhật ký: ${(e as Error).message}`);
+      w.close();
+      setErr((e as Error).message);
     }
   };
 

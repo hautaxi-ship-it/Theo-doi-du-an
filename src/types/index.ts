@@ -119,12 +119,22 @@ export interface LsxPlanRow {
   approved_name: string | null;
   approved_at: string | null;
   n_po_changes: number;
+  /** 0060: trạng thái như trang Kế hoạch, cột PO, lý do chưa in được nhãn */
+  tt: 'NHAP' | 'CHO_DUYET' | 'PHAT_HANH' | 'DANG_SX' | 'HOAN_THANH' | 'DUNG' | 'HUY';
+  gom: boolean;
+  sx_truoc: boolean;
+  chan: string | null;
+  po_nhan: string;
+  pos: string[];
 }
-export type LsxSrc = 'PO' | 'PHIEU' | 'BLD';
+/** lsx_in_tt: thông tin LSX theo mã cho danh sách chi tiết */
+export type LsxInTt = Pick<LsxPlanRow, 'tt' | 'chan' | 'po_nhan' | 'pos'>;
+export type LsxSrc = 'PO' | 'PHIEU' | 'BLD' | 'DU_BAO';
 export const LSX_SRC_LABEL: Record<LsxSrc, string> = {
   PO: 'PO khách hàng',
   PHIEU: 'Phiếu yêu cầu BLĐ',
   BLD: 'Chỉ đạo BLĐ',
+  DU_BAO: 'Theo dự báo',
 };
 export const LSX_KIND_LABEL: Record<string, string> = { L: 'Hàng loạt', M: 'Mẫu', F: 'Lỗi (F)' };
 export const LSX_STATUS_LABEL: Record<string, string> = {
