@@ -2,18 +2,19 @@
 
 // Tab “Kế hoạch” của LSX: kế hoạch sơ bộ theo giai đoạn (0061). Máy chủ lùi lịch; màn hình chỉ nhập số ngày.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { rpc } from '@/lib/supabase';
 import { Card, EmptyState, Skeleton, StatusChip } from '@/components/chung';
 import { ErrorBox, Field, btnPrimary, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
 import { GD_MAU } from './gd-mau';
 import { cn } from '@/lib/utils';
 
-interface Gd { gd: number; ten: string; chuan_bi: boolean; ngay: number; bd: string | null; kt: string | null; khong_can: boolean; ly_do: string; tai: number | null; nguon: 'KH' | 'THUC_TE' | 'DA_QUA'; dang_lam: boolean; pct: number | null }
+interface Gd { gd: number; ten: string; chuan_bi: boolean; ngay: number; bd: string | null; kt: string | null; khong_can: boolean; ly_do: string; tai: number | null; nguon: 'KH' | 'THUC_TE' | 'DA_QUA'; dang_lam: boolean; pct: number | null; theo: 'TOC_DO' | 'MAU' | null; an: boolean }
 interface KhSoBo {
   code: string; kind: 'L' | 'M' | 'F'; gom: boolean; qty: number | null; uu_tien: boolean; trang_thai: 'CHUA_CO' | 'SO_BO'; da_luu: boolean;
   luu_luc: string | null; luu_boi: string | null; ghi_chu: string;
   han_giao: string | null; han_tu: string; han_tinh: string | null; han_tinh_tu: string | null;
-  gap: number; du_phong: number; tu: string; gd: Gd[]; bd: string | null; kt: string | null; thieu: number; today: string; duoc_sua: boolean; tt: string; pct: number; cach: Cach; du: number | null; du_som: number | null;
+  gap: number; du_phong: number; tu: string; gd: Gd[]; bd: string | null; kt: string | null; thieu: number; today: string; duoc_sua: boolean; tt: string; pct: number; cach: Cach; du: number | null; du_som: number | null; thieu_tet: number[];
   tuong_tu: { code: string; order_name: string }[];
 }
 type Cach = 'SOM' | 'MUON';
@@ -40,6 +41,7 @@ export function KhSoBoTab({ code }: { code: string }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const lan = useRef(0);
+  const [hetGd, setHetGd] = useState(false);
 
   const goi = useCallback(async (p: Record<string, unknown> | null, napLai: boolean) => {
     const id = ++lan.current;
@@ -166,6 +168,12 @@ export function KhSoBoTab({ code }: { code: string }) {
           Hạn theo dữ liệu hiện tại là {fmtDate(kq.han_tinh)} ({kq.han_tinh_tu}), khác hạn trong kế hoạch.
         </div>
       )}
+      {kq.thieu_tet.length > 0 && (
+        <div role="alert" className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          Khoảng lịch đi qua tháng có Tết Nguyên đán {kq.thieu_tet.join(', ')} nhưng chưa nhập ngày nghỉ Tết, nên các ngày này đang được tính là ngày làm việc.{' '}
+          <Link href="/thiet-lap/lich-lam-viec" className="underline">Nhập ở Lịch làm việc</Link>
+        </div>
+      )}
       <ErrorBox message={err} />
       {msg && <div role="status" className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">{msg}</div>}
 
@@ -223,17 +231,17 @@ export function KhSoBoTab({ code }: { code: string }) {
                 </tr>
               </thead>
               <tbody>
-                {kq.gd.map((g) => {
+                {kq.gd.filter((g) => hetGd || !g.an).map((g, vi, hien) => {
                   const n = nhap.gd.find((x) => x.gd === g.gd);
                   if (!n) return null;
                   const thucTe = g.nguon === 'THUC_TE';
                   const daQua = g.nguon === 'DA_QUA';
                   return (
                     <React.Fragment key={g.gd}>
-                      {(g.gd === 1 || g.gd === 5) && (
+                      {(vi === 0 || g.chuan_bi !== hien[vi - 1].chuan_bi) && (
                         <tr>
                           <td colSpan={7} className="px-2 py-1 text-[10px] font-bold uppercase text-slate-600 bg-slate-100">
-                            <span className="sticky left-2">{g.gd === 1 ? 'Chuẩn bị (nối tiếp, xong mới làm bước sau)' : 'Sản xuất'}</span>
+                            <span className="sticky left-2">{g.chuan_bi ? 'Chuẩn bị (nối tiếp, xong mới làm bước sau)' : 'Sản xuất'}</span>
                           </td>
                         </tr>
                       )}
@@ -275,7 +283,11 @@ export function KhSoBoTab({ code }: { code: string }) {
                             ) : g[k] ? (
                               <>
                                 {fmtDate(g[k])}
-                                {k === 'kt' && g.dang_lam && <span className="text-[10px] text-slate-500"> dự kiến</span>}
+                                {k === 'kt' && g.dang_lam && (
+                                  <span className="text-[10px] text-slate-500" title={g.theo === 'TOC_DO' ? 'Theo tốc độ thực tế từ lần quét đầu' : 'Chưa đủ dữ liệu: theo số ngày mẫu × phần còn lại'}>
+                                    {' '}dự kiến ({g.theo === 'TOC_DO' ? 'theo tốc độ' : 'theo mẫu'})
+                                  </span>
+                                )}
                               </>
                             ) : '—'}
                           </td>
@@ -302,8 +314,15 @@ export function KhSoBoTab({ code }: { code: string }) {
             </table>
           </div>
         )}
+        {kq.gd.some((g) => g.an) && (
+          <div className="px-3 py-2 border-t border-slate-100">
+            <button type="button" className={btnSecondary} aria-pressed={hetGd} onClick={() => setHetGd((v) => !v)}>
+              {hetGd ? 'Ẩn giai đoạn không áp dụng' : `Hiện tất cả giai đoạn (đang ẩn ${kq.gd.filter((g) => g.an).length})`}
+            </button>
+          </div>
+        )}
         <div className="px-3 py-2 text-[11px] text-slate-600 border-t border-slate-100">
-          Thanh nét đứt = kế hoạch sơ bộ · thanh nét liền = thực tế / đã qua · vạch xám = hôm nay · vạch đỏ = hạn giao. Bỏ Chủ nhật và ngày nghỉ. Định hình và Cắt gọt chạy song song; mua ngoài phải về trước Lắp ráp.
+          Thanh nét đứt = kế hoạch sơ bộ · thanh nét liền = thực tế / đã qua · vạch xám = hôm nay · vạch đỏ = hạn giao. Theo lịch làm việc của nhà máy (bỏ Chủ nhật, ngày nghỉ). Định hình và Cắt gọt chạy song song; mua ngoài phải về trước Lắp ráp.
         </div>
       </Card>
     </div>

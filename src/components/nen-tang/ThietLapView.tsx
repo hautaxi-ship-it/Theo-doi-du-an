@@ -2,6 +2,7 @@
 
 // Nền tảng › Thiết lập (chỉ quản trị viên): quản trị viên duyệt thay, dung lượng hồ sơ đính kèm.
 import React from 'react';
+import Link from 'next/link';
 import { PageHeader, Skeleton } from '@/components/chung';
 import { Card, ErrorBox, fmtNum, inputCls } from '@/components/common/ui';
 import { useAction, useRpc } from '@/components/don-hang/common';
@@ -58,6 +59,10 @@ export function ThietLapView() {
   return (
     <div className="max-w-3xl">
       <PageHeader title="Thiết lập" subtitle="Cấu hình chung của phần mềm." />
+      <Card className="p-3 mb-3 text-xs">
+        <Link href="/thiet-lap/lich-lam-viec" className="block font-bold text-blue-700 underline">Lịch làm việc</Link>
+        <span className="block text-slate-600 mt-0.5">Ngày nghỉ lễ, Tết, ngày làm bù, lịch riêng theo nhà máy.</span>
+      </Card>
       <ErrorBox message={error || qtv.error || act.error} />
       {qtv.data !== null && qtv.data !== undefined && (
         <Card className="p-3 mb-3">

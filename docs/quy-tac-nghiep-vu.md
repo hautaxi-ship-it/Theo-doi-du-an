@@ -735,3 +735,11 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - Phần còn lại xếp từ hôm nay. “Sớm nhất” (mặc định): làm ngay khi giai đoạn trước cho phép. “Muộn nhất”: lùi từ hạn giao, không còn dự phòng. Lưu cách xếp theo LSX.
 - Dự phòng = số ngày làm việc từ ngày xong dự kiến đến hạn giao (dư) hoặc vượt hạn (thiếu).
 - Ngày của phần chưa làm được tính lại theo hôm nay mỗi lần mở, kể cả kế hoạch đã lưu (lưu giữ số ngày, cách xếp, hạn giao).
+
+### Lịch làm việc (0063)
+
+- Mặc định làm Thứ Hai – Thứ Bảy. Ngày riêng của nhà máy được ưu tiên hơn lịch dùng chung; có ngày nghỉ và ngày làm bù / làm Chủ nhật.
+- Điền sẵn lễ 2026–2027: 01/01, Giỗ Tổ, 30/04, 01/05, Quốc khánh 02/09 và một ngày liền kề, 24/11; từ 2027 thêm 27/07. Nghỉ bù chỉ khi lễ trùng Chủ nhật. Tết Âm lịch do công ty nhập.
+- Dùng cho kế hoạch sơ bộ, lịch công đoạn, cân tải và cảnh báo “Nguy cơ trễ” (số ngày còn lại và tỷ lệ thời gian đã qua đều tính theo ngày làm việc; “Trễ hạn” vẫn là quá ngày hạn).
+- Giai đoạn đang làm: còn lại = khối lượng còn lại ÷ tốc độ (kg, không đủ kg thì lượt, chia số ngày làm việc từ lần quét đầu tính cả hôm nay). Mới có 1 ngày thì lấy số ngày mẫu × phần còn lại. Tối thiểu 1 ngày.
+- Giai đoạn không áp dụng được ẩn (LSX có BOM: giai đoạn 5–11 không có chi tiết; lệnh F: ngoài các bước làm lại); Hồ sơ → Giao việc máy, Đóng kiện, Giao hàng của lệnh thường không ẩn. Có nút “Hiện tất cả giai đoạn”.

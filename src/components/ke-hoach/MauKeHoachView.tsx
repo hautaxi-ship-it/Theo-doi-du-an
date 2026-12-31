@@ -1,17 +1,18 @@
 'use client';
 
-// Danh mục: mẫu kế hoạch giai đoạn theo dòng sản phẩm và danh sách ngày nghỉ (0061).
+// Danh mục: mẫu kế hoạch giai đoạn theo dòng sản phẩm (0061).
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
 import { rpc } from '@/lib/supabase';
-import { Card, EmptyState, PageHeader, Skeleton } from '@/components/chung';
-import { ErrorBox, btnPrimary, btnSecondary, fmtDate, inputCls } from '@/components/common/ui';
+import { Card, PageHeader, Skeleton } from '@/components/chung';
+import { ErrorBox, btnPrimary, btnSecondary, inputCls } from '@/components/common/ui';
 import { DONG_SP } from './common';
 import { GD_MAU } from './gd-mau';
 import { cn } from '@/lib/utils';
 
 interface Mau { line: string; ngay: Record<string, number>; gap: number; du_phong: number; updated_name: string | null }
-interface Ds { gd: { id: number; ten: string }[]; mau: Mau[]; nghi: { d: string; ten: string }[]; duoc_sua: boolean }
+interface Ds { gd: { id: number; ten: string }[]; mau: Mau[]; duoc_sua: boolean }
 const th = 'px-2 py-2 text-left text-[10px] font-bold text-slate-600 bg-slate-50 border-b border-slate-200 align-bottom';
 const td = 'px-1.5 py-1.5 text-xs text-slate-800 border-b border-slate-100 align-middle';
 
@@ -19,7 +20,6 @@ export function MauKeHoachView() {
   const [ds, setDs] = useState<Ds | null>(null);
   const [sua, setSua] = useState<Record<string, Mau>>({});
   const [moi, setMoi] = useState('');
-  const [nghi, setNghi] = useState({ d: '', ten: '' });
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -143,39 +143,9 @@ export function MauKeHoachView() {
             )}
           </Card>
 
-          <Card className="p-3 space-y-2">
-            <div className="text-xs font-bold text-slate-800">Ngày nghỉ (ngoài Chủ nhật)</div>
-            {sd && (
-              <div className="flex flex-wrap gap-2">
-                <input type="date" aria-label="Ngày nghỉ" className={cn(inputCls, 'w-44')} value={nghi.d} onChange={(e) => setNghi((o) => ({ ...o, d: e.target.value }))} />
-                <input aria-label="Tên ngày nghỉ" placeholder="Tên (ví dụ Tết Dương lịch)" className={cn(inputCls, 'w-64')} value={nghi.ten} onChange={(e) => setNghi((o) => ({ ...o, ten: e.target.value }))} />
-                <button
-                  type="button" className={btnSecondary} disabled={!nghi.d}
-                  onClick={() => void chay('ngay_nghi_luu', { p_d: nghi.d, p_ten: nghi.ten }, 'Đã thêm ngày nghỉ.').then((ok) => ok && setNghi({ d: '', ten: '' }))}
-                >
-                  Thêm ngày nghỉ
-                </button>
-              </div>
-            )}
-            {!ds.nghi.length ? (
-              <EmptyState text="Chưa khai ngày nghỉ" hint="Hiện chỉ bỏ Chủ nhật khi lùi lịch." />
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {ds.nghi.map((n) => (
-                  <li key={n.d} className="flex items-center justify-between gap-2 py-1.5 text-xs text-slate-800">
-                    <span>
-                      <b className="whitespace-nowrap">{fmtDate(n.d)}</b> {n.ten}
-                    </span>
-                    {sd && (
-                      <button type="button" className="p-1 text-slate-500 hover:text-rose-700" aria-label={`Bỏ ngày nghỉ ${fmtDate(n.d)}`} onClick={() => void chay('ngay_nghi_luu', { p_d: n.d, p_xoa: true })}>
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+          <p className="text-xs text-slate-600">
+            Ngày nghỉ và ngày làm bù khai ở <Link href="/thiet-lap/lich-lam-viec" className="font-bold text-blue-700 underline">Lịch làm việc</Link>.
+          </p>
         </>
       )}
     </div>

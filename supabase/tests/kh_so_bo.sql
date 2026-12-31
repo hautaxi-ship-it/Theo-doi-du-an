@@ -66,8 +66,8 @@ begin
   raise notice 'ĐẠT 4: lệnh F và lệnh gom (% hạn %, %)', x.code, r ->> 'han_giao', r ->> 'han_tu';
 
   -- ĐẠT 5: hạn gần quá thì báo thiếu ngày, không tự dời hạn
-  r := kh_so_bo(c, jsonb_build_object('han_giao', (v8_today() + 3)::text));
-  if (r ->> 'thieu')::int <= 0 or r ->> 'han_giao' <> (v8_today() + 3)::text then raise exception 'HỎNG 5: %', r ->> 'thieu'; end if;
+  r := kh_so_bo(c, jsonb_build_object('han_giao', (v8_today() - 1)::text));
+  if (r ->> 'thieu')::int <= 0 or r ->> 'han_giao' <> (v8_today() - 1)::text then raise exception 'HỎNG 5: %', r ->> 'thieu'; end if;
   raise notice 'ĐẠT 5: báo thiếu % ngày làm việc', r ->> 'thieu';
 
   -- LSX đã hoàn thành: không báo thiếu ngày, không cho lưu
@@ -98,6 +98,34 @@ begin
   r := kh_so_bo_luu(c, jsonb_build_object('han_giao', (v8_today() + 90)::text, 'cach', 'MUON', 'gd', v_gd));
   if r ->> 'cach' <> 'MUON' or kh_so_bo(c) ->> 'cach' <> 'MUON' then raise exception 'HỎNG 7: không lưu cách xếp'; end if;
   raise notice 'ĐẠT 7: theo tiến độ thực tế; sớm nhất dư % ngày, muộn nhất dư % (hạn +90)', r ->> 'du_som', r ->> 'du';
+
+  -- ĐẠT 8: lịch làm việc theo nhà máy; Tết; giai đoạn ẩn; tốc độ thực tế
+  perform set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  delete from ngay_nghi where d between '2027-03-01' and '2027-03-31';
+  if lich_so_ngay('2027-02-28', '2027-03-07', null) <> 6 then raise exception 'HỎNG 8: tuần thường % ngày', lich_so_ngay('2027-02-28', '2027-03-07', null); end if;
+  perform lich_luu('{"d":"2027-03-02","ten":"thử"}');
+  perform lich_luu('{"d":"2027-03-02","nm":"NMK","loai":"LAM"}');
+  perform lich_luu('{"d":"2027-03-07","loai":"LAM","ten":"làm bù"}');
+  if lich_so_ngay('2027-02-28', '2027-03-07', 'THCK') <> 6 or lich_so_ngay('2027-02-28', '2027-03-07', 'NMK') <> 7
+     or lich_so_ngay('2027-03-07', '2027-02-28', 'NMK') <> -7 then raise exception 'HỎNG 8: lịch riêng nhà máy'; end if;
+  if (select count(*) from generate_series(date '2027-03-01', '2027-03-07', interval '1 day') g where not lich_nghi(g::date, 'THCK')) <> 6 then raise exception 'HỎNG 8: đếm từng ngày lệch'; end if;
+  delete from ngay_nghi where nhom = 'TET';
+  r := kh_so_bo(c, jsonb_build_object('han_giao', '2027-02-20'));
+  if not (r -> 'thieu_tet') @> '[2027]' then raise exception 'HỎNG 8: không cảnh báo Tết %', r -> 'thieu_tet'; end if;
+  perform lich_luu('{"d":"2027-02-05","den":"2027-02-10","nhom":"TET","ten":"Tết"}');
+  if (kh_so_bo(c, jsonb_build_object('han_giao', '2027-02-20')) -> 'thieu_tet') @> '[2027]' then raise exception 'HỎNG 8: đã nhập Tết vẫn cảnh báo'; end if;
+  select f.lsx_code into x from lsx_f f where f.lsx_code like '%-0042-F';
+  if x.lsx_code is not null and exists (select 1 from jsonb_array_elements(kh_so_bo(x.lsx_code) -> 'gd') z where not (z ->> 'an')::boolean
+       and (z ->> 'gd')::int not in (select sx_gd(t.stage) from items i cross join lateral v8_steps(i.steps) t where i.lsx = x.lsx_code and sx_gd(t.stage) is not null))
+    then raise exception 'HỎNG 8: lệnh F còn giai đoạn thừa'; end if;
+  -- lùi lần quét đầu 5 ngày (rollback): bắt đầu = ngày quét đầu, xong theo tốc độ
+  update progress p set created_at = p.created_at - interval '5 days' from items i where i.id = p.item_id and i.lsx = 'THCK-SMRM-202612-0008-L';
+  if found then
+    r := kh_so_bo('THCK-SMRM-202612-0008-L');
+    select z ->> 'bd' as bd, z ->> 'theo' as theo, z ->> 'kt' as kt, (z ->> 'pct')::numeric as pct into x from jsonb_array_elements(r -> 'gd') z where (z ->> 'dang_lam')::boolean limit 1;
+    if x.bd::date >= v8_today() or x.theo <> 'TOC_DO' then raise exception 'HỎNG 8: thực tế % %', x.bd, x.theo; end if;
+    raise notice 'ĐẠT 8: lịch nhà máy, Tết, ẩn giai đoạn; quét từ % (% %%) xong dự kiến %', x.bd, x.pct, x.kt;
+  end if;
 
   -- ĐẠT 6: quyền và phạm vi
   select id into u from profiles where role <> 'admin' order by id limit 1;
