@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 
 export interface Duyet {
   tt: 'CHUA_CO' | 'SO_BO' | 'DE_XUAT' | 'CHO_KT' | 'CHO_DUYET' | 'SO_BO_DUYET' | 'DA_DUYET' | 'DIEU_CHINH';
-  co_goc: boolean; lan: number | null; tu_choi: string | null; ly_do_dc: string | null; duoc_gui: boolean; duoc_xu_ly: boolean | null;
+  co_goc: boolean; lan: number | null; tu_choi: string | null; ly_do_dc: string | null; duoc_gui: boolean; duoc_rut: boolean; duoc_xu_ly: boolean | null;
   gui_ten: string | null; gui_luc: string | null; ktra_ten: string | null; ktra_luc: string | null; dy_ten: string | null; dy_luc: string | null;
 }
 
@@ -68,6 +68,11 @@ export function KhDuyet<T>({ code, duyet: d, chuaLuu, onDone }: { code: string; 
         <div className="flex flex-wrap items-center justify-end gap-2">
           {chuaLuu && <span className="text-[11px] text-slate-600">Lưu thay đổi trước khi gửi.</span>}
           <button type="button" className={btnPrimary} disabled={busy || chuaLuu} onClick={() => void goi('kh_duyet_gui', {})}>Gửi kiểm tra</button>
+        </div>
+      )}
+      {d.duoc_rut && (
+        <div className="flex justify-end">
+          <button type="button" className={btnSecondary} disabled={busy} onClick={() => void goi('kh_duyet_rut', {})}>Rút lại</button>
         </div>
       )}
       {choXuLy &&

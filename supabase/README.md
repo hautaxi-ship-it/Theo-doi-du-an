@@ -42,6 +42,8 @@ Chạy trong Supabase › SQL Editor, mỗi lần dán một file, đúng thứ 
 | 5z1 | `migrations/0057_tong_quan_sx.sql` | Tổng quan sản xuất theo LSX, tồn đọng công đoạn, chi tiết cản tiến độ |
 | 5z2 | `migrations/0058_kh_tree_nhanh.sql` | Cây khách hàng nhanh hơn: một truy vấn gộp, thêm chỉ mục (kiểm thử `tests/kh_tree.sql`; demo cụm cha – con `seed/13_demo_cum_han.sql`) |
 | 5z3 | `migrations/0059_in_nhan_qr.sql` | In nhãn QR chi tiết: nhật ký in / in lại, cài đặt nhãn dùng chung (kiểm thử `tests/in_nhan.sql`) |
+| 5z12 | `migrations/0068_bang_ke_hoach.sql` | Trang Kế hoạch sản xuất, Gantt LSX → giai đoạn, tải giai đoạn × nhà máy (`tests/bang_kh.sql`) |
+| 5z11 | `migrations/0067_don_vi_mau_rut_dong_kien.sql` | Đơn vị diện tích, file mẫu BOM (cần quản trị viên tải lên ở màn Import BOM), rút kế hoạch, đóng kiện theo kiện |
 | 5z10 | `migrations/0066_duyet_ke_hoach.sql` | Mốc 5B phần 5: duyệt kế hoạch 3 bước, kế hoạch gốc; sửa lỗi quyền `kh.*` không tới người dùng (`tests/duyet_kh.sql`) |
 | 5z9 | `migrations/0065_tai_don_vi_so_tam.sql` | Đơn vị đường hàn / diện tích sơn, số tạm, tải xưởng gồm mọi LSX đang sản xuất |
 | 5z8 | `migrations/0064_de_xuat_bom.sql` | Mốc 5B phần 4: đề xuất kế hoạch từ BOM (năng suất, khối lượng, tải, vật tư, sửa tay; kiểm thử `tests/de_xuat.sql`) |

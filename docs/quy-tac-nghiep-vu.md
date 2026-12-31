@@ -766,3 +766,10 @@ Mục này **thay** phần "số lượng LSX", "hạn", "đợt", "cân tải" 
 - Trả về ở bước nào cũng bắt buộc ghi lý do. Đang chờ thì không sửa được.
 - Duyệt kế hoạch chi tiết lần đầu = kế hoạch gốc (bản chụp, không sửa). Điều chỉnh sau đó ghi lý do, đi lại đủ 3 bước; mỗi lần duyệt lưu thêm một bản, cột “KH gốc” luôn là bản đầu tiên. Đã có kế hoạch gốc thì không quay về sơ bộ.
 - Trạng thái: Chưa có KH → Sơ bộ → Đề xuất chờ xác nhận → Chờ kiểm tra → Chờ duyệt → Đã duyệt → Điều chỉnh (sơ bộ được duyệt ghi “Sơ bộ đã duyệt”).
+
+### Sửa và giao diện kế hoạch (0067, 0068)
+
+- Diện tích sơn (FZ) và ED / xi mạ (GA) trong BOM là m²/ĐH (đã nhân SL/ĐH): chia SL/ĐH ra m²/CT. Đường hàn (GB) là m/CT.
+- Đóng kiện: số kiện = SL ÷ bộ/kiện của danh mục Sản phẩm, năng suất theo kiện/ngày (20 kiện/ngày là số tạm); thiếu quy cách ở bất kỳ dòng nào thì tính theo sản phẩm.
+- Người gửi rút lại được kế hoạch khi còn chờ kiểm tra.
+- Trang Kế hoạch sản xuất: ✓ xong, % theo số quét, ngày bắt đầu kế hoạch nếu chưa làm, ô đỏ khi quá ngày của kế hoạch đã lưu. Trễ = lịch hiện tại vượt hạn giao hoặc hạn đã trễ; Nguy cơ = hết dự phòng.

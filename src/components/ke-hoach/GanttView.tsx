@@ -10,6 +10,8 @@ import { useRpc } from '@/components/don-hang/common';
 import { rpc } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 import { Lsx, trangLsx, useCham } from './common';
+import { KhGanttGd } from './KhGanttGd';
+import { useAuth } from '@/context/AuthContext';
 
 interface GLsx extends Lsx {
   dots: { no: number; qty: number | null; start_date: string; due_date: string; lines: { line_id: number; qty: number }[] }[];
@@ -42,7 +44,7 @@ interface Dong {
   mo?: boolean;
   thanh: Thanh[];
 }
-type Che = 'po' | 'lsx' | 'xuong';
+type Che = 'gd' | 'po' | 'lsx' | 'xuong';
 type Zoom = 'ngay' | 'tuan' | 'thang';
 const PX: Record<Zoom, number> = { ngay: 28, tuan: 9, thang: 3 };
 const NGAY = 86400000;
@@ -158,7 +160,9 @@ function dungDong(ds: GLsx[], che: Che, dong: Set<string>, keo: boolean, pvNm: s
 
 export function GanttView() {
   const pv = usePhamVi();
-  const [che, setChe] = useState<Che>('po');
+  const { can } = useAuth();
+  const coKh = can('kh.xem');
+  const [che, setChe] = useState<Che>(coKh ? 'gd' : 'po');
   const [zoom, setZoom] = useState<Zoom>('tuan');
   const [q, setQ] = useState('');
   const [trang, setTrang] = useState(0);
@@ -240,11 +244,12 @@ export function GanttView() {
   return (
     <>
       <ScopeSwitcher />
-      <PageHeader title="Gantt" subtitle={data?.can_keo ? 'Kéo thanh để dời, kéo mép phải để đổi ngày kết thúc.' : 'Chỉ xem (cần quyền điều độ để kéo).'} />
+      <PageHeader title="Gantt" subtitle={che === 'gd' ? 'Chỉ xem. Ngày theo tab Kế hoạch của từng LSX; bấm mã LSX để sửa.' : data?.can_keo ? 'Kéo thanh để dời, kéo mép phải để đổi ngày kết thúc.' : 'Chỉ xem (cần quyền điều độ để kéo).'} />
       <ErrorBox message={error} onClose={() => setError(null)} />
       <SuccessBox message={ok} onClose={() => setOk(null)} />
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <div className="inline-flex flex-wrap bg-slate-100 border border-slate-200 rounded-lg p-0.5">
+          {coKh && nut('gd', che, setChe, 'LSX → giai đoạn')}
           {nut('po', che, setChe, 'PO → LSX → đợt')}
           {nut('lsx', che, setChe, 'LSX → hạng mục → công đoạn')}
           {nut('xuong', che, setChe, 'Theo nhà máy')}
@@ -274,7 +279,7 @@ export function GanttView() {
           </div>
         )}
       </div>
-      <div className="flex flex-wrap gap-3 mb-2 text-[11px] text-slate-700">
+      <div className={cn('flex-wrap gap-3 mb-2 text-[11px] text-slate-700', che === 'gd' ? 'hidden' : 'flex')}>
         {[
           ['bg-blue-600', 'Đúng tiến độ'],
           ['bg-amber-500', 'Nguy cơ trễ'],
@@ -289,7 +294,9 @@ export function GanttView() {
           </span>
         ))}
       </div>
-      {!data ? (
+      {che === 'gd' ? (
+        <KhGanttGd px={px} q={q} trongPv={pv.trongPv} />
+      ) : !data ? (
         <Skeleton />
       ) : !rows.length ? (
         <Card>

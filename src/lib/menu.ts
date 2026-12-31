@@ -124,6 +124,7 @@ export const MENU: MenuModule[] = [
     dash: 'LSX theo trạng thái và nhà máy đầu mối, đề xuất LSX chờ duyệt, LSX trễ / nguy cơ trễ, tải các nhà máy.',
     items: [
       { id: 'tong-quan', group: 'Tổng quan', icon: LayoutDashboard, label: 'Tổng quan kế hoạch', href: '/ke-hoach', right: 'lsx.x' },
+      { id: 'kh-sx', group: 'Tổng quan', icon: CalendarClock, label: 'Kế hoạch sản xuất', href: '/ke-hoach/san-xuat', right: 'kh.xem' },
       { id: 'lsx', group: 'Giao dịch', icon: ClipboardList, label: 'Lệnh sản xuất', href: '/ke-hoach/lsx', right: 'lsx.x' },
       { id: 'de-xuat', group: 'Giao dịch', icon: FileClock, label: 'Đề xuất LSX chờ duyệt', href: '/ke-hoach/de-xuat', right: 'lsx.x' },
       { id: 'dung-huy', group: 'Giao dịch', icon: CirclePause, label: 'Dừng / tiếp tục / hủy LSX', href: '/ke-hoach/dung-huy', right: 'lsx.x' },

@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight, FileSpreadsheet } from 'lucide-react';
 import { StatusChip, Card, EmptyState, PageHeader, PlantBadge, ScopeSwitcher, Skeleton, usePhamVi } from '@/components/chung';
 import { ErrorBox, Modal, btnSecondary, fmtDate, fmtNum, inputCls } from '@/components/common/ui';
+import { useAuth } from '@/context/AuthContext';
+import { KhTaiGd } from './KhTaiGd';
 import { useRpc } from '@/components/don-hang/common';
 import { cn } from '@/lib/utils';
 import { trangLsx } from './common';
@@ -20,6 +22,21 @@ const ngan = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const mau = (p: number | null) => (p === null ? 'text-slate-700' : p > 100 ? 'bg-rose-100 text-rose-700 font-bold' : p >= 85 ? 'bg-amber-100 text-amber-800 font-bold' : 'text-slate-800');
 
 export function CanTaiView() {
+  const { can } = useAuth();
+  const [kieu, setKieu] = useState<'gd' | 'cd'>(() => (can('kh.xem') ? 'gd' : 'cd'));
+  const chon = can('kh.xem') && (
+    <div role="group" aria-label="Cách cân tải" className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-white p-0.5 mb-3">
+      {([['gd', 'Giai đoạn × nhà máy'], ['cd', 'Công đoạn (giờ công)']] as const).map(([id, ten]) => (
+        <button key={id} type="button" aria-pressed={kieu === id} onClick={() => setKieu(id)} className={cn('px-3 py-1.5 rounded-md text-xs font-bold', kieu === id ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100')}>
+          {ten}
+        </button>
+      ))}
+    </div>
+  );
+  return kieu === 'gd' ? <KhTaiGd chonKieu={chon} /> : <TaiCongDoan chonKieu={chon} />;
+}
+
+function TaiCongDoan({ chonKieu }: { chonKieu: React.ReactNode }) {
   const pv = usePhamVi();
   const [tu, setTu] = useState('');
   const [tuan, setTuan] = useState(8);
@@ -59,6 +76,7 @@ export function CanTaiView() {
           </button>
         }
       />
+      {chonKieu}
       <ErrorBox message={error} onClose={() => setError(null)} />
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <button type="button" className={btnSecondary} disabled={!data} onClick={() => setTu(cong(data!.tu, -7 * tuan))} aria-label="Kỳ trước">

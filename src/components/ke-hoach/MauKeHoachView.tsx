@@ -18,7 +18,7 @@ const th = 'px-2 py-2 text-left text-[10px] font-bold text-slate-600 bg-slate-50
 const td = 'px-1.5 py-1.5 text-xs text-slate-800 border-b border-slate-100 align-middle';
 
 interface Ns { plant: string; gd: number; ten: string; dv: string; nang_suat: number; toi_thieu: number; tam: boolean }
-const DV: Record<string, string> = { LUOT: 'lượt/ngày', CUM: 'cụm/ngày', MET: 'm hàn/ngày', M2: 'm²/ngày', SP: 'sản phẩm/ngày' };
+const DV: Record<string, string> = { LUOT: 'lượt/ngày', CUM: 'cụm/ngày', MET: 'm hàn/ngày', M2: 'm²/ngày', SP: 'sản phẩm/ngày', KIEN: 'kiện/ngày' };
 
 /** Năng suất và số ngày tối thiểu dùng khi đề xuất kế hoạch từ BOM (0064) */
 function NangSuat() {

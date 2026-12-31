@@ -30,7 +30,7 @@ function tao(file, rows, order) {
     else ws[at] = typeof v === 'number' ? { t: 'n', v } : { t: 's', v: String(v) };
   };
   put(1, 'AB', 'ĐỊNH MỨC VẬT TƯ ĐƠN HÀNG: ' + order);
-  put(4, 'FZ', 'Diện tích sơn (m²/CT)');
+  put(4, 'FZ', 'Diện tích sơn (m²/ĐH)');
   put(4, 'GB', 'Chiều dài đường hàn (m/CT)');
   rows.forEach((x, i) => {
     const r = 8 + i;

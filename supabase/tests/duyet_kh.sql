@@ -49,7 +49,7 @@ begin
   raise notice 'ĐẠT 1: tính tự động % LSX đã phát hành; % dòng tải chưa lưu', n, (select count(*) from kh_tai_ct('THCK', c) t where not t.luu);
 
   -- 2. năng suất m, m² là số tạm cho tới khi lưu
-  if (select count(*) from kh_nang_suat where tam) <> 2 then raise exception 'KHÔNG ĐẠT 2: số tạm'; end if;
+  if (select count(*) from kh_nang_suat where tam) <> 3 then raise exception 'KHÔNG ĐẠT 2: số tạm'; end if;
   perform kh_ns_luu('{"plant":"THCK","gd":8,"dv":"MET","nang_suat":200,"toi_thieu":2}');
   if not (select tam from kh_nang_suat where plant = 'THCK' and gd = 8 and dv = 'MET') then raise exception 'KHÔNG ĐẠT 2: chép số tạm'; end if;
   perform kh_ns_luu('{"plant":"*","gd":8,"dv":"MET","nang_suat":220,"toi_thieu":2}');

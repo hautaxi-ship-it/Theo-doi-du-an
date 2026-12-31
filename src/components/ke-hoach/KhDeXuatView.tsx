@@ -12,7 +12,7 @@ import { GD_MAU } from './gd-mau';
 import { cn } from '@/lib/utils';
 
 interface Kl {
-  dv: 'LUOT' | 'CUM' | 'MET' | 'M2' | 'SP'; sl: number; luot: number | null; kg: number | null; ns: number; them: number; thieu: number; tam: boolean;
+  dv: 'LUOT' | 'CUM' | 'MET' | 'M2' | 'SP' | 'KIEN'; sl: number; luot: number | null; kg: number | null; ns: number; them: number; thieu: number; tam: boolean;
   cd: { stage: string; sl: number; luot: number; kg: number | null; ngay: number }[];
 }
 interface Gd {
@@ -29,7 +29,7 @@ interface Kq {
 }
 type Tay = Record<number, { bd_tay: string; kt_tay: string }>;
 
-const DV = { LUOT: 'lượt', CUM: 'cụm', MET: 'm hàn', M2: 'm²', SP: 'sản phẩm' } as const;
+const DV = { LUOT: 'lượt', CUM: 'cụm', MET: 'm hàn', M2: 'm²', SP: 'sản phẩm', KIEN: 'kiện' } as const;
 const CACH = [{ id: 'SOM', ten: 'Sớm nhất (từ hôm nay)' }, { id: 'MUON', ten: 'Muộn nhất (lùi từ hạn giao)' }] as const;
 const th = 'px-1.5 py-2 text-left text-[10px] font-bold text-slate-600 uppercase tracking-wide bg-slate-50 border-b border-slate-200 whitespace-nowrap';
 const td = 'px-1.5 py-1.5 text-xs text-slate-800 border-b border-slate-100 align-middle';

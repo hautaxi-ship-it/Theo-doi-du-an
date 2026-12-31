@@ -42,8 +42,8 @@ begin
   assert (select qty_required = sl * 2 and qty_per_product = 2 and steps = '["Cắt Laser THCK","Chấn THCK","Kho THCK","Chấn THCK"]'::jsonb
             and parent_id = (select id from public.items where lsx = c and part_code = 'KT-00') and kl_dh = 40 * sl * 2 / 4
             from public.items where id = iid), 'SL theo lệnh, 2 lượt chấn, cụm cha, khối lượng';
-  -- đơn vị: sơn, đường hàn là m²/CT, m/CT; ED là m²/ĐH (file ghi SL/ĐH = 2)
-  assert (select dt_son = 1.5 * qty_required and m_han = 0.5 * qty_required from public.items where id = iid), 'đơn vị m²/CT, m/CT';
+  -- đơn vị: đường hàn là m/CT; sơn và ED là m²/ĐH (file ghi SL/ĐH)
+  assert (select dt_son = 1.5 / 4 * qty_required and m_han = 0.5 * qty_required from public.items where id = iid), 'đơn vị m²/ĐH, m/CT';
   assert (select dt_son = 6.0 / 2 * qty_required from public.items where lsx = c and part_code = 'KT-20'), 'ED quy về /CT';
   assert (select steps = '["Tiện NMK","Phay CNC NMK"]'::jsonb from public.items where lsx = c and part_code = 'KT-20'), 'ô x theo thứ tự cột';
   raise notice 'ĐẠT 2: v1 tạo chi tiết đúng';
